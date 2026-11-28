@@ -1162,6 +1162,35 @@ class MaiContactIsolationTest extends TestCase
         ];
     }
 
+    public function test_a_chat_answers_when_only_that_chat_is_on_ai()
+    {
+        config(['assistant.enabled' => false]);
+        $contact = $this->contact('');
+        $session = $this->linked(36, 'p237670000036');
+        $session->ai_enabled = 0;
+        $session->save();
+        $chat = $this->chat($contact, $session, '');
+        $chat->mode = 'AI';
+        $chat->save();
+        $calls = 0;
+        config(['cloud.mai_customer.ai_reply' => function () use (&$calls) {
+            $calls++;
+
+            return 'from the brief';
+        }]);
+
+        app(MaiInboxStore::class)->accept([
+            'session_id' => $session->worker_session_id,
+            'event_id' => 'live-ai',
+            'live' => true,
+            'remote' => '237699000333',
+            'text' => 'What time does it start?',
+        ]);
+
+        $this->assertSame(1, $calls);
+        $this->assertSame('AI', strtoupper((string) $chat->fresh()->mode));
+    }
+
     protected function contact($name)
     {
         $contact = new WhatsAppContact();

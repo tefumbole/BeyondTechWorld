@@ -347,6 +347,19 @@ class MaiInboxStore
         return ! empty($event['live']);
     }
 
+    public function replyToLatest(WhatsAppConversation $conversation)
+    {
+        if (! $conversation || ! $conversation->mai_session_id) {
+            return;
+        }
+        $session = MaiSession::find((int) $conversation->mai_session_id);
+        $latest = WhatsAppMessage::where('conversation_id', $conversation->id)->orderByDesc('id')->first();
+        if (! $session || ! $latest || $latest->direction !== WhatsAppMessage::DIR_IN) {
+            return;
+        }
+        $this->maybeReply($session, $latest);
+    }
+
     protected function maybeReply(MaiSession $session, $message)
     {
         if (! $message) {

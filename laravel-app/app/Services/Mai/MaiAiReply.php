@@ -26,26 +26,27 @@ class MaiAiReply
         if ($incoming === '') {
             return '';
         }
+        $session = $conversation->mai_session_id ? \App\Mai\MaiSession::find((int) $conversation->mai_session_id) : null;
         $brief = '';
         try {
-            $brief = trim((string) app(AssistantBriefService::class)->promptText());
+            $briefs = app(AssistantBriefService::class);
+            $brief = $session
+                ? trim((string) $briefs->promptTextForOwner($session->cloud_tenant_id, $session->user_id))
+                : trim((string) $briefs->promptText());
         } catch (\Throwable $e) {
             $brief = '';
         }
         $appData = $this->appData($conversation);
-        $system = 'You reply on WhatsApp for the account owner. Keep answers short, clear, and useful. '
-            .'Use only the briefing notes and linked app data below. If the answer is not there, say you will have someone follow up. '
-            .'Do not invent prices, dates, or promises. Default language is English unless the person clearly writes in another language — then reply in that language.';
+        $system = 'You reply on WhatsApp for this one chat. The briefing notes are the main source. The recent messages show what was already said. '
+            .'If the briefing and the chat do not contain the answer, say you will have someone follow up. '
+            .'Do not invent prices, dates, or promises. Reply in the language the person is using.';
         if ($brief !== '') {
             $system .= "\n\nBriefing notes:\n".$brief;
         }
         if ($appData !== '') {
             $system .= "\n\nLinked application data:\n".$appData;
         }
-        $result = $provider->complete([
-            ['role' => 'system', 'content' => $system],
-            ['role' => 'user', 'content' => $incoming],
-        ], [
+        $result = $provider->complete($this->turns($conversation, $message, $system, $incoming), [
             'temperature' => 0.3,
             'max_tokens' => 400,
         ]);
@@ -54,6 +55,36 @@ class MaiAiReply
         }
 
         return trim((string) (isset($result['content']) ? $result['content'] : ''));
+    }
+
+    protected function turns(WhatsAppConversation $conversation, WhatsAppMessage $message, $system, $incoming)
+    {
+        $turns = [['role' => 'system', 'content' => $system]];
+        $rows = WhatsAppMessage::where('conversation_id', $conversation->id)->orderByDesc('id')->limit(12)->get()->reverse();
+        foreach ($rows as $row) {
+            $text = trim((string) $row->hubText());
+            if ($text === '') {
+                $text = trim((string) $row->body);
+            }
+            if ($text === '') {
+                continue;
+            }
+            if (function_exists('mb_substr')) {
+                $text = mb_substr($text, 0, 500);
+            } else {
+                $text = substr($text, 0, 500);
+            }
+            $turns[] = [
+                'role' => $row->direction === WhatsAppMessage::DIR_IN ? 'user' : 'assistant',
+                'content' => $text,
+            ];
+        }
+        $last = $turns[count($turns) - 1];
+        if (! isset($last['role']) || $last['role'] !== 'user' || trim((string) $last['content']) !== $incoming) {
+            $turns[] = ['role' => 'user', 'content' => $incoming];
+        }
+
+        return $turns;
     }
 
     public function appData(WhatsAppConversation $conversation)

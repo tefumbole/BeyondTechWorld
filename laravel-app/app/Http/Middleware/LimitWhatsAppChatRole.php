@@ -35,6 +35,12 @@ class LimitWhatsAppChatRole
         if (strpos($path, 'whatsapp-mai') === 0) {
             return true;
         }
+        if (preg_match('#^admin/whatsapp/conversations/[0-9]+/(enable-ai|takeover)$#', $path)) {
+            return true;
+        }
+        if ($path === 'admin/whatsapp/brief' || preg_match('#^admin/whatsapp/brief/[0-9]+(/delete)?$#', $path)) {
+            return true;
+        }
 
         return false;
     }

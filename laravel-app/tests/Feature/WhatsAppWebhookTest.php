@@ -364,6 +364,15 @@ class WhatsAppWebhookTest extends WhatsAppHubTestCase
         $this->actingAs($person);
         session(['whatsapp_chats_only' => 1]);
         $this->get('/admin/whatsapp')->assertRedirect('/admin/whatsapp/chats');
+
+        $request = \Illuminate\Http\Request::create('/admin/whatsapp/conversations/5/enable-ai', 'POST');
+        $request->setUserResolver(function () use ($person) {
+            return $person;
+        });
+        $response = app(\App\Http\Middleware\LimitWhatsAppChatRole::class)->handle($request, function () {
+            return response('allowed', 200);
+        });
+        $this->assertSame(200, $response->getStatusCode());
     }
 
     public function test_guest_cannot_open_hub()

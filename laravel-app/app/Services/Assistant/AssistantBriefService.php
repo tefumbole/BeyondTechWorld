@@ -47,13 +47,37 @@ class AssistantBriefService
         });
     }
 
+    public function promptTextForOwner($tenantId, $userId)
+    {
+        if (! Schema::hasTable('assistant_briefs')) {
+            return '';
+        }
+        $internal = $this->internalId();
+        $query = AssistantBrief::query()->where('enabled', true)->orderByDesc('id');
+        if (Schema::hasColumn('assistant_briefs', 'cloud_tenant_id') && $tenantId && (int) $tenantId !== (int) $internal) {
+            $query->where('cloud_tenant_id', (int) $tenantId);
+        } elseif ($userId && Schema::hasColumn('assistant_briefs', 'updated_by')) {
+            $query->where('updated_by', (int) $userId);
+        } else {
+            return $this->promptText();
+        }
+
+        return $this->linesFrom($query->limit(20)->get());
+    }
+
     public function promptText()
     {
         if (! Schema::hasTable('assistant_briefs')) {
             return '';
         }
+
+        return $this->linesFrom($this->visible()->where('enabled', true)->limit(20)->get());
+    }
+
+    protected function linesFrom($briefs)
+    {
         $lines = [];
-        foreach ($this->visible()->where('enabled', true)->limit(20)->get() as $brief) {
+        foreach ($briefs as $brief) {
             if ($brief->ends_at && $brief->ends_at->lt(now())) {
                 continue;
             }

@@ -96,7 +96,8 @@ class WhatsAppAssistantController extends Controller
 
     protected function denyBrief()
     {
-        if (\App\Support\MaiHost::is(request()) && Auth::check()) {
+        $user = Auth::user();
+        if ($user && (\App\Support\MaiHost::is(request()) || \App\Mai\MaiSession::where('user_id', $user->id)->exists())) {
             return null;
         }
 
@@ -105,7 +106,8 @@ class WhatsAppAssistantController extends Controller
 
     protected function briefBack()
     {
-        if (\App\Support\MaiHost::is(request())) {
+        $user = Auth::user();
+        if (\App\Support\MaiHost::is(request()) || ($user && \App\Mai\MaiSession::where('user_id', $user->id)->exists())) {
             return route('whatsapp.chats', ['pane' => 'briefing']);
         }
 
@@ -219,22 +221,24 @@ class WhatsAppAssistantController extends Controller
         if (! $this->ownsPersonalChat($conversation) && ($deny = $this->denyUnless(['whatsapp.ai', 'whatsapp.takeover', 'whatsapp.manage']))) {
             return $deny;
         }
-        if ($this->ownsPersonalChat($conversation) && ! app(\App\Contracts\Ai\AiProviderInterface::class)->isConfigured()) {
-            return back()->with('not_permitted', 'AI is not available for this chat yet. You can still reply yourself.');
-        }
         $note = trim((string) $request->input('handoff_note', ''));
         if ($note !== '') {
             app(WhatsAppConversationService::class)->addNote($conversation, $note, Auth::id());
         }
         app(WhatsAppConversationService::class)->enableAi($conversation, Auth::id());
-        if (! $conversation->mai_session_id) {
+        if ($conversation->mai_session_id) {
+            try {
+                app(\App\Services\Mai\MaiInboxStore::class)->replyToLatest($conversation->fresh() ?: $conversation);
+            } catch (\Throwable $e) {
+            }
+        } else {
             try {
                 app(\App\Services\WhatsApp\WhatsAppTranslator::class)->setChat($conversation->id, true);
             } catch (\Throwable $e) {
             }
         }
 
-        return back()->with('message', 'This chat is on AI with language detection. Incoming messages are shown in English.');
+        return back()->with('message', 'AI is on for this chat. It answers from your briefing and the messages already here.');
     }
 
     public function suggest($id)
@@ -251,14 +255,13 @@ class WhatsAppAssistantController extends Controller
     protected function ownsPersonalChat(WhatsAppConversation $conversation)
     {
         $user = Auth::user();
-        if (! $user || ! $conversation->mai_session_id || ! \App\Support\MaiHost::is(request())) {
+        if (! $user || ! $conversation->mai_session_id || \App\Services\Mai\MaiBusinessLine::is($user->phone)) {
             return false;
         }
-        $session = \App\Mai\MaiSession::where('user_id', $user->id)
+
+        return (bool) \App\Mai\MaiSession::where('user_id', $user->id)
             ->where('id', (int) $conversation->mai_session_id)
             ->first();
-
-        return (bool) $session;
     }
 
     protected function denyUnless(array $names)
