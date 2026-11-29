@@ -780,14 +780,11 @@ class WhatsAppConversationService
         }
 
         $sendBody = $body;
+        $sendNotice = '';
         $translation = $translator->forClient($conversation, $body);
         if (is_array($translation) && ! empty($translation['failed'])) {
-            $name = ! empty($translation['language_name']) ? $translation['language_name'] : 'the client’s language';
-
-            return [
-                'success' => false,
-                'error' => 'Not sent. This chat stays in '.$name.', and the translation did not finish.',
-            ];
+            $translation = null;
+            $sendNotice = 'Sent as typed. Translation did not finish, so the message was not held back.';
         }
         if ($translation) {
             $sendBody = $translation['text'];
@@ -921,6 +918,9 @@ class WhatsAppConversationService
         }
 
         $result['message'] = $message;
+        if ($sendNotice !== '' && ! empty($result['success']) && empty($result['notice'])) {
+            $result['notice'] = $sendNotice;
+        }
 
         return $result;
     }

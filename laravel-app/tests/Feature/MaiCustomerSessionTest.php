@@ -267,6 +267,53 @@ class MaiCustomerSessionTest extends TestCase
             'text' => 'Sent from the phone',
         ]);
         $this->assertSame(1, WhatsAppMessage::where('sender_type', 'ECHO')->count());
+        app(MaiInboxStore::class)->accept([
+            'session_id' => $session->worker_session_id,
+            'event_id' => 'echo-2',
+            'id' => 'echo-1',
+            'from_me' => true,
+            'remote' => '237671111222',
+            'text' => 'Sent from the phone',
+        ]);
+        $this->assertSame(1, WhatsAppMessage::where('sender_type', 'ECHO')->count());
+        $kept = new WhatsAppMessage();
+        $kept->conversation_id = $conversation->id;
+        $kept->contact_id = $conversation->contact_id;
+        $kept->direction = WhatsAppMessage::DIR_OUT;
+        $kept->type = 'TEXT';
+        $kept->provider_message_id = 'wa-9';
+        $kept->body = 'Already sent';
+        $kept->status = WhatsAppMessage::STATUS_SENT;
+        $kept->sender_type = 'STAFF';
+        $kept->save();
+        app(MaiInboxStore::class)->accept([
+            'session_id' => $session->worker_session_id,
+            'event_id' => 'echo-wa-9',
+            'id' => 'wa-9',
+            'from_me' => true,
+            'remote' => '237671111222',
+            'text' => 'Already sent',
+        ]);
+        $this->assertSame(1, WhatsAppMessage::where('body', 'Already sent')->count());
+        app(MaiInboxStore::class)->accept([
+            'session_id' => $session->worker_session_id,
+            'event_id' => 'in-1',
+            'id' => 'in-1',
+            'from_me' => false,
+            'remote' => '237671111222',
+            'text' => 'Same line',
+            'at' => '1700000000',
+        ]);
+        app(MaiInboxStore::class)->accept([
+            'session_id' => $session->worker_session_id,
+            'event_id' => 'in-2',
+            'id' => 'in-2',
+            'from_me' => false,
+            'remote' => '237671111222',
+            'text' => 'Same line',
+            'at' => '1700000000',
+        ]);
+        $this->assertSame(1, WhatsAppMessage::where('body', 'Same line')->count());
         $this->assertSame(0, MaiOutbound::where('idempotency_key', 'like', 'ai-%')->count());
     }
 

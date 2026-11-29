@@ -185,7 +185,10 @@ class MaiOutboundService
                     $conversation->cloud_tenant_id = $other->cloud_tenant_id;
                     $conversation->save();
                 }
-                if ($providerId !== '' && WhatsAppMessage::where('conversation_id', $conversation->id)->where('provider_message_id', $providerId)->exists()) {
+                $canonical = $providerId !== '' ? 'mai:'.$other->id.':'.$providerId : '';
+                if ($canonical !== '' && WhatsAppMessage::where('conversation_id', $conversation->id)
+                    ->whereIn('provider_message_id', [$providerId, $canonical])
+                    ->exists()) {
                     return;
                 }
                 $message = new WhatsAppMessage();
@@ -193,7 +196,7 @@ class MaiOutboundService
                 $message->contact_id = $conversation->contact_id;
                 $message->direction = WhatsAppMessage::DIR_IN;
                 $message->type = 'TEXT';
-                $message->provider_message_id = $providerId !== '' ? $providerId : null;
+                $message->provider_message_id = $canonical !== '' ? $canonical : null;
                 $message->body = $text;
                 $message->status = WhatsAppMessage::STATUS_DELIVERED;
                 $message->sender_type = 'CONTACT';

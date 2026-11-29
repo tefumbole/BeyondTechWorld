@@ -90,7 +90,20 @@ class MaiInboxStore
 
         return app(CloudTenantContext::class)->withoutIsolation(function () use ($session, $conversation, $event, $text) {
             $providerId = 'mai:'.$session->id.':'.$event['event_id'];
-            $existing = WhatsAppMessage::where('provider_message_id', $providerId)->first();
+            $waId = isset($event['id']) ? substr((string) $event['id'], 0, 128) : '';
+            $existing = WhatsAppMessage::where('conversation_id', $conversation->id)
+                ->whereIn('provider_message_id', $this->sameIds($session, $providerId, $waId, (string) $event['event_id']))
+                ->first();
+            if (! $existing && $text !== '') {
+                $stamp = $this->stampFrom($event);
+                if ($stamp) {
+                    $existing = WhatsAppMessage::where('conversation_id', $conversation->id)
+                        ->where('direction', WhatsAppMessage::DIR_IN)
+                        ->where('body', $text)
+                        ->whereBetween('created_at', [$stamp->copy()->subSecond(), $stamp->copy()->addSecond()])
+                        ->first();
+                }
+            }
             if ($existing) {
                 $stored = $this->keepFile($session, isset($event['file']) ? (string) $event['file'] : '');
                 if ($stored !== '') {
@@ -222,8 +235,11 @@ class MaiInboxStore
         }
         $conversation = app(MaiOutboundService::class)->conversation($session, $remote);
         app(CloudTenantContext::class)->withoutIsolation(function () use ($session, $conversation, $event) {
+            $waId = isset($event['id']) ? substr((string) $event['id'], 0, 128) : '';
             $providerId = 'mai-echo:'.$session->id.':'.$event['event_id'];
-            if (WhatsAppMessage::where('provider_message_id', $providerId)->exists()) {
+            if (WhatsAppMessage::where('conversation_id', $conversation->id)
+                ->whereIn('provider_message_id', $this->sameIds($session, $providerId, $waId, (string) $event['event_id']))
+                ->exists()) {
                 return;
             }
             $message = new WhatsAppMessage();
@@ -322,6 +338,21 @@ class MaiInboxStore
         return $relative;
     }
 
+    protected function sameIds(MaiSession $session, $providerId, $waId, $eventId)
+    {
+        return array_values(array_unique(array_filter([
+            $providerId,
+            $waId,
+            $eventId,
+            'mai:'.$session->id.':'.$waId,
+            'mai:'.$session->id.':'.$eventId,
+            'mai-echo:'.$session->id.':'.$waId,
+            'mai-echo:'.$session->id.':'.$eventId,
+        ], function ($id) {
+            return $id !== null && $id !== '';
+        })));
+    }
+
     protected function stampFrom(array $event)
     {
         if (! isset($event['at']) || ! is_numeric($event['at'])) {
@@ -358,7 +389,11 @@ class MaiInboxStore
         if ($stored === '') {
             return;
         }
-        $message = WhatsAppMessage::where('provider_message_id', $id)->orderByDesc('id')->first();
+        $message = WhatsAppMessage::whereIn('provider_message_id', [
+            $id,
+            'mai:'.$session->id.':'.$id,
+            'mai-echo:'.$session->id.':'.$id,
+        ])->orderByDesc('id')->first();
         if (! $message) {
             return;
         }
