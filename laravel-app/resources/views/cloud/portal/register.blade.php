@@ -468,8 +468,8 @@
                     <button type="button" id="mai-copy" class="mt-2 bg-white/15 border border-brand-gold text-brand-gold font-bold rounded-full px-5 py-2.5" hidden>Copy code</button>
                 </div>
                 <img id="mai-qr" class="mai-qr" alt="WhatsApp QR code" hidden>
-                <p class="hint" id="mai-qr-wait">Preparing the QR code.</p>
-                <p class="hint" id="mai-qr-timer"></p>
+                <p class="hint" id="mai-qr-wait" hidden>Preparing the QR code.</p>
+                <p class="hint" id="mai-qr-timer" hidden></p>
                 <button type="button" id="mai-qr-refresh" class="mt-3 bg-white/15 border border-brand-gold text-brand-gold font-bold rounded-full px-5 py-2.5" hidden>Refresh QR code</button>
                 <p class="form-error mt-3 rounded-xl px-3 py-2" id="mai-qr-error" hidden></p>
             </section>
@@ -832,14 +832,48 @@
         var maiLinkTimer = null;
         var maiQrClock = null;
         var maiQrShownAt = 0;
+        var maiMode = 'code';
         var QR_LIFE = 60000;
+        function setMaiMode(mode) {
+            maiMode = mode === 'qr' ? 'qr' : 'code';
+            var codeBtn = document.getElementById('mai-use-code');
+            var qrBtn = document.getElementById('mai-use-qr');
+            var box = document.getElementById('mai-code-box');
+            var image = document.getElementById('mai-qr');
+            var wait = document.getElementById('mai-qr-wait');
+            var timer = document.getElementById('mai-qr-timer');
+            var refresh = document.getElementById('mai-qr-refresh');
+            var error = document.getElementById('mai-qr-error');
+            if (box) box.hidden = maiMode !== 'code';
+            if (maiMode !== 'qr') {
+                if (image) image.hidden = true;
+                if (wait) wait.hidden = true;
+                if (timer) { timer.hidden = true; timer.textContent = ''; }
+                if (refresh) refresh.hidden = true;
+                maiQrShownAt = 0;
+            }
+            if (error) error.hidden = true;
+            function mark(button, on) {
+                if (!button) return;
+                button.classList.toggle('bg-brand-gold', on);
+                button.classList.toggle('text-brand-blue', on);
+                button.classList.toggle('bg-white/15', !on);
+                button.classList.toggle('border', !on);
+                button.classList.toggle('border-brand-gold', !on);
+                button.classList.toggle('text-brand-gold', !on);
+                button.setAttribute('aria-pressed', on ? 'true' : 'false');
+            }
+            mark(codeBtn, maiMode === 'code');
+            mark(qrBtn, maiMode === 'qr');
+        }
         function paintMaiQrTimer() {
             var timer = document.getElementById('mai-qr-timer');
             var refresh = document.getElementById('mai-qr-refresh');
-            if (!maiQrShownAt) {
-                if (timer) timer.textContent = '';
+            if (maiMode !== 'qr' || !maiQrShownAt) {
+                if (timer) { timer.hidden = true; timer.textContent = ''; }
                 return;
             }
+            if (timer) timer.hidden = false;
             var left = Math.max(0, QR_LIFE - (Date.now() - maiQrShownAt));
             if (timer) timer.textContent = left > 0
                 ? ('This code is valid for ' + Math.ceil(left / 1000) + 's')
@@ -849,11 +883,38 @@
         function paintMaiQr(json) {
             var image = document.getElementById('mai-qr');
             var wait = document.getElementById('mai-qr-wait');
+            var timer = document.getElementById('mai-qr-timer');
             var error = document.getElementById('mai-qr-error');
             var refresh = document.getElementById('mai-qr-refresh');
             if (json && json.redirect) {
                 if (maiLinkTimer) clearInterval(maiLinkTimer);
                 window.location = json.redirect;
+                return;
+            }
+            if (json && json.status === 'CONNECTED') {
+                window.location = '{{ route('whatsapp.mai.inbox') }}';
+                return;
+            }
+            if (maiMode !== 'qr') {
+                var codeOnly = document.getElementById('mai-pair');
+                if (codeOnly && json && json.pairing_code) {
+                    codeOnly.hidden = false;
+                    codeOnly.textContent = json.pairing_code;
+                    var copyCode = document.getElementById('mai-copy');
+                    if (copyCode) copyCode.hidden = false;
+                }
+                if (image) image.hidden = true;
+                if (wait) wait.hidden = true;
+                if (timer) { timer.hidden = true; timer.textContent = ''; }
+                if (refresh) refresh.hidden = true;
+                if (error) {
+                    if (json && json.error && !(json.pairing_code)) {
+                        error.hidden = false;
+                        error.textContent = json.error;
+                    } else {
+                        error.hidden = true;
+                    }
+                }
                 return;
             }
             if (json && json.status === 'CONNECTING' && !json.qr) {
@@ -864,30 +925,18 @@
                 if (image) image.hidden = true;
                 return;
             }
-            if (json && json.status === 'CONNECTED') {
-                window.location = '{{ route('whatsapp.mai.inbox') }}';
-                return;
-            }
-            var pair = document.getElementById('mai-pair');
-            if (pair && json && json.pairing_code) {
-                pair.hidden = false;
-                pair.textContent = json.pairing_code;
-                var copy = document.getElementById('mai-copy');
-                if (copy) copy.hidden = false;
-                if (image) image.hidden = true;
-                if (wait) { wait.hidden = false; wait.textContent = 'Enter this code in WhatsApp under Linked devices, then Link with phone number.'; }
-            }
-            if (json && json.qr && image && !(json.pairing_code)) {
+            if (json && json.qr && image) {
                 var stillGood = maiQrShownAt && (Date.now() - maiQrShownAt) < QR_LIFE && image.src && image.src.indexOf('data:image') === 0 && !image.hidden;
                 if (!stillGood) {
                     image.src = json.qr;
                     image.hidden = false;
+                    if (timer) timer.hidden = false;
                     if (wait) wait.hidden = true;
                     maiQrShownAt = Date.now() - (json.qr_age_ms || 0);
                     if (refresh) refresh.hidden = true;
                     paintMaiQrTimer();
                 }
-            } else if (wait && json && !json.qr && !json.pairing_code) {
+            } else if (wait && json && !json.qr) {
                 wait.hidden = false;
                 wait.textContent = (json.error) ? String(json.error) : (json.status === 'CONNECTING' ? 'Connecting your WhatsApp…' : 'Preparing the QR code…');
                 if (refresh && json.error) refresh.hidden = false;
@@ -903,14 +952,12 @@
         }
         function beginMaiLink(forceQr) {
             show(8);
-            var mobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
-            var codeBox = document.getElementById('mai-code-box');
-            var wait = document.getElementById('mai-qr-wait');
-            if (mobile && codeBox && !forceQr) {
-                codeBox.hidden = false;
-                if (wait) { wait.hidden = false; wait.textContent = 'Enter the WhatsApp number, then create a link code.'; }
+            if (!forceQr) {
+                setMaiMode('code');
                 return;
             }
+            setMaiMode('qr');
+            var wait = document.getElementById('mai-qr-wait');
             var plan = document.getElementById('mai-plan');
             var error = document.getElementById('mai-qr-error');
             if (wait) { wait.hidden = false; wait.textContent = 'Preparing the QR code…'; }
@@ -934,7 +981,7 @@
                         .then(function (response) { return response.json(); })
                         .then(function (json) {
                             paintMaiQr(json);
-                            if (maiQrShownAt && Date.now() - maiQrShownAt >= QR_LIFE && !(json && (json.status === 'CONNECTED' || json.redirect))) {
+                            if (maiMode === 'qr' && maiQrShownAt && Date.now() - maiQrShownAt >= QR_LIFE && !(json && (json.status === 'CONNECTED' || json.redirect))) {
                                 var refresh = document.getElementById('mai-qr-refresh');
                                 if (refresh && !refresh.disabled) refresh.click();
                             }
@@ -947,13 +994,10 @@
         var useQr = document.getElementById('mai-use-qr');
         var useCode = document.getElementById('mai-use-code');
         if (useQr) useQr.onclick = function () {
-            var box = document.getElementById('mai-code-box');
-            if (box) box.hidden = true;
             beginMaiLink(true);
         };
         if (useCode) useCode.onclick = function () {
-            var box = document.getElementById('mai-code-box');
-            if (box) box.hidden = false;
+            setMaiMode('code');
         };
         var codeGo = document.getElementById('mai-code-go');
         if (codeGo) codeGo.onclick = function () {
