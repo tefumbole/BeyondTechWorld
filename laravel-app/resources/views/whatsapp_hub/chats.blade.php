@@ -113,8 +113,9 @@
     @media (min-width: 801px) {
         .lang-sheet { align-items: center; padding: 24px; }
         .lang-card { border-radius: 24px; }
-        .chat-rail { display: flex; flex-direction: column; width: 84px; flex: none; background: #0b1b3a; color: #fff; padding: 14px 6px; gap: 4px; }
-        .chat-rail a, .chat-rail button { display: flex; align-items: center; justify-content: center; min-height: 48px; padding: 6px; border: 0; border-radius: 12px; background: transparent; color: #d6deee; font-size: 11px; font-weight: 700; text-align: center; text-decoration: none; }
+        .chat-rail { display: flex; flex-direction: column; width: 96px; flex: none; background: #0b1b3a; color: #fff; padding: 14px 6px; gap: 4px; overflow-y: auto; }
+        .chat-rail form { margin: 0; }
+        .chat-rail a, .chat-rail button { display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 6px; border: 0; border-radius: 12px; background: transparent; color: #d6deee; font-size: 12px; font-weight: 700; text-align: center; text-decoration: none; width: 100%; }
         .chat-rail a.is-on, .chat-rail a:hover, .chat-rail button:hover { background: #16315f; color: #fff; }
     }
     .hub-label { padding: 14px 16px 4px; font-size: 12px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--wa-muted); }
@@ -366,11 +367,59 @@
     .sync-bar.is-wait i { width: 35%; animation: sync-slide 1.1s ease-in-out infinite; }
     @keyframes sync-slide { 0% { transform: translateX(-130%); } 100% { transform: translateX(320%); } }
     @media (max-width: 800px) {
-        .chats-app { width: 100%; max-width: 100%; height: 100dvh; min-height: 0; margin: 0; border-radius: 0; box-shadow: none; overflow: hidden; }
-        .chats-side, .chats-thread { width: 100%; max-width: 100%; flex: 1 1 auto; }
+        html, body { height: 100%; overflow: hidden; }
+        .chats-app {
+            flex-direction: column;
+            width: 100%;
+            max-width: 100%;
+            height: 100vh;
+            height: 100dvh;
+            height: 100svh;
+            min-height: 0;
+            margin: 0;
+            border-radius: 0;
+            box-shadow: none;
+            overflow: hidden;
+            padding-top: env(safe-area-inset-top);
+        }
+        .chat-rail {
+            display: flex;
+            flex-direction: row;
+            align-items: center;
+            width: 100%;
+            flex: none;
+            gap: 6px;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+            padding: 8px 10px;
+            background: #0b1b3a;
+            scrollbar-width: none;
+        }
+        .chat-rail::-webkit-scrollbar { display: none; }
+        .chat-rail form { margin: 0; flex: none; }
+        .chat-rail a, .chat-rail button {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex: none;
+            min-height: 40px;
+            padding: 0 14px;
+            border: 0;
+            border-radius: 999px;
+            background: transparent;
+            color: #fff;
+            font-size: 14px;
+            font-weight: 800;
+            white-space: nowrap;
+            text-decoration: none;
+        }
+        .chat-rail a.is-on, .chat-rail a:hover, .chat-rail button:hover { background: #c6ab47; color: #10213d; }
+        .inbox-bar { position: sticky; top: 0; z-index: 6; padding: 8px 12px 6px; }
+        .inbox-brand h1 { font-size: 22px; }
+        .chats-side, .chats-thread { width: 100%; max-width: none; flex: 1 1 auto; height: auto; min-height: 0; }
         .chats-thread { display: none; }
         .chats-app.has-open .chat-rail, .chats-app.has-open .chats-side { display: none; }
-        .chats-app.has-open .chats-thread { display: flex; }
+        .chats-app.has-open .chats-thread { display: flex; width: 100%; }
         .chat-back { display: inline-flex; }
         .chats-stream { padding: 8px 12px 12px; }
         .bubble { max-width: 90%; }
@@ -520,6 +569,16 @@
     .chats-app.is-web .update-letter h2,
     .chats-app.is-web .update-letter .update-body { color: #e9edef; }
     .chats-app.is-web .chats-empty strong { color: #e9edef; }
+    @media (max-width: 800px) {
+        .chats-app,
+        body.whatsapp-hub-app .chats-app,
+        .chats-app.is-web {
+            height: 100svh;
+        }
+    }
+    @media (display-mode: standalone) and (max-width: 800px) {
+        .chats-app { padding-top: max(env(safe-area-inset-top), 28px); }
+    }
 </style>
 @php
     $screen = $pane === 'calls' ? 'calls' : ($pane === 'chats' ? 'chats' : 'more');
@@ -539,7 +598,13 @@ try {
         <a class="{{ $pane === 'calls' ? 'is-on' : '' }}" href="{{ route($hubRoute, ['pane' => 'calls']) }}">Calls</a>
         <button type="button" class="js-mai-update">Update</button>
         <a class="{{ $pane === 'announcements' ? 'is-on' : '' }}" href="{{ route($hubRoute, ['pane' => 'announcements']) }}">Announcements</a>
+        <a href="{{ $hubDashboard }}">Dashboard</a>
+        <a class="{{ $pane === 'briefing' ? 'is-on' : '' }}" href="{{ route($hubRoute, ['pane' => 'briefing']) }}">AI Brief</a>
         <button type="button" class="js-hub-settings">Settings</button>
+        <form method="POST" action="{{ url('/logout') }}">
+            @csrf
+            <button type="submit">Sign out</button>
+        </form>
     </nav>
     <aside class="chats-side {{ !empty($personalHub) ? 'is-personal' : '' }}">
         @php

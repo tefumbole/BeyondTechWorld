@@ -7,7 +7,7 @@
     <title>Whats MAI</title>
     @include('cloud.portal.mai_install_head')
 </head>
-<body style="margin:0;background:#fff;">
+<body class="mai-session" style="margin:0;background:#fff;">
     @yield('content')
 </body>
 </html>
