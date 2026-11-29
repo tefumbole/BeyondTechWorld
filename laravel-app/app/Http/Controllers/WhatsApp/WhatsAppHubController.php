@@ -317,7 +317,11 @@ class WhatsAppHubController extends Controller
             }
             $personal = $this->personalHub();
             if (! $personal) {
-                return redirect()->route('whatsapp.mai')->with('not_permitted', 'Use your personal WhatsApp number.');
+                if (\App\Services\Mai\MaiBusinessLine::is(optional(Auth::user())->phone)) {
+                    return redirect()->away(\App\Support\MaiHost::staffInboxUrl());
+                }
+
+                return redirect()->route('whatsapp.mai.link')->with('not_permitted', 'Use your personal WhatsApp number.');
             }
             $kind = app(\App\Services\Mai\MaiEntry::class)->kind(Auth::user());
             if ($kind === 'link' || $kind === 'signin') {

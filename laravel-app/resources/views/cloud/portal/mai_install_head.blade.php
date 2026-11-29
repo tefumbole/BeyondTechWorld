@@ -56,6 +56,9 @@ window.maiApp = window.maiApp || @json(\App\Support\AppVersion::label());
     function apply(force) {
         if (!target) return;
         if (!force && busy()) { banner(); return; }
+        var already = '';
+        try { already = new URL(window.location.href).searchParams.get('_app') || ''; } catch (e) {}
+        if (!force && already === target) { banner(); return; }
         var seen = '';
         try { seen = sessionStorage.getItem('mai-release-try') || ''; } catch (e) {}
         if (seen === target && !force) { banner(); return; }

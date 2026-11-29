@@ -37,4 +37,18 @@ class MaiHost
 
         return 'https://'.self::name().$path;
     }
+
+    /**
+     * Staff WhatsApp stays on the main site. Sending it back to this host
+     * makes /whatsapp-mai and the chat page redirect to each other.
+     */
+    public static function staffInboxUrl()
+    {
+        $root = rtrim((string) config('app.url'), '/');
+        if ($root === '' || strpos($root, '://mai.') !== false) {
+            $root = 'https://beyondtechworld.com';
+        }
+
+        return $root.'/admin/whatsapp/chats';
+    }
 }

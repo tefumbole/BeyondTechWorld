@@ -726,6 +726,10 @@ class CloudPortalController extends Controller
     {
         $kind = app(\App\Services\Mai\MaiEntry::class)->kind(Auth::user());
         if ($kind === 'staff') {
+            if (\App\Support\MaiHost::is()) {
+                return redirect()->away(\App\Support\MaiHost::staffInboxUrl());
+            }
+
             return redirect()->route('whatsapp.chats');
         }
         if ($kind === 'inbox' || $kind === 'reconnect') {
