@@ -2113,6 +2113,15 @@
                               </li>
                           </ul>
                     </li>
+                    <li class="nav-item header-signout">
+                        <form action="{{ route('logout') }}" method="POST">
+                            @csrf
+                            <button type="submit" aria-label="Sign out">
+                                <i class="dripicons-power"></i>
+                                <span>Sign out</span>
+                            </button>
+                        </form>
+                    </li>
                   </ul>
                 </div>
               </div>
@@ -2570,6 +2579,15 @@
               $('#sidebar-backdrop').removeClass('is-visible');
               $('body').removeClass('sidebar-open');
           }
+          function fitShellHeader() {
+              var header = document.querySelector('header.header');
+              if (!header) {
+                  return;
+              }
+              document.documentElement.style.setProperty('--shell-header', header.offsetHeight + 'px');
+          }
+          fitShellHeader();
+          $(window).on('resize orientationchange', fitShellHeader);
           function myFunction() {
               setTimeout(showPage, 150);
           }
