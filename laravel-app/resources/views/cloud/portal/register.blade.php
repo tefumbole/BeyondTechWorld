@@ -452,13 +452,13 @@
             <section class="step" data-step="8">
                 <button type="button" class="back-step" data-back="1">Back</button>
                 <h2 class="text-xl font-bold">Link WhatsApp</h2>
-                <p class="hint mt-1">On this phone, link with the number. Use Scan QR code only when another screen can show the code. The code lasts 60 seconds. Switch to WhatsApp, enter it, then come back here.</p>
+                <p class="hint mt-1">Enter this phone’s number for a code, or scan a QR from another screen. The code lasts 60 seconds.</p>
                 <div class="flex flex-col gap-3 mt-4">
                     <button type="button" id="mai-use-code" class="subscribe-choice bg-brand-gold text-brand-blue">Link with phone number</button>
                     <button type="button" id="mai-use-qr" class="subscribe-choice bg-white/15 border border-brand-gold text-brand-gold">Scan QR code</button>
                 </div>
                 <div id="mai-code-box" hidden>
-                    <p class="hint mt-3">iPhone: WhatsApp → Settings → Linked Devices → Link a Device → Link with phone number instead. Android: WhatsApp → menu → Linked devices → Link a device → Link with phone number instead. Then return to this page.</p>
+                    <p class="hint mt-3">In WhatsApp, open Linked devices, choose Link with phone number, enter the code, then come back.</p>
                     <div class="field-row">
                         <label for="mai-link-phone">WhatsApp number</label>
                         <input class="px-4 py-2" id="mai-link-phone" inputmode="tel" autocomplete="tel" placeholder="2376xxxxxxxx or full number">

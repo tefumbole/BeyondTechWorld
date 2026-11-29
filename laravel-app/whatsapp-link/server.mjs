@@ -840,9 +840,9 @@ async function startSocketNow(id, expected) {
   entry.historyReady = historyIsComplete(dir)
   entry.events = []
   entry.generation = (entry.generation || 0) + 1
-  if (registered) hydrateTail(entry)
   const savedChats = Object.keys(entry.chats || {}).length
   const registered = !!(state.creds && state.creds.registered)
+  if (registered) hydrateTail(entry)
   const historyOpen = !historyIsComplete(dir)
   entry.recoverChats = savedChats === 0 || (registered && historyOpen)
   if (entry.recoverChats && state.creds) {
