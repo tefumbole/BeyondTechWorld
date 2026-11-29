@@ -33,4 +33,20 @@ class WhatsAppDigitsTest extends TestCase
     {
         $this->assertSame('4155552671', CountryDialCodes::whatsappDigits('4155552671', ''));
     }
+
+    public function test_a_pasted_international_number_is_not_given_another_country()
+    {
+        $this->assertSame('14155552671', CountryDialCodes::whatsappDigits('14155552671', '237'));
+        $this->assertSame('14155552671', CountryDialCodes::whatsappDigits('+1 415 555 2671', '237'));
+        $this->assertSame('250788000111', CountryDialCodes::whatsappDigits('250788000111', '1'));
+        $this->assertSame('447911123456', CountryDialCodes::whatsappDigits('447911123456', '1'));
+        $this->assertSame('14155552671', CountryDialCodes::whatsappDigits('4155552671', '1'));
+    }
+
+    public function test_the_cameroon_search_alias_does_not_change_a_current_pairing_number()
+    {
+        $this->assertSame('237675321739', CountryDialCodes::whatsappDigits('237675321739', '237'));
+        $this->assertSame('237675321739', CountryDialCodes::whatsappDigits('237675321739', '1'));
+        $this->assertSame('237675321739', CountryDialCodes::whatsappDigits('+237 6 75 32 17 39', '1'));
+    }
 }

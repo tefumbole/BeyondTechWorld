@@ -960,7 +960,7 @@ class WhatsAppHubController extends Controller
         foreach (\App\Mai\MaiPeer::where('mai_session_id', $personal->id)->where('remote_jid', 'like', '%@s.whatsapp.net')->orderBy('saved_name')->limit(200)->get() as $peer) {
             $digits = preg_replace('/\D/', '', (string) $peer->phone_digits);
             $name = trim((string) $peer->saved_name);
-            if ($name === '' || isset($knownPhones[$digits]) || strlen($digits) < 8 || strlen($digits) > 13) {
+            if ($name === '' || isset($knownPhones[$digits]) || strlen($digits) < 8 || strlen($digits) > 15) {
                 continue;
             }
             $distinct = $name !== trim((string) $peer->profile_name);

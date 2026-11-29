@@ -94,6 +94,10 @@ class MaiSync
                 $this->rememberProgress($session, $event);
                 continue;
             }
+            if ($kind === 'media') {
+                $store->attachMedia($session, $event);
+                continue;
+            }
             if ($kind === 'message') {
                 $event['session_id'] = $session->worker_session_id;
                 if (empty($event['event_id']) && ! empty($event['id'])) {

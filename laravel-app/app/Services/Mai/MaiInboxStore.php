@@ -347,6 +347,31 @@ class MaiInboxStore
         return ! empty($event['live']);
     }
 
+    public function attachMedia(MaiSession $session, array $event)
+    {
+        $id = isset($event['id']) ? substr((string) $event['id'], 0, 191) : '';
+        $file = isset($event['file']) ? (string) $event['file'] : '';
+        if ($id === '' || $file === '') {
+            return;
+        }
+        $stored = $this->keepFile($session, $file);
+        if ($stored === '') {
+            return;
+        }
+        $message = WhatsAppMessage::where('provider_message_id', $id)->orderByDesc('id')->first();
+        if (! $message) {
+            return;
+        }
+        $media = json_decode((string) $message->media_json, true);
+        if (! is_array($media)) {
+            $media = [];
+        }
+        $media['stored'] = $stored;
+        unset($media['unavailable'], $media['reason']);
+        $message->media_json = json_encode($media);
+        $message->save();
+    }
+
     public function replyToLatest(WhatsAppConversation $conversation)
     {
         if (! $conversation || ! $conversation->mai_session_id) {

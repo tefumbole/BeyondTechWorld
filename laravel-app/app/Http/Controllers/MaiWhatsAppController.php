@@ -30,11 +30,11 @@ class MaiWhatsAppController extends Controller
             $session = app(MaiWhatsAppEngine::class)->status($phone, false);
         }
 
-        return view('cloud.portal.mai_link', [
+        return response()->view('cloud.portal.mai_link', [
             'phone' => $phone,
             'session' => $session,
             'codeOnly' => \App\Support\MaiPhone::is(request()),
-        ]);
+        ])->header('Cache-Control', 'no-store, no-cache, must-revalidate');
     }
 
     public function refreshQr(Request $request)
@@ -139,7 +139,12 @@ class MaiWhatsAppController extends Controller
             $request->attributes->set('mai_reconnecting', true);
         }
 
-        return app(\App\Http\Controllers\WhatsApp\WhatsAppHubController::class)->chats($request);
+        $result = app(\App\Http\Controllers\WhatsApp\WhatsAppHubController::class)->chats($request);
+        if ($result instanceof \Illuminate\View\View) {
+            return response($result)->header('Cache-Control', 'no-store, no-cache, must-revalidate');
+        }
+
+        return $result;
     }
 
     public function account()

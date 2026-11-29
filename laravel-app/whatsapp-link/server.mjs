@@ -477,10 +477,17 @@ function rememberMessage(entry, msg, live) {
   }
   if (entry.inbox.length > 500) entry.inbox.splice(0, entry.inbox.length - 500)
   scheduleSave(entry)
+  write('', kind ? 'Still loading this file.' : '')
   if (kind) {
-    queueMedia(entry, msg, kind, write)
-  } else {
-    write('')
+    queueMedia(entry, msg, kind, (file, reason) => {
+      note(entry, {
+        kind: 'media',
+        id: String(msg.key.id || ''),
+        file: file || '',
+        reason: reason || '',
+        live: false,
+      })
+    })
   }
   if (live && msg.key.id) {
     emit(entry, {
@@ -599,6 +606,32 @@ function note(entry, event) {
   entry.events.push(row)
   if (entry.events.length > 8000) entry.events.splice(0, entry.events.length - 8000)
   fs.appendFile(path.join(sessionDir(entry.id), 'events.jsonl'), JSON.stringify(row) + '\n', () => {})
+  rememberTail(entry)
+}
+
+function rememberTail(entry) {
+  if (!entry || !entry.id) return
+  clearTimeout(entry.tailTimer)
+  entry.tailTimer = setTimeout(() => {
+    try {
+      fs.writeFileSync(path.join(sessionDir(entry.id), 'events.tail.json'), JSON.stringify({
+        seq: entry.seq || 0,
+        events: (entry.events || []).slice(-400),
+      }))
+    } catch (e) {}
+  }, 400)
+  if (entry.tailTimer && typeof entry.tailTimer.unref === 'function') entry.tailTimer.unref()
+}
+
+function hydrateTail(entry) {
+  if (!entry || !entry.id || (entry.events && entry.events.length)) return
+  try {
+    const saved = JSON.parse(fs.readFileSync(path.join(sessionDir(entry.id), 'events.tail.json'), 'utf8'))
+    const rows = saved && Array.isArray(saved.events) ? saved.events.slice(-400) : []
+    const generation = entry.generation || 1
+    entry.events = rows.map((row) => Object.assign({}, row, { generation: generation }))
+    entry.seq = entry.events.reduce((max, row) => Math.max(max, Number(row.seq) || 0), 0)
+  } catch (e) {}
 }
 
 function readEvents(entry, after) {
@@ -807,6 +840,7 @@ async function startSocketNow(id, expected) {
   entry.historyReady = historyIsComplete(dir)
   entry.events = []
   entry.generation = (entry.generation || 0) + 1
+  if (registered) hydrateTail(entry)
   const savedChats = Object.keys(entry.chats || {}).length
   const registered = !!(state.creds && state.creds.registered)
   const historyOpen = !historyIsComplete(dir)
@@ -844,7 +878,7 @@ async function startSocketNow(id, expected) {
     printQRInTerminal: false,
     browser: Browsers.ubuntu('Chrome'),
     qrTimeout: 60000,
-    syncFullHistory: shouldSyncFullHistory(entry.registered, historyIsComplete(dir)) && !entry.scanned,
+    syncFullHistory: (shouldSyncFullHistory(entry.registered, historyIsComplete(dir)) && !entry.scanned) || !!entry.justLinked,
     markOnlineOnConnect: false,
     getMessage: async (key) => {
       const id = key && key.id ? String(key.id) : ''
@@ -861,10 +895,6 @@ async function startSocketNow(id, expected) {
     },
   })
   entry.sock = sock
-  if (entry.justLinked && registered) {
-    entry.scanned = true
-    entry.justLinked = false
-  }
   const generation = entry.generation
   const current = () => entry.generation === generation
   if (sock.ws && typeof sock.ws.on === 'function') {
@@ -998,7 +1028,10 @@ async function startSocketNow(id, expected) {
       }
     }
     if (update.connection === 'open') {
+      entry.scanned = true
+      entry.justLinked = false
       entry.status = 'CONNECTED'
+      if (entry.wantPair || entry.pairing) console.error('mai pair connected ' + (Date.now() - (entry.pairStarted || Date.now())) + 'ms')
       entry.qr = null
       entry.pairing = null
       entry.retries = 0
@@ -1211,6 +1244,7 @@ function retirePairing(entry) {
 }
 
 async function pairingFor(id, phone, fresh) {
+  const pairStarted = Date.now()
   let given = String(phone || '').replace(/\D/g, '')
   const prior = sessions.get(id)
   if (given.length < 8 && prior && prior.expected) given = String(prior.expected).replace(/\D/g, '')
@@ -1228,6 +1262,7 @@ async function pairingFor(id, phone, fresh) {
   const entry = await startSocket(id, given)
   entry.expected = given
   entry.wantPair = given
+  entry.pairStarted = pairStarted
   if (entry.status === 'CONNECTED') {
     if (entry.phone && !samePhone(given, entry.phone)) {
       entry.status = 'ERROR'
@@ -1258,10 +1293,12 @@ async function pairingFor(id, phone, fresh) {
     entry.qr = null
     entry.retries = 0
     entry.error = entry.pairing ? null : 'The link code could not be created.'
+    console.error('mai pair ' + (entry.pairing ? 'displayed' : 'empty') + ' ' + (Date.now() - pairStarted) + 'ms')
   } catch (error) {
     entry.pairAsked = false
     entry.pairing = null
     entry.error = 'The link code could not be created. Create a new code.'
+    console.error('mai pair failed ' + (Date.now() - pairStarted) + 'ms')
   }
   return publicState(entry, false)
 }

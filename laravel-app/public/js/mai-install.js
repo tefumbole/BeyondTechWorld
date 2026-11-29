@@ -8,7 +8,13 @@
     }
     if ('serviceWorker' in navigator) {
         var scope = (location.hostname || '').indexOf('mai.') === 0 ? '/' : '/whatsapp-mai/';
-        navigator.serviceWorker.register('/whatsapp-mai/sw.js', { scope: scope, updateViaCache: 'none' }).catch(function () {});
+        navigator.serviceWorker.register('/whatsapp-mai/sw.js', { scope: scope, updateViaCache: 'none' }).then(function (registration) {
+            if (registration && registration.update) registration.update().catch(function () {});
+        }).catch(function () {});
+        navigator.serviceWorker.addEventListener('message', function (event) {
+            var app = event.data && event.data.app;
+            if (app && window.maiOfferUpdate) window.maiOfferUpdate(app);
+        });
     }
     window.addEventListener('beforeinstallprompt', function (event) {
         event.preventDefault();

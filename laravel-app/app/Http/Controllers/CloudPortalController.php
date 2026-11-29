@@ -130,11 +130,11 @@ class CloudPortalController extends Controller
         }
         $membership = Auth::check() ? $this->portal->membershipFor(Auth::user()) : null;
 
-        return view('cloud.portal.mai_open', [
+        return response()->view('cloud.portal.mai_open', [
             'onboardToken' => session('cloud_onboard_token'),
             'signedIn' => (bool) ($membership && $membership->cloudTenant),
             'countries' => \App\Support\CountryDialCodes::all(),
-        ]);
+        ])->header('Cache-Control', 'no-store, no-cache, must-revalidate');
     }
 
     public function whatsappMaiJoin(Request $request)
@@ -185,15 +185,26 @@ class CloudPortalController extends Controller
         ]);
     }
 
+    public function whatsappMaiRelease()
+    {
+        return response()->json([
+            'app' => \App\Support\AppVersion::label(),
+        ], 200, [
+            'Cache-Control' => 'no-store, no-cache, must-revalidate',
+        ]);
+    }
+
     public function whatsappMaiWorker()
     {
-        $js = "self.addEventListener('install',function(){self.skipWaiting();});"
-            ."self.addEventListener('activate',function(event){event.waitUntil(Promise.all([self.clients.claim(),caches.keys().then(function(keys){return Promise.all(keys.map(function(key){return caches.delete(key);}));})]));});"
+        $app = \App\Support\AppVersion::label();
+        $js = "/* mai ".$app." */\n"
+            ."self.addEventListener('install',function(){self.skipWaiting();});"
+            ."self.addEventListener('activate',function(event){event.waitUntil(Promise.all([self.clients.claim(),caches.keys().then(function(keys){return Promise.all(keys.map(function(key){return caches.delete(key);}));})).then(function(){return self.clients.matchAll({type:'window'}).then(function(clients){clients.forEach(function(client){client.postMessage({app:".json_encode($app)."});});});})]));});"
             ."self.addEventListener('fetch',function(){});";
 
         return response($js, 200, [
             'Content-Type' => 'application/javascript; charset=UTF-8',
-            'Cache-Control' => 'no-cache',
+            'Cache-Control' => 'no-store, no-cache, must-revalidate',
             'Service-Worker-Allowed' => '/',
         ]);
     }

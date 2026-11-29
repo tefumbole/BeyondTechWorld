@@ -144,25 +144,84 @@ class CountryDialCodes
             if ($national !== '' && $national[0] === '0') {
                 $national = ltrim($national, '0');
             }
+            $strippedDial = false;
             if ($national !== '' && strpos($national, $dialDigits) === 0) {
                 $rest = substr($national, strlen($dialDigits));
                 if (strlen($rest) >= 6) {
                     $national = $rest;
+                    $strippedDial = true;
                 }
             }
-            if ($dialDigits !== '237' && strpos($national, '237') === 0) {
+            if ($dialDigits !== '237' && strpos($national, '237') === 0 && ! self::completeInternational($national)) {
                 $rest = substr($national, 3);
                 if (strlen($rest) >= 7 && strlen($rest) <= 10) {
                     $national = $rest;
                 }
             }
-            $digits = $dialDigits.$national;
+            $matchesSelected = self::nationalLengthOk($dialDigits, strlen($national));
+            if (! $strippedDial && ! $matchesSelected && self::completeInternational($national) && strpos($national, $dialDigits) !== 0) {
+                $digits = $national;
+            } else {
+                $digits = $dialDigits.$national;
+            }
         }
         if (strpos($digits, '237') === 0 && strlen($digits) === 11) {
             $digits = '2376'.substr($digits, 3);
         }
 
         return $digits;
+    }
+
+    /**
+     * A pasted number that already contains a real country code and a full
+     * national length. The selected dropdown must not be added again.
+     * Cameroon's legacy 8-digit search alias is not applied here.
+     */
+    public static function completeInternational($digits)
+    {
+        $digits = preg_replace('/\D/', '', (string) $digits);
+        $length = strlen($digits);
+        if ($length < 11 || $length > 15) {
+            return false;
+        }
+        $codes = array_keys(self::all());
+        usort($codes, function ($a, $b) {
+            return strlen(preg_replace('/\D/', '', $b)) - strlen(preg_replace('/\D/', '', $a));
+        });
+        foreach ($codes as $code) {
+            $prefix = preg_replace('/\D/', '', $code);
+            if ($prefix === '' || strpos($digits, $prefix) !== 0) {
+                continue;
+            }
+            $rest = $length - strlen($prefix);
+            if (self::nationalLengthOk($prefix, $rest)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    protected static function nationalLengthOk($prefix, $rest)
+    {
+        $known = [
+            '1' => [10, 10],
+            '237' => [8, 9],
+            '250' => [9, 9],
+            '44' => [10, 10],
+            '33' => [9, 9],
+            '49' => [10, 11],
+            '86' => [11, 11],
+            '254' => [9, 9],
+            '256' => [9, 9],
+            '234' => [10, 10],
+            '27' => [9, 9],
+        ];
+        if (isset($known[$prefix])) {
+            return $rest >= $known[$prefix][0] && $rest <= $known[$prefix][1];
+        }
+
+        return $rest >= 7 && $rest <= 11;
     }
 
     /**
