@@ -2,6 +2,7 @@ import './patch-baileys.mjs'
 import fs from 'fs'
 import http from 'http'
 import path from 'path'
+import { createRequire } from 'module'
 import { fileURLToPath } from 'url'
 import {
   makeWASocket,
@@ -27,6 +28,9 @@ import { classifyHistory, historyMarkerComplete, historySyncNote } from './histo
 import { bundledBaileysVersion, chooseClientVersion, shouldSyncFullHistory } from './client-version.mjs'
 import { findStoredMessage, mediaLimitReason, mediaMaxBytes, mediaTooLarge } from './store-lookup.mjs'
 import { keepSavedName } from './name-rules.mjs'
+
+const require = createRequire(import.meta.url)
+const { downloadAndProcessHistorySyncNotification, getHistoryMsg } = require('@whiskeysockets/baileys/lib/Utils/history.js')
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../storage/app/whatsapp-link')
 const tokenPath = path.join(root, 'token')
@@ -792,6 +796,96 @@ function historyIsComplete(dir) {
   }
 }
 
+function holdHistory(entry, msg) {
+  if (!entry || entry.allowHistory || !msg) return
+  const note = getHistoryMsg(msg.message)
+  if (!note || Number(note.syncType) === 6) return
+  const raw = note.mediaKey
+  let mediaKey = ''
+  if (typeof raw === 'string') mediaKey = raw
+  else if (raw) {
+    try { mediaKey = Buffer.from(raw).toString('base64') } catch (e) { mediaKey = '' }
+  }
+  if (!mediaKey || (!note.directPath && !note.url)) return
+  const row = {
+    directPath: note.directPath ? String(note.directPath) : '',
+    url: note.url ? String(note.url) : '',
+    mediaKey,
+    syncType: Number(note.syncType || 0),
+  }
+  const key = row.directPath || row.url
+  if (!entry.historyQueue) entry.historyQueue = []
+  if (entry.historyQueue.some((item) => (item.directPath || item.url) === key)) return
+  entry.historyQueue.push(row)
+  try {
+    fs.writeFileSync(path.join(sessionDir(entry.id), 'history-queue.json'), JSON.stringify(entry.historyQueue))
+  } catch (e) {}
+}
+
+function applyHistory(entry, payload) {
+  const chats = payload && payload.chats ? payload.chats : []
+  const contacts = payload && payload.contacts ? payload.contacts : []
+  const messages = payload && payload.messages ? payload.messages : []
+  chats.forEach((chat) => touchChat(entry, chat.id, {
+    name: chat.name || '',
+    trusted: !!(chat.name && !looksLikeNumber(chat.name)),
+    at: Number(chat.conversationTimestamp) || 0,
+    unread: Number(chat.unreadCount) || 0,
+    historical: true,
+    archived: !!chat.archived,
+    messaged: !!(Number(chat.conversationTimestamp) || chat.unreadCount),
+  }))
+  contacts.forEach((person) => rememberContact(entry, person))
+  messages.forEach((msg) => rememberMessage(entry, msg, false))
+  const decision = classifyHistory(payload, entry.historyAsk && entry.historyAsk.jid)
+  if (decision.page) {
+    if (entry.historyAsk) entry.historyAsk.state = decision.state
+    note(entry, {
+      kind: 'history-page',
+      jid: decision.jid,
+      state: decision.state,
+      count: decision.count,
+      request_id: entry.historyAsk && entry.historyAsk.id ? entry.historyAsk.id : '',
+    })
+    return
+  }
+  note(entry, historySyncNote(decision, {
+    contacts: contactRows(entry).length,
+    chats: chatRows(entry).length,
+  }))
+  if (decision.complete) {
+    try { fs.writeFileSync(path.join(sessionDir(entry.id), 'history.ready'), '100') } catch (e) {}
+    entry.historyReady = true
+  }
+}
+
+async function drainHistory(entry) {
+  if (!entry || !entry.allowHistory || entry.historyDraining) return
+  entry.historyDraining = true
+  try {
+    while (entry.historyQueue && entry.historyQueue.length) {
+      const row = entry.historyQueue.shift()
+      try {
+        const data = await downloadAndProcessHistorySyncNotification({
+          directPath: row.directPath,
+          url: row.url || undefined,
+          mediaKey: Buffer.from(row.mediaKey, 'base64'),
+        }, {})
+        applyHistory(entry, data)
+      } catch (error) {
+        const message = error && error.message ? String(error.message) : 'download failed'
+        console.error('mai history ' + message.slice(0, 140))
+      }
+    }
+    try {
+      fs.writeFileSync(path.join(sessionDir(entry.id), 'history-queue.json'), JSON.stringify(entry.historyQueue || []))
+    } catch (e) {}
+  } finally {
+    entry.historyDraining = false
+    if (entry.allowHistory && entry.historyQueue && entry.historyQueue.length) drainHistory(entry).catch(() => {})
+  }
+}
+
 let cachedClientVersion = null
 let clientVersionCheckedAt = 0
 async function clientVersion() {
@@ -862,9 +956,17 @@ async function startSocketNow(id, expected) {
   if (entry.justLinked) {
     try { fs.unlinkSync(path.join(dir, 'history.ready')) } catch (e) {}
     try { fs.unlinkSync(path.join(dir, 'address-book.v5')) } catch (e) {}
+    try { fs.unlinkSync(path.join(dir, 'history.go')) } catch (e) {}
+    try { fs.unlinkSync(path.join(dir, 'history-queue.json')) } catch (e) {}
+    entry.historyQueue = []
+    entry.allowHistory = false
     entry.bookAsked = false
     entry.historyAsked = false
     entry.syncNoted = false
+  }
+  entry.allowHistory = !!entry.allowHistory || fs.existsSync(path.join(dir, 'history.go'))
+  if (!entry.historyQueue) {
+    try { entry.historyQueue = JSON.parse(fs.readFileSync(path.join(dir, 'history-queue.json'), 'utf8')) } catch (e) { entry.historyQueue = [] }
   }
   entry.historyReady = historyIsComplete(dir)
   entry.events = []
@@ -897,6 +999,7 @@ async function startSocketNow(id, expected) {
     browser: Browsers.ubuntu('Chrome'),
     qrTimeout: 60000,
     syncFullHistory: false,
+    shouldSyncHistoryMessage: () => !!entry.allowHistory,
     markOnlineOnConnect: false,
     getMessage: async (key) => {
       const id = key && key.id ? String(key.id) : ''
@@ -923,7 +1026,10 @@ async function startSocketNow(id, expected) {
     if (!current()) return
     const list = packet && packet.messages ? packet.messages : []
     const live = !packet || packet.type === 'notify'
-    list.forEach((msg) => rememberMessage(entry, msg, live))
+    list.forEach((msg) => {
+      holdHistory(entry, msg)
+      rememberMessage(entry, msg, live)
+    })
   })
   sock.ev.on('messages.update', (updates) => {
     if (!current()) return
@@ -940,40 +1046,7 @@ async function startSocketNow(id, expected) {
   })
   sock.ev.on('messaging-history.set', (payload) => {
     if (!current()) return
-    const chats = payload && payload.chats ? payload.chats : []
-    const contacts = payload && payload.contacts ? payload.contacts : []
-    const messages = payload && payload.messages ? payload.messages : []
-    chats.forEach((chat) => touchChat(entry, chat.id, {
-      name: chat.name || '',
-      trusted: !!(chat.name && !looksLikeNumber(chat.name)),
-      at: Number(chat.conversationTimestamp) || 0,
-      unread: Number(chat.unreadCount) || 0,
-      historical: true,
-      archived: !!chat.archived,
-      messaged: !!(Number(chat.conversationTimestamp) || chat.unreadCount),
-    }))
-    contacts.forEach((person) => rememberContact(entry, person))
-    messages.forEach((msg) => rememberMessage(entry, msg, false))
-    const decision = classifyHistory(payload, entry.historyAsk && entry.historyAsk.jid)
-    if (decision.page) {
-      if (entry.historyAsk) entry.historyAsk.state = decision.state
-      note(entry, {
-        kind: 'history-page',
-        jid: decision.jid,
-        state: decision.state,
-        count: decision.count,
-        request_id: entry.historyAsk && entry.historyAsk.id ? entry.historyAsk.id : '',
-      })
-      return
-    }
-    note(entry, historySyncNote(decision, {
-      contacts: contactRows(entry).length,
-      chats: chatRows(entry).length,
-    }))
-    if (decision.complete) {
-      try { fs.writeFileSync(path.join(sessionDir(entry.id), 'history.ready'), '100') } catch (e) {}
-      entry.historyReady = true
-    }
+    applyHistory(entry, payload)
   })
   sock.ev.on('chats.upsert', (chats) => {
     if (!current()) return
@@ -1061,7 +1134,7 @@ async function startSocketNow(id, expected) {
       }
       if (!historyIsComplete(dir) && !entry.syncNoted) {
         entry.syncNoted = true
-        note(entry, { kind: 'history', phase: 'started' })
+        note(entry, { kind: 'history', phase: entry.allowHistory ? 'started' : 'waiting' })
       }
       keepAddressBookFresh(entry, sock, dir)
       watchRecentTyping(entry)
@@ -1648,6 +1721,9 @@ const server = http.createServer((req, res) => {
         send(res, 200, { ok: false, done: true })
         return
       }
+      entry.allowHistory = true
+      try { fs.writeFileSync(path.join(sessionDir(id), 'history.go'), String(Date.now())) } catch (e) {}
+      drainHistory(entry).catch(() => note(entry, { kind: 'history', phase: 'failed' }))
       entry.bookAsked = false
       entry.historyAsked = false
       try { fs.unlinkSync(path.join(sessionDir(id), 'address-book.v5')) } catch (e) {}
