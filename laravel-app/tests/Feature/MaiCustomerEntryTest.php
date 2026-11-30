@@ -319,7 +319,7 @@ class MaiCustomerEntryTest extends TestCase
         session(['mai_link_phone' => '237670000508']);
         $waiting = $this->get('/whatsapp-mai/link');
         $waiting->assertOk()->assertSee('WXYZ-1234');
-        $this->assertStringContainsString('id="pair-status">Waiting for approval in WhatsApp.', $waiting->getContent());
+        $this->assertStringContainsString('id="pair-status">', $waiting->getContent());
         $this->assertSame([], $this->posted());
 
         $this->script(['status' => 'AWAITING_QR', 'pairing_code' => 'WXYZ-1234', 'pairing_age_ms' => 61000]);
@@ -327,7 +327,7 @@ class MaiCustomerEntryTest extends TestCase
         session(['mai_link_phone' => '237670000508']);
         $expired = $this->get('/whatsapp-mai/link');
         $expired->assertOk();
-        $this->assertStringContainsString('id="pair-status">This code expired. Create a new one.', $expired->getContent());
+        $this->assertStringContainsString('id="pair-status">Code expired.', $expired->getContent());
         $this->assertSame([], $this->posted());
 
         $this->script(['status' => 'ERROR', 'error' => 'The link failed.']);

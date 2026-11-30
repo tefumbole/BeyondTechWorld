@@ -113,13 +113,12 @@
 
     <section id="step-link" hidden>
         <h1>Link WhatsApp</h1>
-        <p class="hint">Link this phone when you are ready. Whats MAI opens as soon as the code or QR is accepted.</p>
         <button type="button" class="gold" id="link-open">Link WhatsApp</button>
         <div id="link-choices" hidden>
             <button type="button" class="gold" id="link-code">Code</button>
             <button type="button" class="line" id="link-qr">QR code</button>
         </div>
-        <p class="hint" id="link-help" hidden>In WhatsApp, open Linked devices, choose Link with phone number, enter this code, then come back.</p>
+        <p class="hint" id="link-help" hidden></p>
         <p class="pair" id="pair-code" hidden></p>
         <p class="hint" id="link-timer" hidden></p>
         <button type="button" class="line" id="link-fresh" hidden>New code</button>
@@ -393,8 +392,8 @@
         var left = Math.max(0, QR_LIFE - (Date.now() - pairShownAt));
         timer.hidden = false;
         timer.textContent = left > 0
-            ? ('This code is valid for ' + Math.ceil(left / 1000) + 's')
-            : 'This code expired. Create a new one.';
+            ? (Math.ceil(left / 1000) + 's')
+            : 'Code expired.';
         if (fresh) fresh.hidden = left > 0;
     }
     function paintLink(json) {
@@ -413,7 +412,7 @@
         if (json && json.pairing_code) {
             code.hidden = false;
             code.textContent = json.pairing_code;
-            if (help) help.hidden = false;
+            if (help) help.hidden = true;
             image.hidden = true;
             if (!pairShownAt || (json.pairing_age_ms || 0) < 1500) pairShownAt = Date.now() - (json.pairing_age_ms || 0);
             paintTimer();

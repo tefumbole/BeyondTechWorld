@@ -72,11 +72,6 @@
                 $pairWaiting = $pairCode !== '' && ! $pairExpired;
                 $pairFailed = ($session['status'] ?? '') === 'ERROR';
             @endphp
-            @if(!empty($codeOnly))
-                <p>Enter this phone’s WhatsApp number. Type the code in WhatsApp under Linked devices.</p>
-            @else
-                <p>Link by code is the usual way. Enter this phone’s WhatsApp number and type the code in WhatsApp. Use Scan QR when another screen can scan.</p>
-            @endif
             @if(session('message'))<p class="note">{{ session('message') }}</p>@endif
             @if(session('not_permitted'))<p class="bad">{{ session('not_permitted') }}</p>@endif
             <p class="bad is-off" id="link-error">@if(!empty($session['error'])){{ $session['error'] }}@endif</p>
@@ -124,24 +119,8 @@
             <div class="qr-card {{ ($pairWaiting || $pairExpired || $pairFailed) ? '' : 'is-off' }}" id="pair-card">
                 <div id="pair-code" class="pair-code">{{ $pairCode }}</div>
                 <button type="button" class="ghost" id="pair-copy">Copy code</button>
-                <p id="pair-status">{{ $pairExpired ? 'This code expired. Create a new one.' : ($pairFailed ? ($session['error'] ?: 'The link failed.') : 'Waiting for approval in WhatsApp.') }}</p>
+                <p id="pair-status">{{ $pairExpired ? 'Code expired.' : ($pairFailed ? ($session['error'] ?: 'The link failed.') : '') }}</p>
                 <div id="pair-bar" class="pair-bar {{ ($pairExpired || $pairFailed) ? 'is-off' : '' }}"><i></i></div>
-                <div class="pair-help">
-                    <strong>iPhone</strong>
-                    <ol>
-                        <li>Open WhatsApp.</li>
-                        <li>Go to Settings, then Linked Devices.</li>
-                        <li>Tap Link a Device, then Link with phone number instead.</li>
-                        <li>Enter this code, then come back to this page.</li>
-                    </ol>
-                    <strong>Android</strong>
-                    <ol>
-                        <li>Open WhatsApp.</li>
-                        <li>Open the menu, then Linked devices.</li>
-                        <li>Tap Link a device, then Link with phone number instead.</li>
-                        <li>Enter this code, then come back to this page.</li>
-                    </ol>
-                </div>
                 <p id="qr-timer"></p>
                 <button type="button" class="ghost {{ $pairExpired ? '' : 'is-off' }}" id="pair-fresh">Create a new code</button>
             </div>
@@ -149,15 +128,12 @@
             <div class="qr-card is-off" id="qr-card">
                 <img id="link-qr" alt="WhatsApp QR code" class="is-off">
                 <div id="qr-wait" class="qr-wait">Preparing the QR code</div>
-                <div>
-                    <strong>Scan with WhatsApp</strong>
-                    <p>On the other screen, open WhatsApp, then Linked devices, then Link a device, and scan this code.</p>
-                </div>
+                <strong>Scan with WhatsApp</strong>
             </div>
             <button type="button" class="ghost is-off" id="qr-refresh">Refresh QR code</button>
             @endif
             <p id="link-ready" class="note {{ ($session['status'] ?? '') === 'CONNECTED' ? '' : 'is-off' }}">WhatsApp is linked for this phone.</p>
-            <a class="gold" id="open-mai" href="{{ route('whatsapp.mai.home') }}">Open Whats MAI on this computer</a>
+            <a class="gold" id="open-mai" href="{{ route('whatsapp.mai.home') }}">Open Whats MAI</a>
         </div>
     </div>
 </section>
@@ -269,7 +245,7 @@
         if (node) {
             node.textContent = left > 0
                 ? ('This code is valid for ' + Math.ceil(left / 1000) + 's')
-                : 'This code expired. Refresh for a new one.';
+                : 'Code expired.';
         }
         if (refresh && left <= 0) {
             refresh.classList.remove('is-off');
@@ -332,16 +308,16 @@
         var failed = !!(data && data.status === 'ERROR');
         if (status) {
             if (failed) status.textContent = (data && data.error) || 'The link failed.';
-            else if (expired) status.textContent = 'This code expired. Create a new one.';
+            else if (expired) status.textContent = 'Code expired.';
             else if (data && data.status === 'CONNECTING' && !(data && data.pairing_code)) status.textContent = 'Creating the link code.';
-            else if (data && (data.pairing_code || data.status === 'CONNECTING')) status.textContent = 'Waiting for approval in WhatsApp.';
+            else if (data && (data.pairing_code || data.status === 'CONNECTING')) status.textContent = '';
             else status.textContent = 'Creating the link code.';
         }
         var timer = document.getElementById('qr-timer');
         if (timer) {
             timer.textContent = left > 0
                 ? ('This code is valid for ' + Math.ceil(left / 1000) + 's')
-                : (shownAt ? 'This code expired. Create a new one.' : '');
+                : (shownAt ? 'Code expired.' : '');
         }
         if (fresh) fresh.classList.toggle('is-off', left > 0 && !failed);
         var bar = document.getElementById('pair-bar');
