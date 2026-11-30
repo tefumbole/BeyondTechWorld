@@ -255,6 +255,8 @@ class MaiSignupTest extends TestCase
     {
         $page = $this->get('/whatsapp-mai');
         $page->assertOk()->assertSee('id="step-choose"', false)->assertSee('Forgot password')->assertSee('function shapePhone');
+        $page->assertSee('X-XSRF-TOKEN', false)->assertSee('/whatsapp-mai/csrf', false);
+        $this->getJson('/whatsapp-mai/csrf')->assertOk()->assertJsonStructure(['csrf']);
 
         $this->postJson('/whatsapp-mai/login', [
             'phone' => '670000999',

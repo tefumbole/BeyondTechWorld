@@ -209,6 +209,10 @@
     var lengths = @json($lengths ?? []);
     var channel = 'whatsapp';
     var csrf = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+    var useCookie = true;
+    window.addEventListener('pageshow', function (event) {
+        if (event.persisted) window.location.reload();
+    });
     var linkTimer = null;
     var pairShownAt = 0;
     var sending = false;
@@ -246,12 +250,50 @@
         node.hidden = !message;
         node.textContent = message || '';
     }
-    function post(url, body, done) {
+    function readCookie(name) {
+        var parts = document.cookie ? document.cookie.split(';') : [];
+        var prefix = name + '=';
+        for (var i = 0; i < parts.length; i++) {
+            var part = parts[i].replace(/^\s+/, '');
+            if (part.indexOf(prefix) === 0) return decodeURIComponent(part.substring(prefix.length));
+        }
+        return '';
+    }
+    function post(url, body, done, tried) {
         var data = new FormData();
-        data.append('_token', csrf);
+        var headers = {'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest'};
+        var cookie = useCookie ? readCookie('XSRF-TOKEN') : '';
+        if (cookie) headers['X-XSRF-TOKEN'] = cookie;
+        else {
+            data.append('_token', csrf);
+            headers['X-CSRF-TOKEN'] = csrf;
+        }
         Object.keys(body).forEach(function (key) { data.append(key, body[key] == null ? '' : body[key]); });
-        fetch(url, {method: 'POST', body: data, credentials: 'same-origin', headers: {'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest'}})
-            .then(function (response) { return response.json().then(function (json) { done(response.ok, json); }); })
+        fetch(url, {method: 'POST', body: data, credentials: 'same-origin', cache: 'no-store', headers: headers})
+            .then(function (response) {
+                return response.text().then(function (text) {
+                    var json = {};
+                    try { json = JSON.parse(text); } catch (e) {
+                        json = {message: response.status === 419 ? 'Sign in again. The page had an old security token.' : 'Try again.'};
+                    }
+                    if (response.status === 419 && !tried) {
+                        useCookie = false;
+                        fetch('{{ route('whatsapp.mai.csrf') }}', {credentials: 'same-origin', cache: 'no-store', headers: {'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest'}})
+                            .then(function (fresh) { return fresh.json(); })
+                            .then(function (fresh) {
+                                if (fresh && fresh.csrf) {
+                                    csrf = fresh.csrf;
+                                    var meta = document.querySelector('meta[name="csrf-token"]');
+                                    if (meta) meta.setAttribute('content', fresh.csrf);
+                                }
+                                post(url, body, done, true);
+                            })
+                            .catch(function () { window.location.reload(); });
+                        return;
+                    }
+                    done(response.ok, json);
+                });
+            })
             .catch(function () { done(false, {message: 'Try again.'}); });
     }
     function localPhone(id) {

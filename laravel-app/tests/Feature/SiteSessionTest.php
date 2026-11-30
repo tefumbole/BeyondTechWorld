@@ -22,6 +22,16 @@ class SiteSessionTest extends TestCase
         $this->assertTrue(config('session.secure'));
         $this->assertSame(60 * 24 * 30, (int) config('session.lifetime'));
 
+        $response = new \Illuminate\Http\Response('ok');
+        SiteSession::dropHostOnly($response);
+        $cleared = false;
+        foreach ($response->headers->getCookies() as $cookie) {
+            if ($cookie->getName() === 'beyond_site_session' && ($cookie->getDomain() === null || $cookie->getDomain() === '') && $cookie->isSecure()) {
+                $cleared = true;
+            }
+        }
+        $this->assertTrue($cleared);
+
         $this->assertSame('/whatsapp-mai', AuthIntended::safePath('https://mai.beyondtechworld.com/whatsapp-mai'));
         $this->assertSame('/admin/payments?id=1', AuthIntended::safePath('https://www.beyondtechworld.com/admin/payments?id=1'));
         $this->assertSame('/admin', AuthIntended::safePath('https://beyondtechworld.com/admin'));

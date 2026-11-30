@@ -61,9 +61,29 @@ class SiteSession
             }
             $seen[$name] = true;
             $response->headers->setCookie(new Cookie($name, '', 1, '/', '.beyondtechworld.com', true, true, false, 'lax'));
-            $response->headers->setCookie(new Cookie($name, '', 1, '/', null, false, true, false, 'lax'));
+            self::dropHostCookie($response, $name);
+        }
+        self::dropHostCookie($response, 'XSRF-TOKEN');
+
+        return $response;
+    }
+
+    /**
+     * A host-only cookie left from an older login is sent ahead of the shared one.
+     * The page then posts a token from a different session.
+     */
+    public static function dropHostOnly(Response $response)
+    {
+        foreach (['beyond_site_session', 'beyond_enterprise_session', 'XSRF-TOKEN'] as $name) {
+            self::dropHostCookie($response, $name);
         }
 
         return $response;
+    }
+
+    protected static function dropHostCookie(Response $response, $name)
+    {
+        $httpOnly = $name !== 'XSRF-TOKEN';
+        $response->headers->setCookie(new Cookie($name, '', 1, '/', null, true, $httpOnly, false, 'lax'));
     }
 }

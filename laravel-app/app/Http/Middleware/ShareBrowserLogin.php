@@ -8,8 +8,12 @@ class ShareBrowserLogin
 {
     public function handle($request, $next)
     {
-        SiteSession::apply($request->getHost());
+        $shared = SiteSession::apply($request->getHost());
+        $response = $next($request);
+        if ($shared && $response instanceof \Symfony\Component\HttpFoundation\Response) {
+            SiteSession::dropHostOnly($response);
+        }
 
-        return $next($request);
+        return $response;
     }
 }

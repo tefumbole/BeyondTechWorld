@@ -64,11 +64,7 @@
                 $pairFailed = ($session['status'] ?? '') === 'ERROR';
                 $showForm = $pairCode !== '';
             @endphp
-            <div id="signup-gate">
-                <h1>Signup</h1>
-                <a class="gold" id="show-signup" href="{{ route('whatsapp.mai.open') }}?signup=1">Signup</a>
-            </div>
-            <div id="link-panel" class="is-off">
+            <div id="link-panel">
             @if(session('message'))<p class="note">{{ session('message') }}</p>@endif
             @if(session('not_permitted'))<p class="bad">{{ session('not_permitted') }}</p>@endif
             <p class="bad is-off" id="link-error">@if(!empty($session['error'])){{ $session['error'] }}@endif</p>
@@ -106,6 +102,7 @@
                     </div>
                 </div>
                 <button type="button" class="gold" id="pair-go">Get the code</button>
+                <a class="ghost" href="{{ route('whatsapp.mai.open') }}?signup=1">Signup</a>
             </div>
             <div class="qr-card {{ ($pairWaiting || $pairExpired || $pairFailed) ? '' : 'is-off' }}" id="pair-card">
                 <div id="pair-code" class="pair-code">{{ $pairCode }}</div>
@@ -203,6 +200,10 @@
         });
     }
     var csrf = @json(csrf_token());
+    var useCookie = true;
+    window.addEventListener('pageshow', function (event) {
+        if (event.persisted) window.location.reload();
+    });
     var pairUrl = @json(route('whatsapp.mai.link.pair'));
     var statusUrl = @json(route('whatsapp.mai.link.status'));
     var qrUrl = @json(route('whatsapp.mai.link.qr'));
@@ -372,18 +373,42 @@
         }
     }
 
-    function postJson(url, body) {
+    function readCookie(name) {
+        var parts = document.cookie ? document.cookie.split(';') : [];
+        var prefix = name + '=';
+        for (var i = 0; i < parts.length; i++) {
+            var part = parts[i].replace(/^\s+/, '');
+            if (part.indexOf(prefix) === 0) return decodeURIComponent(part.substring(prefix.length));
+        }
+        return '';
+    }
+    function postJson(url, body, tried) {
+        var headers = {
+            'Accept': 'application/json',
+            'X-Requested-With': 'XMLHttpRequest',
+            'Content-Type': 'application/json'
+        };
+        var cookie = useCookie ? readCookie('XSRF-TOKEN') : '';
+        if (cookie) headers['X-XSRF-TOKEN'] = cookie;
+        else headers['X-CSRF-TOKEN'] = csrf;
         return fetch(url, {
             method: 'POST',
             credentials: 'same-origin',
-            headers: {
-                'Accept': 'application/json',
-                'X-Requested-With': 'XMLHttpRequest',
-                'X-CSRF-TOKEN': csrf,
-                'Content-Type': 'application/json'
-            },
+            cache: 'no-store',
+            headers: headers,
             body: JSON.stringify(body || {})
-        }).then(function (response) { return response.json(); });
+        }).then(function (response) {
+            if (response.status === 419 && !tried) {
+                useCookie = false;
+                return fetch(@json(route('whatsapp.mai.csrf')), {credentials: 'same-origin', cache: 'no-store', headers: {'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest'}})
+                    .then(function (fresh) { return fresh.json(); })
+                    .then(function (fresh) {
+                        if (fresh && fresh.csrf) csrf = fresh.csrf;
+                        return postJson(url, body, true);
+                    });
+            }
+            return response.json();
+        });
     }
 
     function markChoice(which) {

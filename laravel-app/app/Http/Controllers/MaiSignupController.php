@@ -19,6 +19,13 @@ use Illuminate\Support\Facades\Schema;
  */
 class MaiSignupController extends Controller
 {
+    public function token()
+    {
+        return response()
+            ->json(['csrf' => csrf_token()])
+            ->header('Cache-Control', 'no-store, no-cache, must-revalidate');
+    }
+
     public function show(Request $request)
     {
         return response()
