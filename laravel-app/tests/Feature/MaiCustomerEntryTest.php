@@ -731,11 +731,113 @@ class MaiCustomerEntryTest extends TestCase
             $table->unsignedInteger('actor_user_id')->nullable();
             $table->timestamps();
         });
+        Schema::table('whatsapp_contacts', function (Blueprint $table) {
+            $table->unsignedInteger('cloud_tenant_id')->nullable();
+        });
+        \App\Services\Cloud\CloudTenantColumns::forget();
+        \DB::table('whatsapp_contacts')->where('id', $contact->id)->update(['cloud_tenant_id' => 9]);
+        config(['cloud.isolate_queries' => true]);
+        $company = new \App\Cloud\CloudTenant();
+        $company->setAttribute('id', 4);
+        $company->exists = true;
+        app(\App\Services\Cloud\CloudTenantContext::class)->set($company);
+        $chat->mode = 'HUMAN';
+        $chat->save();
+
+        Schema::create('assistant_briefs', function (Blueprint $table) {
+            $table->increments('id');
+            $table->unsignedInteger('cloud_tenant_id')->nullable();
+            $table->string('title');
+            $table->text('details');
+            $table->boolean('enabled')->default(1);
+            $table->unsignedInteger('updated_by')->nullable();
+            $table->timestamp('starts_at')->nullable();
+            $table->timestamp('ends_at')->nullable();
+            $table->timestamps();
+        });
+        \DB::table('assistant_briefs')->insert([
+            'title' => 'Hours',
+            'details' => 'The shop opens at nine.',
+            'enabled' => 1,
+            'updated_by' => $user->id,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        \DB::table('whatsapp_messages')->insert([
+            'conversation_id' => $chat->id,
+            'contact_id' => $contact->id,
+            'direction' => 'INCOMING',
+            'type' => 'TEXT',
+            'body' => 'When do you open?',
+            'status' => 'DELIVERED',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        if (! Schema::hasTable('mai_outbound_messages')) {
+            Schema::create('mai_outbound_messages', function (Blueprint $table) {
+                $table->increments('id');
+                $table->unsignedInteger('mai_session_id')->index();
+                $table->string('idempotency_key', 80);
+                $table->string('to_phone', 32);
+                $table->text('body');
+                $table->string('status', 16)->default('pending');
+                $table->string('provider_message_id', 128)->nullable();
+                $table->string('last_error', 191)->nullable();
+                $table->timestamps();
+            });
+        }
+        config(['cloud.mai_customer.transport' => function ($method, $path, $body = null) {
+            $this->calls[] = $method.' '.$path;
+
+            return ['success' => true, 'id' => 'ai-1'];
+        }]);
+        $seen = new \stdClass();
+        $seen->text = '';
+        $this->app->instance(\App\Contracts\Ai\AiProviderInterface::class, new class($seen) implements \App\Contracts\Ai\AiProviderInterface {
+            public $seen;
+
+            public function __construct($seen)
+            {
+                $this->seen = $seen;
+            }
+
+            public function complete(array $messages, array $options = [])
+            {
+                if ($this->seen->text === '') {
+                    $this->seen->text = isset($messages[0]['content']) ? $messages[0]['content'] : '';
+                }
+
+                return [
+                    'ok' => true,
+                    'content' => 'We open at nine.',
+                    'json' => null,
+                    'tool_calls' => null,
+                    'error' => null,
+                    'provider' => 'test',
+                    'model' => 'test',
+                    'input_tokens' => 1,
+                    'output_tokens' => 1,
+                    'latency_ms' => 1,
+                ];
+            }
+
+            public function isConfigured()
+            {
+                return true;
+            }
+
+            public function name()
+            {
+                return 'test';
+            }
+        });
 
         $this->postJson('/whatsapp-mai/inbox/'.$chat->id.'/ai')
             ->assertOk()
             ->assertJsonPath('mode', 'AI');
         $this->assertSame('AI', \DB::table('whatsapp_conversations')->where('id', $chat->id)->value('mode'));
+        $this->assertStringContainsString('The shop opens at nine.', $seen->text);
+        $this->assertContains('POST /sessions/p250780000821/send', $this->calls);
 
         $this->postJson('/whatsapp-mai/inbox/'.$chat->id.'/human')
             ->assertOk()

@@ -38,9 +38,19 @@ trait BelongsToCloudTenant
         return [];
     }
 
+    /**
+     * A linked personal WhatsApp chat is owned by that phone, not by a company.
+     */
+    protected static function personalSessionRow(Model $model)
+    {
+        $sessionId = $model->getAttribute('mai_session_id');
+
+        return $sessionId !== null && $sessionId !== '' && (int) $sessionId > 0;
+    }
+
     protected static function assignTenant(Model $model)
     {
-        if (! static::columnOn($model)) {
+        if (static::personalSessionRow($model) || ! static::columnOn($model)) {
             return;
         }
         $context = app(CloudTenantContext::class);
@@ -55,7 +65,7 @@ trait BelongsToCloudTenant
 
     protected static function keepTenant(Model $model)
     {
-        if (! static::columnOn($model)) {
+        if (static::personalSessionRow($model) || ! static::columnOn($model)) {
             return;
         }
         $context = app(CloudTenantContext::class);
@@ -74,7 +84,7 @@ trait BelongsToCloudTenant
 
     protected static function assertRelations(Model $model)
     {
-        if (! static::columnOn($model)) {
+        if (static::personalSessionRow($model) || ! static::columnOn($model)) {
             return;
         }
         $context = app(CloudTenantContext::class);

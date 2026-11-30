@@ -425,37 +425,39 @@ class MaiInboxStore
         if (! $message) {
             return;
         }
-        $conversation = WhatsAppConversation::find($message->conversation_id);
-        if (! $this->stillAi($conversation, $session)) {
-            return;
-        }
-        $generator = config('cloud.mai_customer.ai_reply');
-        if (is_callable($generator)) {
-            $text = call_user_func($generator, $conversation, $message);
-        } else {
-            $text = app(MaiAiReply::class)->answer($conversation, $message);
-        }
-        $conversation = $conversation->fresh();
-        $session = $session->fresh();
-        if (! $this->stillAi($conversation, $session) || trim((string) $text) === '') {
-            return;
-        }
-        try {
-            $translated = app(\App\Services\WhatsApp\WhatsAppTranslator::class)->forClient($conversation, $text);
-        } catch (\Throwable $e) {
-            $translated = null;
-        }
-        if (is_array($translated) && ! empty($translated['failed'])) {
-            return;
-        }
-        if (is_array($translated) && ! empty($translated['text'])) {
-            $text = $translated['text'];
-        }
-        $conversation = $conversation->fresh();
-        if (! $this->stillAi($conversation, $session)) {
-            return;
-        }
-        app(MaiOutboundService::class)->deliver($conversation, $text, 'ai-'.$message->id, null);
+        app(CloudTenantContext::class)->withoutIsolation(function () use ($session, $message) {
+            $conversation = WhatsAppConversation::find($message->conversation_id);
+            if (! $this->stillAi($conversation, $session)) {
+                return;
+            }
+            $generator = config('cloud.mai_customer.ai_reply');
+            if (is_callable($generator)) {
+                $text = call_user_func($generator, $conversation, $message);
+            } else {
+                $text = app(MaiAiReply::class)->answer($conversation, $message);
+            }
+            $conversation = $conversation->fresh();
+            $session = $session->fresh();
+            if (! $this->stillAi($conversation, $session) || trim((string) $text) === '') {
+                return;
+            }
+            try {
+                $translated = app(\App\Services\WhatsApp\WhatsAppTranslator::class)->forClient($conversation, $text);
+            } catch (\Throwable $e) {
+                $translated = null;
+            }
+            if (is_array($translated) && ! empty($translated['failed'])) {
+                return;
+            }
+            if (is_array($translated) && ! empty($translated['text'])) {
+                $text = $translated['text'];
+            }
+            $conversation = $conversation->fresh();
+            if (! $this->stillAi($conversation, $session)) {
+                return;
+            }
+            app(MaiOutboundService::class)->deliver($conversation, $text, 'ai-'.$message->id, null);
+        });
     }
 
     protected function stillAi($conversation, $session)

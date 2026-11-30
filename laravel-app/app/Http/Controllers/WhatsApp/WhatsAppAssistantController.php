@@ -236,15 +236,28 @@ class WhatsAppAssistantController extends Controller
             return $deny;
         }
         $context->withoutIsolation(function () use ($conversation, $request) {
-            $note = trim((string) $request->input('handoff_note', ''));
-            if ($note !== '') {
-                app(WhatsAppConversationService::class)->addNote($conversation, $note, Auth::id());
+            try {
+                $note = trim((string) $request->input('handoff_note', ''));
+                if ($note !== '') {
+                    app(WhatsAppConversationService::class)->addNote($conversation, $note, Auth::id());
+                }
+                app(WhatsAppConversationService::class)->enableAi($conversation, Auth::id());
+            } catch (\Throwable $e) {
+                report($e);
+                if (! $conversation->mai_session_id) {
+                    throw $e;
+                }
+                \DB::table('whatsapp_conversations')->where('id', $conversation->id)->update([
+                    'mode' => WhatsAppConversation::MODE_AI,
+                    'assigned_user_id' => null,
+                    'updated_at' => now(),
+                ]);
             }
-            app(WhatsAppConversationService::class)->enableAi($conversation, Auth::id());
             if ($conversation->mai_session_id) {
                 try {
                     app(\App\Services\Mai\MaiInboxStore::class)->replyToLatest($conversation->fresh() ?: $conversation);
                 } catch (\Throwable $e) {
+                    report($e);
                 }
             } else {
                 try {
