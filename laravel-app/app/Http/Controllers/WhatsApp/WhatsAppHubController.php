@@ -3644,11 +3644,25 @@ class WhatsAppHubController extends Controller
         if ($this->personalHub() && $this->personalChatRoute()) {
             return null;
         }
+        if (! $this->staffHubAdmin()) {
+            if (request()->expectsJson() || request()->ajax() || request()->get('poll') || request()->get('open')) {
+                return response()->json(['ok' => false], 403);
+            }
+
+            return redirect()->route('home')->with('not_permitted', 'Sorry! You are not allowed to access WhatsApp Hub.');
+        }
         if ($this->canAny($names)) {
             return null;
         }
 
         return redirect()->back()->with('not_permitted', 'Sorry! You are not allowed to access WhatsApp Hub.');
+    }
+
+    protected function staffHubAdmin()
+    {
+        $user = Auth::user();
+
+        return $user && (int) $user->role_id === 1;
     }
 
     protected function canAny(array $names)

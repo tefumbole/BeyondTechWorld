@@ -1061,7 +1061,7 @@
                         @if(Auth::check() && in_array((int) Auth::user()->role_id, [1, 2], true))
                             <li id="mai-voice-menu" data-nav-key="mai"><a href="{{ route('mai.voice') }}"><i class="fa fa-phone"></i><span>MAI Voice</span></a></li>
                         @endif
-                        @if($whatsapp_module_active)
+                        @if($whatsapp_module_active && Auth::check() && (int) Auth::user()->role_id === 1)
                             <li id="whatsapp-dashboard-menu" data-nav-key="whatsapp-dashboard"><a href="{{ route('whatsapp.index') }}"><i class="dripicons-meter"></i><span>Dashboard</span></a></li>
                             <li class="has-product-nav" data-nav-key="whatsapp"><a href="{{ route('whatsapp.chats') }}" data-nav-key="whatsapp"> <i class="fa fa-whatsapp"></i><span>WhatsApp Hub</span></a>
                                 <a href="#whatsapp-module" class="product-submenu-toggle" data-toggle="collapse" aria-expanded="false" aria-label="Open WhatsApp menu"><i class="dripicons-chevron-down"></i></a>
