@@ -138,12 +138,16 @@ class MaiCustomerEntryTest extends TestCase
         $inbox->assertSee('/whatsapp-mai/inbox?pane=speech');
         $inbox->assertSee('/whatsapp-mai/inbox?pane=briefing');
         $inbox->assertSee('/whatsapp-mai/inbox?pane=announcements');
+        $inbox->assertSee('/whatsapp-mai/inbox?pane=schedules');
         $inbox->assertDontSee('/admin/whatsapp"');
         $inbox->assertDontSee('Clients dashboard');
         $this->assertFalse((bool) config('cloud.mai_customer.api_sending'));
         $this->get('/whatsapp-mai/inbox?pane=speech')->assertOk()->assertSee('Translation');
         $this->get('/whatsapp-mai/inbox?pane=briefing')->assertOk()->assertSee('AI Brief');
-        $this->get('/whatsapp-mai/inbox?pane=announcements')->assertOk()->assertSee('Announcements')->assertSee('Schedule Post')->assertSee('Scheduled');
+        $letter = $this->get('/whatsapp-mai/inbox?pane=announcements');
+        $letter->assertOk()->assertSee('Announcements')->assertSee('Subject')->assertSee('Write the letter')->assertSee('Send Now');
+        $letter->assertDontSee('Schedule a message');
+        $letter->assertDontSee('Schedule Post');
         $this->get('/whatsapp-mai/inbox?pane=updates')->assertOk()->assertSee('My status');
         $this->get('/whatsapp-mai/dashboard')->assertOk()->assertSee('Your dashboard')->assertSee('Ada')->assertDontSee('Operator dashboard');
     }

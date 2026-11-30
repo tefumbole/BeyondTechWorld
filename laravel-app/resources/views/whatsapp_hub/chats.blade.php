@@ -794,7 +794,7 @@ try {
         <a class="{{ in_array($pane, ['schedules', 'schedule', 'schedule-message', 'scheduled'], true) ? 'is-on' : '' }}" href="{{ route($hubRoute, ['pane' => 'schedules']) }}">Schedule</a>
         <a class="{{ $pane === 'calls' ? 'is-on' : '' }}" href="{{ route($hubRoute, ['pane' => 'calls']) }}">Calls</a>
         <button type="button" class="js-mai-update">Update</button>
-        <a class="{{ in_array($pane, ['announcements', 'schedule', 'scheduled'], true) ? 'is-on' : '' }}" href="{{ route($hubRoute, ['pane' => 'announcements']) }}">Announcements</a>
+        <a class="{{ $pane === 'announcements' ? 'is-on' : '' }}" href="{{ route($hubRoute, ['pane' => 'announcements']) }}">Announcements</a>
         <a href="{{ $hubDashboard }}">Dashboard</a>
         <a class="{{ $pane === 'briefing' ? 'is-on' : '' }}" href="{{ route($hubRoute, ['pane' => 'briefing']) }}">AI Brief</a>
         <button type="button" class="js-hub-settings">Settings</button>
@@ -1628,11 +1628,13 @@ try {
             </header>
             @if(session('message'))<div class="chat-note">{{ session('message') }}</div>@endif
             @if(session('not_permitted'))<div class="chat-note">{{ session('not_permitted') }}</div>@endif
+            @if($pane !== 'announcements')
             <nav class="mai-menu" aria-label="Schedule menu">
                 <a class="{{ $pane === 'schedule-message' ? 'is-on' : '' }}" href="{{ route($hubRoute, ['pane' => 'schedule-message']) }}">Schedule a message</a>
                 <a class="{{ $pane === 'schedule' ? 'is-on' : '' }}" href="{{ route($hubRoute, ['pane' => 'schedule']) }}">Schedule a post</a>
                 <a class="{{ $pane === 'scheduled' ? 'is-on' : '' }}" href="{{ route($hubRoute, ['pane' => 'scheduled']) }}">Multiple schedules</a>
             </nav>
+            @endif
             @if($pane === 'schedules')
                 <div class="mai-choice">
                     <form class="mai-post" method="POST" action="{{ route('whatsapp.mai.announcements.store') }}">
@@ -1718,13 +1720,6 @@ try {
                     });
                 })();
                 </script>
-            @endif
-            @if($pane === 'announcements')
-                <nav class="mai-seg" aria-label="Announcement screens">
-                    <a class="is-on" href="{{ route($hubRoute, ['pane' => 'announcements']) }}">Write</a>
-                    <a href="{{ route($hubRoute, ['pane' => 'schedule']) }}">Schedule Post</a>
-                    <a href="{{ route($hubRoute, ['pane' => 'scheduled']) }}">Scheduled</a>
-                </nav>
             @endif
             @if($pane === 'schedule-message' && !empty($announce))
                 <form class="mai-post" method="POST" action="{{ route('whatsapp.mai.announcements.store') }}">
@@ -1944,7 +1939,8 @@ try {
     <nav class="mai-dock" aria-label="Whats MAI">
         <a class="{{ $pane === 'updates' ? 'is-on' : '' }}" href="{{ route($hubRoute, ['pane' => 'updates']) }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8"/><path d="M12 8v5l3 2"/></svg>Updates</a>
         <a class="{{ $pane === 'calls' ? 'is-on' : '' }}" href="{{ route($hubRoute, ['pane' => 'calls']) }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3h4l2 5-3 2a12 12 0 0 0 5 5l2-3 5 2v4c0 1-1 2-2 2A16 16 0 0 1 4 5c0-1 1-2 2-2z"/></svg>Calls</a>
-        <a class="{{ in_array($pane, ['announcements', 'schedules', 'schedule', 'schedule-message', 'scheduled'], true) ? 'is-on' : '' }}" href="{{ route($hubRoute, ['pane' => 'announcements']) }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 10v4h3l6 4V6L7 10z"/><path d="M16 9a4 4 0 0 1 0 6"/></svg>Announcements</a>
+        <a class="{{ $pane === 'announcements' ? 'is-on' : '' }}" href="{{ route($hubRoute, ['pane' => 'announcements']) }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 10v4h3l6 4V6L7 10z"/><path d="M16 9a4 4 0 0 1 0 6"/></svg>Announcements</a>
+        <a class="{{ in_array($pane, ['schedules', 'schedule', 'schedule-message', 'scheduled'], true) ? 'is-on' : '' }}" href="{{ route($hubRoute, ['pane' => 'schedules']) }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/></svg>Schedules</a>
         <a class="{{ ($pane === 'chats' || $pane === '') ? 'is-on' : '' }}" href="{{ route($hubRoute) }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 6h14v9H8l-3 3z"/></svg>Chats</a>
         <a class="{{ in_array($pane, ['you', 'appearance', 'briefing'], true) ? 'is-on' : '' }}" href="{{ route($hubRoute, ['pane' => 'you']) }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l1.6 4.8L18 9.4l-4.4 1.6L12 16l-1.6-5L6 9.4l4.4-1.6z"/></svg>MAI</a>
         <a href="{{ route($hubRoute, ['pane' => 'you']) }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="9" r="3"/><circle cx="16" cy="9" r="3"/><path d="M3 19c1-3 3-4 5-4s4 1 5 4M13 19c1-3 3-4 5-4s3 1 4 3"/></svg>Communities</a>

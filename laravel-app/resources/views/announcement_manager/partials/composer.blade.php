@@ -116,7 +116,7 @@
             <div class="an-layout">
                 <div class="an-page-card">
                     <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap" style="gap:8px;">
-                        <h5 class="mb-0" style="color:#0b3f90;font-weight:700;">Message</h5>
+                        <h5 class="mb-0" style="color:#0b3f90;font-weight:700;">{{ !empty($clientBook) ? 'Letter' : 'Message' }}</h5>
                         @if(empty($clientBook))
                         <div>
                             <label class="an-label mb-0">Template</label>
@@ -149,8 +149,8 @@
                         </div>
                         @endif
                         <div class="{{ empty($clientBook) ? 'col-md-8' : 'col-12' }} form-group">
-                            <label class="an-label">{{ empty($clientBook) ? 'Internal subject' : 'Title' }}</label>
-                            <input type="text" name="subject" class="an-field" required placeholder="Internal tracking title" value="{{ old('subject', $clone['subject'] ?? '') }}">
+                            <label class="an-label">{{ empty($clientBook) ? 'Internal subject' : 'Subject' }}</label>
+                            <input type="text" name="subject" class="an-field" required placeholder="{{ empty($clientBook) ? 'Internal tracking title' : 'Subject' }}" value="{{ old('subject', $clone['subject'] ?? '') }}">
                         </div>
                     </div>
 
@@ -160,7 +160,7 @@
                     </div>
 
                     <div class="form-group">
-                        <label class="an-label">Message Body</label>
+                        <label class="an-label">{{ !empty($clientBook) ? 'Letter' : 'Message Body' }}</label>
                         <div class="mb-2" style="font-size:12px;color:#9ca3af;">
                             Insert:
                             @foreach((!empty($clientBook) ? ['{name}','{phone}','{date}'] : ['{name}','{Parent}','{Student}','{Class}','{email}','{phone}','{address}','{date}','{institution_name}','{reference}']) as $tok)
@@ -175,7 +175,7 @@
                             The filled letter is attached, so you can send the message as it is. Open Preview to check each student.
                         </div>
                         @endif
-                        <textarea name="body" id="an-body" class="an-field" rows="8" required placeholder="{{ empty($clientBook) ? 'Dear {name},' : 'Write the message' }}">{{ old('body', $clone['body'] ?? (empty($clientBook) ? "Dear {name},\n\n" : '')) }}</textarea>
+                        <textarea name="body" id="an-body" class="an-field" rows="8" required placeholder="{{ empty($clientBook) ? 'Dear {name},' : 'Write the letter' }}">{{ old('body', $clone['body'] ?? (empty($clientBook) ? "Dear {name},\n\n" : '')) }}</textarea>
                     </div>
 
                     <div class="form-group mb-0" id="an-sendto">
