@@ -44,6 +44,7 @@
         .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
         .choices .gold, .choices .line { margin-top: 0; }
         .pair { font-size: 2rem; letter-spacing: .18em; font-weight: 800; text-align: center; color: #072f6b; background: #fff; border-radius: 18px; padding: 18px 8px; margin-top: 16px; box-shadow: 0 10px 28px rgba(7, 47, 107, .08); }
+        .copy { display: block; width: auto; margin: 10px auto 0; padding: 8px 14px; background: transparent; border: 0; color: #0b3f90; font-weight: 800; font-size: 16px; cursor: pointer; }
         .qr { display: block; width: 240px; height: 240px; margin: 16px auto; background: #fff; border-radius: 18px; padding: 10px; box-shadow: 0 10px 28px rgba(7, 47, 107, .08); }
         [hidden] { display: none !important; }
     </style>
@@ -118,6 +119,7 @@
         </div>
         <p class="hint" id="link-help" hidden></p>
         <p class="pair" id="pair-code" hidden></p>
+        <button type="button" class="copy" id="copy-code" hidden>Copy code</button>
         <p class="hint" id="link-timer" hidden></p>
         <button type="button" class="line" id="link-fresh" hidden>New code</button>
         <img id="link-qr-img" class="qr" alt="WhatsApp QR code" hidden>
@@ -161,7 +163,7 @@
     var pairShownAt = 0;
     var sending = false;
     var checking = false;
-    var QR_LIFE = 60000;
+    var CODE_LIFE = 90000;
     function show(id) {
         var nodes = document.querySelectorAll('main > section');
         for (var i = 0; i < nodes.length; i++) nodes[i].hidden = nodes[i].id !== id;
@@ -395,12 +397,14 @@
         var timer = document.getElementById('link-timer');
         var fresh = document.getElementById('link-fresh');
         if (!pairShownAt || !timer) return;
-        var left = Math.max(0, QR_LIFE - (Date.now() - pairShownAt));
+        var left = Math.max(0, CODE_LIFE - (Date.now() - pairShownAt));
+        var copy = document.getElementById('copy-code');
         timer.hidden = false;
         timer.textContent = left > 0
             ? (Math.ceil(left / 1000) + 's')
             : 'Code expired.';
         if (fresh) fresh.hidden = left > 0;
+        if (copy) copy.hidden = left <= 0;
     }
     function paintLink(json) {
         if (json && json.redirect) {
@@ -415,13 +419,20 @@
         var image = document.getElementById('link-qr-img');
         var wait = document.getElementById('link-wait');
         var help = document.getElementById('link-help');
+        var copy = document.getElementById('copy-code');
         if (json && json.pairing_code) {
             code.hidden = false;
             code.textContent = json.pairing_code;
+            if (copy) {
+                copy.hidden = false;
+                copy.textContent = 'Copy code';
+            }
             if (help) help.hidden = true;
             image.hidden = true;
             if (!pairShownAt || (json.pairing_age_ms || 0) < 1500) pairShownAt = Date.now() - (json.pairing_age_ms || 0);
             paintTimer();
+        } else if (copy) {
+            copy.hidden = true;
         }
         if (json && json.qr) {
             image.hidden = false;
@@ -452,10 +463,28 @@
             watchLink();
         });
     }
-    document.getElementById('link-code').onclick = function () { askCode(false); };
+    document.getElementById('copy-code').onclick = function () {
+        var button = this;
+        var raw = (document.getElementById('pair-code').textContent || '').replace(/\s+/g, '');
+        if (!raw) return;
+        var done = function () { button.textContent = 'Copied'; };
+        var fallback = function () {
+            var area = document.createElement('textarea');
+            area.value = raw;
+            document.body.appendChild(area);
+            area.select();
+            try { document.execCommand('copy'); } catch (e) {}
+            document.body.removeChild(area);
+            done();
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(raw).then(done).catch(fallback);
+        else fallback();
+    };
+    document.getElementById('link-code').onclick = function () { askCode(false); }
     document.getElementById('link-fresh').onclick = function () { askCode(true); };
     document.getElementById('link-qr').onclick = function () {
         document.getElementById('pair-code').hidden = true;
+        document.getElementById('copy-code').hidden = true;
         document.getElementById('link-wait').hidden = false;
         document.getElementById('link-wait').textContent = 'Preparing the QR code.';
         post('{{ route('whatsapp.mai.begin') }}', {mai_plan: 'trial', phone: localPhone('phone'), dial: dial}, function (ok, json) {

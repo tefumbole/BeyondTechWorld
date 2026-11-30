@@ -101,6 +101,7 @@ class MaiCustomerEntryTest extends TestCase
         $inbox = $this->get('/whatsapp-mai/inbox');
         $inbox->assertOk();
         $inbox->assertSee('Announcements');
+        $this->assertStringContainsString('<h1>Ada</h1>', $inbox->getContent());
         $inbox->assertSee('Dashboard');
         $inbox->assertSee('Translation');
         $inbox->assertSee('AI Brief');
@@ -325,7 +326,7 @@ class MaiCustomerEntryTest extends TestCase
         $this->assertStringContainsString('id="pair-status">', $waiting->getContent());
         $this->assertSame([], $this->posted());
 
-        $this->script(['status' => 'AWAITING_QR', 'pairing_code' => 'WXYZ-1234', 'pairing_age_ms' => 61000]);
+        $this->script(['status' => 'AWAITING_QR', 'pairing_code' => 'WXYZ-1234', 'pairing_age_ms' => 91000]);
         $this->actingAs($user);
         session(['mai_link_phone' => '237670000508']);
         $expired = $this->get('/whatsapp-mai/link');

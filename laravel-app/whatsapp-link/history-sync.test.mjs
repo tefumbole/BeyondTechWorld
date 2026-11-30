@@ -60,6 +60,8 @@ assert.ok(source.includes('shouldSyncFullHistory(entry.registered, historyIsComp
 const openBlock = source.slice(source.indexOf("update.connection === 'open'"), source.indexOf("update.connection === 'close'"))
 assert.equal(openBlock.includes('scheduleInboxSync'), false)
 assert.ok(source.includes('function presentPairCode(code)'))
+assert.ok(source.includes('const PAIR_LIFE = 90000'))
+assert.ok(source.includes('pairAge >= PAIR_LIFE'))
 assert.ok(source.includes('shouldSyncHistoryMessage: () => !!entry.allowHistory'))
 assert.ok(source.includes('history-queue.json'))
 assert.ok(source.includes("fs.writeFileSync(path.join(sessionDir(id), 'history.go')"))

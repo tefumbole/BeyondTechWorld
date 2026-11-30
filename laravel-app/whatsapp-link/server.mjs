@@ -101,6 +101,8 @@ function emit(entry, event) {
   appendOutbox(path.join(root, 'outbox'), Object.assign({ session_id: entry.id }, event))
 }
 
+const PAIR_LIFE = 90000
+
 function presentPairCode(code) {
   const raw = String(code || '').replace(/[^A-Za-z0-9]/g, '')
   if (raw.length !== 8) return code || null
@@ -122,7 +124,7 @@ function publicState(entry, withQr) {
   let code = presentPairCode(entry.pairing)
   let pairAge = code && entry.pairingAt ? Math.max(0, Date.now() - entry.pairingAt) : 0
   let error = entry.error || null
-  if (code && pairAge >= 60000 && entry.status !== 'CONNECTED') {
+  if (code && pairAge >= PAIR_LIFE && entry.status !== 'CONNECTED') {
     code = null
     error = error || 'This code expired. Create a new one.'
   }
@@ -1332,7 +1334,7 @@ async function pairingFor(id, phone, fresh) {
   if (given.length < 8) {
     return { status: 'ERROR', phone: null, qr: null, pairing_code: null, pairing_age_ms: 0, error: 'Enter the WhatsApp number for the link code.' }
   }
-  const expired = prior && prior.pairingAt && (Date.now() - prior.pairingAt) >= 60000
+  const expired = prior && prior.pairingAt && (Date.now() - prior.pairingAt) >= PAIR_LIFE
   const other = prior && prior.expected && !samePhone(prior.expected, given)
   if (prior && (fresh || expired || other)) retirePairing(prior)
   if (prior) prior.wantPair = given
@@ -1348,7 +1350,7 @@ async function pairingFor(id, phone, fresh) {
     }
     return publicState(entry, false)
   }
-  const still = entry.pairing && entry.pairingAt && (Date.now() - entry.pairingAt) < 60000 && samePhone(entry.expected, given)
+  const still = entry.pairing && entry.pairingAt && (Date.now() - entry.pairingAt) < PAIR_LIFE && samePhone(entry.expected, given)
   if (!fresh && !expired && still) return publicState(entry, false)
   if (!entry.sock || typeof entry.sock.requestPairingCode !== 'function') {
     entry.error = 'The link code is not available on this engine.'

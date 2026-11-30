@@ -617,10 +617,11 @@ try {
                 $statusPhone = '+'.$statusDigits;
             }
             $statusOn = empty($phoneLink['disconnected']);
+            $ownerName = trim((string) optional(Auth::user())->name);
         @endphp
         <header class="inbox-bar">
             <div class="inbox-brand">
-                <h1>{{ $pane === 'updates' ? 'Updates' : 'Whats MAI' }}</h1>
+                <h1>{{ $pane === 'updates' ? 'Updates' : ((!empty($personalHub) && $ownerName !== '') ? $ownerName : 'Whats MAI') }}</h1>
                 <p class="inbox-status {{ $statusOn ? 'is-on' : 'is-off' }}"><i></i> {{ $statusOn ? 'Connected' : 'Not linked' }} · {{ $statusPhone }}</p>
             </div>
             <div class="inbox-tools">

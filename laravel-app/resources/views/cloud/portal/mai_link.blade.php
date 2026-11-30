@@ -59,7 +59,7 @@
             @php
                 $pairCode = isset($session['pairing_code']) ? (string) $session['pairing_code'] : '';
                 $pairAge = isset($session['pairing_age_ms']) ? (int) $session['pairing_age_ms'] : 0;
-                $pairExpired = $pairCode !== '' && $pairAge >= 60000;
+                $pairExpired = $pairCode !== '' && $pairAge >= 90000;
                 $pairWaiting = $pairCode !== '' && ! $pairExpired;
                 $pairFailed = ($session['status'] ?? '') === 'ERROR';
                 $showForm = $pairCode !== '';
@@ -126,6 +126,7 @@
 <script>
 (function () {
     var QR_LIFE = 60000;
+    var CODE_LIFE = 90000;
     var shownAt = 0;
     @if($pairCode !== '')
     shownAt = Date.now() - {{ (int) $pairAge }};
@@ -242,7 +243,7 @@
             if (node) node.textContent = '';
             return;
         }
-        var left = Math.max(0, QR_LIFE - (Date.now() - shownAt));
+        var left = Math.max(0, (mode === 'qr' ? QR_LIFE : CODE_LIFE) - (Date.now() - shownAt));
         if (node) {
             node.textContent = left > 0
                 ? ('This code is valid for ' + Math.ceil(left / 1000) + 's')
@@ -301,7 +302,7 @@
             shownAt = 0;
             try { sessionStorage.removeItem('mai-link-attempt'); } catch (e) {}
         }
-        var left = shownAt ? Math.max(0, QR_LIFE - (Date.now() - shownAt)) : 0;
+        var left = shownAt ? Math.max(0, CODE_LIFE - (Date.now() - shownAt)) : 0;
         var expired = !!(data && data.pairing_code && left <= 0);
         var failed = !!(data && data.status === 'ERROR');
         if (status) {
