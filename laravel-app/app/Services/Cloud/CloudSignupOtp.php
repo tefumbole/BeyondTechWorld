@@ -107,18 +107,18 @@ class CloudSignupOtp
             return;
         }
         $url = \URL::temporarySignedRoute('whatsapp.mai.enter', now()->addDays(14), ['user' => $user->id]);
-        $body = "Whats MAI\nTap to sign in:\n".$url;
+        $body = "Whats MAI is linked.\nOpen the app:\n".$url;
         $sent = false;
         try {
-            $own = app(\App\Services\Cloud\MaiWhatsAppEngine::class)->send($normalized, $normalized, $body);
-            $sent = ! empty($own['success']);
+            $result = app(\App\Services\Messaging\NotificationRouter::class)->sendWhatsAppTextWithLink($normalized, $body);
+            $sent = ! empty($result['success']) && empty($result['skipped']);
         } catch (\Exception $e) {
             $sent = false;
         }
         if (! $sent) {
             try {
-                $result = app(\App\Services\Messaging\NotificationRouter::class)->sendWhatsAppTextWithLink($normalized, $body);
-                $sent = ! empty($result['success']);
+                $own = app(\App\Services\Cloud\MaiWhatsAppEngine::class)->send($normalized, $normalized, $body);
+                $sent = ! empty($own['success']);
             } catch (\Exception $e) {
                 $sent = false;
             }

@@ -331,6 +331,8 @@ class CloudPortalController extends Controller
     protected function claimMaiGuest(Request $request, $state)
     {
         if (session('mai_guest_claimed')) {
+            $this->queueMaiOpenLink();
+
             return response()->json([
                 'status' => 'CONNECTED',
                 'redirect' => route('whatsapp.mai.inbox'),
@@ -363,9 +365,12 @@ class CloudPortalController extends Controller
         $user = app(CloudOnboardingService::class)->ensurePerson($phone);
         Auth::login($user);
         $request->session()->regenerate();
+        $stamp = time();
         session([
             'mai_plan' => $plan,
             'mai_guest_claimed' => 1,
+            'mai_linked_phone' => $phone,
+            'mai_linked_stamp' => $stamp,
         ]);
         if ($plan === 'trial') {
             $this->grantMaiTrial($user);
@@ -374,15 +379,32 @@ class CloudPortalController extends Controller
         $this->limitScannedLogin($user);
         $account = $user->fresh() ?: $user;
         app(\App\Services\Mai\PersonalHub::class)->ensure($account);
-        $stamp = time();
-        app()->terminating(function () use ($account, $phone, $stamp) {
-            app(\App\Services\Cloud\CloudSignupOtp::class)->sendLoginLink($account, $phone, $stamp);
-        });
+        $this->queueMaiOpenLink($account, $phone, $stamp);
 
         return response()->json([
             'status' => 'CONNECTED',
             'redirect' => route('whatsapp.mai.inbox'),
         ]);
+    }
+
+    protected function queueMaiOpenLink($user = null, $phone = null, $stamp = null)
+    {
+        if (! $user) {
+            $user = Auth::user();
+        }
+        if ($phone === null) {
+            $phone = (string) session('mai_linked_phone');
+        }
+        if ($stamp === null) {
+            $stamp = (int) session('mai_linked_stamp');
+        }
+        $phone = preg_replace('/\D/', '', (string) $phone);
+        if (! $user || ! preg_match('/^[1-9][0-9]{7,14}$/', $phone)) {
+            return;
+        }
+        app()->terminating(function () use ($user, $phone, $stamp) {
+            app(\App\Services\Cloud\CloudSignupOtp::class)->sendLoginLink($user, $phone, $stamp);
+        });
     }
 
     protected function limitScannedLogin($user)
