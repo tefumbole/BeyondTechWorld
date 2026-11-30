@@ -63,11 +63,6 @@
                 <input id="phone" inputmode="tel" autocomplete="tel" placeholder="6 75 32 17 39" aria-label="Phone number">
             </div>
             <input type="hidden" id="dial" value="237">
-            <div id="dial-list" class="dial-list" hidden>
-                @foreach($countries as $country)
-                    <button type="button" class="dial-item" data-dial="{{ preg_replace('/\D+/', '', $country['code']) }}" data-flag="{{ $country['flag'] }}" data-code="{{ $country['code'] }}">{{ $country['flag'] }} {{ $country['name'] }} ({{ $country['code'] }})</button>
-                @endforeach
-            </div>
             <button type="button" class="gold" id="phone-next">Continue</button>
             <p class="bad" id="phone-error" hidden></p>
         </div>
@@ -131,7 +126,10 @@
             <button type="button" class="gold" id="link-code">Code</button>
             <button type="button" class="line" id="link-qr">QR code</button>
         </div>
+        <p class="hint" id="link-help" hidden>In WhatsApp, open Linked devices, choose Link with phone number, enter this code, then come back.</p>
         <p class="pair" id="pair-code" hidden></p>
+        <p class="hint" id="link-timer" hidden></p>
+        <button type="button" class="line" id="link-fresh" hidden>New code</button>
         <img id="link-qr-img" class="qr" alt="WhatsApp QR code" hidden>
         <p class="hint" id="link-wait" hidden></p>
         <p class="bad" id="link-error" hidden></p>
@@ -156,6 +154,11 @@
         </div>
     </section>
 
+    <div id="dial-list" class="dial-list" hidden>
+        @foreach($countries as $country)
+            <button type="button" class="dial-item" data-dial="{{ preg_replace('/\D+/', '', $country['code']) }}" data-flag="{{ $country['flag'] }}" data-code="{{ $country['code'] }}">{{ $country['flag'] }} {{ $country['name'] }} ({{ $country['code'] }})</button>
+        @endforeach
+    </div>
     <button type="button" class="line" data-mai-install>Install on Android</button>
 </main>
 <script>
@@ -164,9 +167,15 @@
     var channel = 'whatsapp';
     var csrf = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
     var linkTimer = null;
+    var pairShownAt = 0;
+    var sending = false;
+    var checking = false;
+    var QR_LIFE = 60000;
     function show(id) {
         var nodes = document.querySelectorAll('main > section');
         for (var i = 0; i < nodes.length; i++) nodes[i].hidden = nodes[i].id !== id;
+        var list = document.getElementById('dial-list');
+        if (list) list.hidden = true;
         var next = document.getElementById(id);
         if (next) next.scrollIntoView({block: 'start'});
     }
@@ -207,10 +216,13 @@
     function paintDial(button, code, flag) {
         button.textContent = (flag || '') + ' +' + code;
     }
-    document.getElementById('dial-btn').onclick = function () {
+    function toggleDial() {
         var list = document.getElementById('dial-list');
         list.hidden = !list.hidden;
-    };
+        if (!list.hidden) list.scrollIntoView({block: 'nearest'});
+    }
+    document.getElementById('dial-btn').onclick = toggleDial;
+    document.getElementById('signin-dial-btn').onclick = toggleDial;
     var items = document.querySelectorAll('.dial-item');
     for (var i = 0; i < items.length; i++) {
         items[i].onclick = function () {
@@ -231,9 +243,12 @@
         show('step-channel');
     };
     function sendCode() {
+        if (sending) return;
+        sending = true;
         fail('channel-error', '');
         fail('code-error', '');
         post('{{ route('whatsapp.mai.signup.code') }}', {phone: localPhone('phone'), dial: dial, channel: channel}, function (ok, json) {
+            sending = false;
             if (!ok) {
                 fail(document.getElementById('step-code').hidden ? 'channel-error' : 'code-error', (json && json.message) || 'The code could not be sent.');
                 return;
@@ -241,6 +256,8 @@
             document.getElementById('code-note').textContent = channel === 'sms'
                 ? 'A code has been sent by SMS. It expires in 10 minutes.'
                 : 'A code has been sent by WhatsApp. It expires in 10 minutes.';
+            var title = document.querySelector('#step-password h1');
+            if (title) title.textContent = json && json.exists ? 'Set a new password' : 'Create a password';
             show('step-code');
             document.querySelector('.otp-box').focus();
         });
@@ -254,23 +271,45 @@
         for (var b = 0; b < boxes.length; b++) value += (boxes[b].value || '').replace(/\D+/g, '');
         return value;
     }
+    function fillOtp(digits) {
+        for (var i = 0; i < boxes.length; i++) boxes[i].value = digits.charAt(i) || '';
+        if (digits.length >= 4) document.getElementById('check-code').click();
+        else if (boxes[digits.length]) boxes[digits.length].focus();
+    }
     for (var b = 0; b < boxes.length; b++) {
+        boxes[b].addEventListener('paste', function (event) {
+            var clip = event.clipboardData || window.clipboardData;
+            var text = clip ? clip.getData('text') : '';
+            var digits = String(text || '').replace(/\D+/g, '').slice(0, 4);
+            if (!digits) return;
+            event.preventDefault();
+            fillOtp(digits);
+        });
         boxes[b].addEventListener('input', function () {
-            this.value = (this.value || '').replace(/\D+/g, '').slice(-1);
-            if (this.value && this.nextElementSibling) this.nextElementSibling.focus();
+            var digits = (this.value || '').replace(/\D+/g, '');
+            if (digits.length > 1) {
+                fillOtp(digits.slice(0, 4));
+                return;
+            }
+            this.value = digits;
+            if (this.value && this.nextElementSibling && this.nextElementSibling.className.indexOf('otp-box') !== -1) this.nextElementSibling.focus();
+            if (otpValue().length === 4) document.getElementById('check-code').click();
         });
         boxes[b].addEventListener('keydown', function (event) {
-            if (event.key === 'Backspace' && !this.value && this.previousElementSibling) this.previousElementSibling.focus();
+            if (event.key === 'Backspace' && !this.value && this.previousElementSibling && this.previousElementSibling.className.indexOf('otp-box') !== -1) this.previousElementSibling.focus();
         });
     }
     document.getElementById('check-code').onclick = function () {
         var button = this;
+        if (checking) return;
         if (otpValue().length !== 4) {
             fail('code-error', 'Enter the 4-digit code.');
             return;
         }
+        checking = true;
         button.disabled = true;
         post('{{ route('whatsapp.mai.signup.verify') }}', {phone: localPhone('phone'), dial: dial, code: otpValue()}, function (ok, json) {
+            checking = false;
             button.disabled = false;
             if (!ok) {
                 fail('code-error', (json && json.message) || 'That code does not match.');
@@ -313,9 +352,10 @@
         }, function (ok, json) {
             button.disabled = false;
             if (!ok) {
-                fail('name-error', (json && json.message) || 'The account could not be created.');
+                fail('name-error', (json && (json.message || (json.errors && json.errors.full_name && json.errors.full_name[0]))) || 'The account could not be created.');
                 return;
             }
+            if (json && json.csrf) csrf = json.csrf;
             show('step-link');
         });
     };
@@ -325,11 +365,23 @@
     function watchLink() {
         if (linkTimer) clearInterval(linkTimer);
         linkTimer = setInterval(function () {
+            paintTimer();
             fetch('{{ route('whatsapp.mai.begin.status') }}', {headers: {'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest'}, credentials: 'same-origin'})
                 .then(function (response) { return response.json(); })
                 .then(paintLink)
                 .catch(function () {});
         }, 1000);
+    }
+    function paintTimer() {
+        var timer = document.getElementById('link-timer');
+        var fresh = document.getElementById('link-fresh');
+        if (!pairShownAt || !timer) return;
+        var left = Math.max(0, QR_LIFE - (Date.now() - pairShownAt));
+        timer.hidden = false;
+        timer.textContent = left > 0
+            ? ('This code is valid for ' + Math.ceil(left / 1000) + 's')
+            : 'This code expired. Create a new one.';
+        if (fresh) fresh.hidden = left > 0;
     }
     function paintLink(json) {
         if (json && json.redirect) {
@@ -343,23 +395,36 @@
         var code = document.getElementById('pair-code');
         var image = document.getElementById('link-qr-img');
         var wait = document.getElementById('link-wait');
+        var help = document.getElementById('link-help');
         if (json && json.pairing_code) {
             code.hidden = false;
             code.textContent = json.pairing_code;
+            if (help) help.hidden = false;
             image.hidden = true;
+            if (!pairShownAt || (json.pairing_age_ms || 0) < 1500) pairShownAt = Date.now() - (json.pairing_age_ms || 0);
+            paintTimer();
         }
         if (json && json.qr) {
             image.hidden = false;
             image.src = json.qr;
             code.hidden = true;
+            if (help) help.hidden = true;
         }
-        if (json && json.error) fail('link-error', json.error);
-        else fail('link-error', '');
-        if (wait) wait.hidden = true;
+        if (json && json.status === 'CONNECTING' && !(json.pairing_code) && !(json.qr)) {
+            if (wait) {
+                wait.hidden = false;
+                wait.textContent = 'Opening WhatsApp…';
+            }
+            return;
+        }
+        if (json && json.error && !(json.pairing_code) && !(json.qr)) fail('link-error', json.error);
+        else if (!(json && json.error)) fail('link-error', '');
+        if (wait && !(json && json.status === 'CONNECTING' && !(json.qr))) wait.hidden = true;
     }
-    document.getElementById('link-code').onclick = function () {
+    function askCode(fresh) {
         document.getElementById('link-qr-img').hidden = true;
-        post('{{ route('whatsapp.mai.begin.pair') }}', {phone: localPhone('phone'), dial: dial}, function (ok, json) {
+        if (fresh) pairShownAt = 0;
+        post('{{ route('whatsapp.mai.begin.pair') }}', {phone: localPhone('phone'), dial: dial, fresh: fresh ? 1 : 0}, function (ok, json) {
             if (!ok) {
                 fail('link-error', (json && (json.message || json.error)) || 'The code could not be created.');
                 return;
@@ -367,7 +432,9 @@
             paintLink(json);
             watchLink();
         });
-    };
+    }
+    document.getElementById('link-code').onclick = function () { askCode(false); };
+    document.getElementById('link-fresh').onclick = function () { askCode(true); };
     document.getElementById('link-qr').onclick = function () {
         document.getElementById('pair-code').hidden = true;
         document.getElementById('link-wait').hidden = false;

@@ -86,6 +86,8 @@ class MaiSignupTest extends TestCase
         $page->assertSee('WhatsApp');
         $page->assertSee('SMS');
         $page->assertSee('There are no extra rules.');
+        $page->assertSee('Linked devices');
+        $page->assertSee('json.csrf');
         $page->assertDontSee('at least one digit');
 
         $sent = $this->postJson('/whatsapp-mai/signup/code', [
@@ -113,13 +115,15 @@ class MaiSignupTest extends TestCase
             'dial' => '237',
             'code' => $sent->json('testing_code'),
         ])->assertOk();
-        $this->postJson('/whatsapp-mai/signup/account', [
+        $created = $this->postJson('/whatsapp-mai/signup/account', [
             'phone' => '670000903',
             'dial' => '237',
             'password' => 'a',
             'password_confirmation' => 'a',
             'full_name' => 'Amina Ndi',
-        ])->assertOk()->assertJsonPath('ready', true);
+        ]);
+        $created->assertOk()->assertJsonPath('ready', true);
+        $this->assertNotEmpty($created->json('csrf'));
 
         $user = User::where('phone', '237670000903')->first();
         $this->assertNotNull($user);
@@ -148,22 +152,10 @@ class MaiSignupTest extends TestCase
             'role_id' => 1,
             'is_active' => 1,
         ]);
-        $sent = $this->postJson('/whatsapp-mai/signup/code', [
+        $this->postJson('/whatsapp-mai/signup/code', [
             'phone' => '670000901',
             'dial' => '237',
             'channel' => 'whatsapp',
-        ]);
-        $this->postJson('/whatsapp-mai/signup/verify', [
-            'phone' => '670000901',
-            'dial' => '237',
-            'code' => $sent->json('testing_code'),
-        ])->assertOk();
-        $this->postJson('/whatsapp-mai/signup/account', [
-            'phone' => '670000901',
-            'dial' => '237',
-            'password' => 'a',
-            'password_confirmation' => 'a',
-            'full_name' => 'Not Admin',
         ])->assertStatus(422);
         $admin = $admin->fresh();
         $this->assertSame(1, (int) $admin->role_id);

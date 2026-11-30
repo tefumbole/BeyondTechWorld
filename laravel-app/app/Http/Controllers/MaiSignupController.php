@@ -31,16 +31,23 @@ class MaiSignupController extends Controller
     public function code(Request $request)
     {
         $phone = $this->phone($request);
+        if (! preg_match('/^[1-9][0-9]{7,14}$/', $phone)) {
+            return $this->fail('Enter the full phone number.');
+        }
         $channel = $request->input('channel') === 'sms' ? 'sms' : 'whatsapp';
         if (MaiBusinessLine::is($phone)) {
             return $this->fail('Use your personal WhatsApp number.');
+        }
+        $existing = app(CloudOnboardingService::class)->accountForPhone($phone);
+        if ($existing && ! $this->maiPerson($existing)) {
+            return $this->fail('This number uses the Beyond sign-in.');
         }
         try {
             $code = app(CloudSignupOtp::class)->sendPin($phone, $channel);
         } catch (\Exception $e) {
             return $this->fail($e->getMessage());
         }
-        $body = ['sent' => true, 'channel' => $channel];
+        $body = ['sent' => true, 'channel' => $channel, 'exists' => (bool) $existing];
         if (app()->environment('testing')) {
             $body['testing_code'] = $code;
         }
@@ -91,7 +98,7 @@ class MaiSignupController extends Controller
         $user->save();
         $this->enter($request, $user);
 
-        return response()->json(['ready' => true]);
+        return response()->json(['ready' => true, 'csrf' => csrf_token()]);
     }
 
     public function login(Request $request)
@@ -144,7 +151,7 @@ class MaiSignupController extends Controller
 
     protected function phone(Request $request)
     {
-        return app(\App\Services\Cloud\CloudMbolePrice::class)->e164($request->input('phone'), $request->input('dial'));
+        return CountryDialCodes::whatsappDigits($request->input('phone'), $request->input('dial'));
     }
 
     protected function fail($message)
