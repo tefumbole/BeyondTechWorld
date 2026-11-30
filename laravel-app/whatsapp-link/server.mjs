@@ -1549,8 +1549,10 @@ async function forceQr(id) {
 
 function retirePairing(entry) {
   if (!entry || entry.status === 'CONNECTED') return
+  entry.pairGeneration = (entry.pairGeneration || 0) + 1
   entry.pairing = null
   entry.pairingAt = 0
+  entry.pairReady = false
   entry.qr = null
   entry.status = 'DISCONNECTED'
   entry.closing = false
@@ -1596,30 +1598,42 @@ async function pairingFor(id, phone, fresh) {
     entry.error = 'The link code is not available on this engine.'
     return publicState(entry, false)
   }
+  schedulePairCode(entry, given)
   await waitForPair(entry, 1200)
-  if (entry.pairing || entry.status === 'CONNECTED') return publicState(entry, false)
-  await waitForReady(entry, 7000)
-  if (entry.pairing || entry.status === 'CONNECTED') return publicState(entry, false)
-  if (!entry.sock || !entry.pairReady || typeof entry.sock.requestPairingCode !== 'function') {
-    entry.error = 'WhatsApp did not open the link. Create a new code.'
-    return publicState(entry, false)
-  }
-  entry.pairAsked = true
-  try {
-    const code = await entry.sock.requestPairingCode(given)
-    entry.pairing = String(code || '').replace(/[^A-Za-z0-9-]/g, '').slice(0, 17)
-    entry.pairingAt = Date.now()
-    entry.qr = null
-    entry.retries = 0
-    entry.error = entry.pairing ? null : 'The link code could not be created.'
-    console.error('mai pair ' + (entry.pairing ? 'displayed' : 'empty') + ' ' + (Date.now() - pairStarted) + 'ms')
-  } catch (error) {
-    entry.pairAsked = false
-    entry.pairing = null
-    entry.error = 'The link code could not be created. Create a new code.'
-    console.error('mai pair failed ' + (Date.now() - pairStarted) + 'ms')
-  }
   return publicState(entry, false)
+}
+
+function schedulePairCode(entry, phone) {
+  if (!entry || entry.pairTask) return
+  const generation = entry.pairGeneration || 0
+  entry.error = null
+  entry.pairTask = (async () => {
+    await waitForReady(entry, 20000)
+    if (generation !== (entry.pairGeneration || 0) || entry.pairing || entry.status === 'CONNECTED') return
+    if (!entry.sock || !entry.pairReady || entry.wantPair !== phone || typeof entry.sock.requestPairingCode !== 'function') {
+      entry.error = 'WhatsApp did not open the link. Create a new code.'
+      return
+    }
+    entry.pairAsked = true
+    try {
+      const code = await entry.sock.requestPairingCode(phone)
+      if (generation !== (entry.pairGeneration || 0)) return
+      entry.pairing = String(code || '').replace(/[^A-Za-z0-9-]/g, '').slice(0, 17)
+      entry.pairingAt = Date.now()
+      entry.qr = null
+      entry.retries = 0
+      entry.error = entry.pairing ? null : 'The link code could not be created.'
+      console.error('mai pair ' + (entry.pairing ? 'displayed' : 'empty') + ' ' + (Date.now() - (entry.pairStarted || Date.now())) + 'ms')
+    } catch (error) {
+      if (generation !== (entry.pairGeneration || 0)) return
+      entry.pairAsked = false
+      entry.pairing = null
+      entry.error = 'The link code could not be created. Create a new code.'
+      console.error('mai pair failed ' + (Date.now() - (entry.pairStarted || Date.now())) + 'ms')
+    }
+  })().finally(() => {
+    if (entry.pairTask) entry.pairTask = null
+  })
 }
 
 function lidForPhone(entry, phone) {
@@ -1892,7 +1906,7 @@ const server = http.createServer((req, res) => {
       }
       const expected = body.phone ? String(body.phone).replace(/\D/g, '') : (id.indexOf('p') === 0 ? id.slice(1) : '')
       startSocket(id, expected).then((entry) => {
-        const ready = entry.qr || entry.status === 'CONNECTED' ? Promise.resolve() : waitForQr(entry, 8000)
+        const ready = entry.qr || entry.status === 'CONNECTED' ? Promise.resolve() : waitForQr(entry, 1500)
         ready.then(() => send(res, 200, publicState(entry, true)))
       }).catch((error) => {
         const message = error && error.message ? String(error.message).slice(0, 180) : 'WhatsApp could not be started.'
@@ -2078,9 +2092,9 @@ const server = http.createServer((req, res) => {
       const wantQr = url.searchParams.get('qr') === '1'
       const finish = (entry) => {
         const state = entry || { status: 'NOT_CONNECTED', phone: null, qr: null, pairing: null, error: null }
-        const ready = !wantQr || state.qr || state.status === 'CONNECTED' || state.status === 'ERROR'
+        const ready = !wantQr || state.qr || state.pairing || state.wantPair || state.status === 'CONNECTED' || state.status === 'ERROR'
           ? Promise.resolve()
-          : waitForQr(state, 10000)
+          : waitForQr(state, 1500)
         ready.then(() => send(res, 200, publicState(state, wantQr)))
       }
       const entry = sessions.get(id)

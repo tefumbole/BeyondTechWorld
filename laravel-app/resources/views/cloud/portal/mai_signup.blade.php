@@ -440,7 +440,7 @@
             code.hidden = true;
             if (help) help.hidden = true;
         }
-        if (json && json.status === 'CONNECTING' && !(json.pairing_code) && !(json.qr)) {
+        if (!(json && json.pairing_code) && !(json && json.qr) && !(json && json.error)) {
             if (wait) {
                 wait.hidden = false;
                 wait.textContent = 'Opening WhatsApp…';
@@ -453,6 +453,8 @@
     }
     function askCode(fresh) {
         document.getElementById('link-qr-img').hidden = true;
+        document.getElementById('link-wait').hidden = false;
+        document.getElementById('link-wait').textContent = 'Preparing the code.';
         if (fresh) pairShownAt = 0;
         post('{{ route('whatsapp.mai.begin.pair') }}', {phone: localPhone('phone'), dial: dial, fresh: fresh ? 1 : 0}, function (ok, json) {
             if (!ok) {

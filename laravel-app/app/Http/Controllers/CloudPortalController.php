@@ -229,7 +229,8 @@ class CloudPortalController extends Controller
         $id = $this->maiGuestId(true);
         $engine = app(\App\Services\Cloud\MaiWhatsAppEngine::class);
         $state = $engine->openGuest($id);
-        if (empty($state['qr']) && ($state['status'] ?? '') !== 'CONNECTED') {
+        $starting = in_array(isset($state['status']) ? (string) $state['status'] : '', ['CONNECTED', 'AWAITING_QR', 'CONNECTING'], true);
+        if (empty($state['qr']) && ! $starting) {
             $state = $engine->refreshGuest($id);
         }
         $claimed = $this->claimMaiGuest($request, $state);
