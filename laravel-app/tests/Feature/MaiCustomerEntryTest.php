@@ -314,6 +314,117 @@ class MaiCustomerEntryTest extends TestCase
         $this->assertNotContains('GET /sessions/p237670000507/chats', $this->calls);
     }
 
+    public function test_a_group_post_and_each_selected_person_use_the_phone_saved_name()
+    {
+        $user = $this->person('Nia', '237670000921');
+        $session = new MaiSession();
+        $session->public_id = 'c921';
+        $session->user_id = $user->id;
+        $session->provider = 'mai';
+        $session->worker_session_id = 'p237670000921';
+        $session->phone_number = '237670000921';
+        $session->expected_phone = '237670000921';
+        $session->status = 'CONNECTED';
+        $session->save();
+        if (! Schema::hasTable('wa_announcements')) {
+            Schema::create('wa_announcements', function (Blueprint $table) {
+                $table->uuid('id')->primary();
+                $table->string('reference')->nullable();
+                $table->string('subject');
+                $table->string('header')->nullable();
+                $table->longText('body')->nullable();
+                $table->string('footer')->nullable();
+                $table->unsignedInteger('category_id')->nullable();
+                $table->string('status', 30)->default('draft');
+                $table->string('whatsapp_status', 30)->default('draft');
+                $table->boolean('send_whatsapp')->default(true);
+                $table->boolean('send_sms')->default(false);
+                $table->boolean('personalized')->default(false);
+                $table->boolean('broadcast')->default(false);
+                $table->boolean('is_scheduled')->default(false);
+                $table->dateTime('scheduled_for')->nullable();
+                $table->longText('schedules_json')->nullable();
+                $table->longText('recipients_json')->nullable();
+                $table->longText('cc_json')->nullable();
+                $table->longText('send_results_json')->nullable();
+                $table->unsignedInteger('sent_count')->default(0);
+                $table->unsignedInteger('cc_sent_count')->default(0);
+                $table->string('attachment_path')->nullable();
+                $table->string('attachment_name')->nullable();
+                $table->unsignedInteger('created_by')->nullable();
+                $table->uuid('cloned_from_id')->nullable();
+                $table->unsignedInteger('mai_session_id')->nullable();
+                $table->timestamps();
+            });
+        }
+        $sent = [];
+        config(['cloud.whatsapp.link_transport' => function ($method, $path, $body = null) use (&$sent) {
+            if ($method === 'POST' && substr($path, -5) === '/send') {
+                $sent[] = $body;
+            }
+            if (strpos($path, '/group') !== false) {
+                return ['participants' => [
+                    ['phone' => '237670000931', 'jid' => '237670000931@s.whatsapp.net', 'saved_name' => 'Ada Phone', 'name' => 'Ada Phone'],
+                    ['phone' => '237670000932', 'jid' => '237670000932@s.whatsapp.net', 'saved_name' => 'Bo Phone', 'name' => 'Bo Phone'],
+                ]];
+            }
+            if (strpos($path, '/contacts') !== false) {
+                return ['contacts' => [
+                    ['phone' => '237670000931', 'saved_name' => 'Ada Phone', 'name' => 'Ada Profile', 'saved' => true],
+                    ['phone' => '237670000932', 'saved_name' => 'Bo Phone', 'name' => 'Bo Profile', 'saved' => true],
+                ]];
+            }
+
+            return ['success' => true, 'id' => 'ann-1'];
+        }]);
+
+        $group = new \App\WaAnnouncement();
+        $group->subject = 'Group note';
+        $group->body = 'See you then';
+        $group->status = 'draft';
+        $group->send_whatsapp = true;
+        $group->mai_session_id = $session->id;
+        $group->recipients_json = json_encode([[
+            'id' => 'group',
+            'kind' => 'group',
+            'group_jid' => '120363000@g.us',
+            'name' => 'Family',
+            'phone' => '',
+        ]]);
+        $group->save();
+        app(\App\Services\AnnouncementNotificationService::class)->dispatchAnnouncement($group->fresh());
+        $targets = [];
+        foreach ($sent as $body) {
+            $targets[] = isset($body['to']) ? (string) $body['to'] : '';
+        }
+        $this->assertContains('120363000@g.us', $targets);
+        $this->assertContains('237670000931', $targets);
+        $this->assertContains('237670000932', $targets);
+        $joined = json_encode($sent);
+        $this->assertStringContainsString('Ada Phone', $joined);
+        $this->assertStringContainsString('Bo Phone', $joined);
+        $this->assertStringNotContainsString('Ada Profile', $joined);
+
+        $sent = [];
+        $people = new \App\WaAnnouncement();
+        $people->subject = 'People note';
+        $people->body = 'Hello there';
+        $people->status = 'draft';
+        $people->send_whatsapp = true;
+        $people->mai_session_id = $session->id;
+        $people->recipients_json = json_encode([
+            ['id' => 'wa:237670000931', 'kind' => 'contact', 'name' => 'Ada Profile', 'phone' => '237670000931'],
+            ['id' => 'wa:237670000932', 'kind' => 'contact', 'name' => 'Bo Profile', 'phone' => '237670000932'],
+        ]);
+        $people->save();
+        app(\App\Services\AnnouncementNotificationService::class)->dispatchAnnouncement($people->fresh());
+        $this->assertCount(2, $sent);
+        $again = json_encode($sent);
+        $this->assertStringContainsString('Ada Phone', $again);
+        $this->assertStringContainsString('Bo Phone', $again);
+        $this->assertStringNotContainsString('Ada Profile', $again);
+    }
+
     public function test_the_linking_code_stays_hidden_until_the_account_exists()
     {
         $user = $this->person('Noa', '237670000599');

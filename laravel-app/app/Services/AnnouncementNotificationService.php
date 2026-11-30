@@ -15,6 +15,8 @@ class AnnouncementNotificationService extends Controller
 {
     protected $whatsappNames = null;
 
+    protected $savedNames = null;
+
     protected $sending;
 
     /**
@@ -89,16 +91,20 @@ class AnnouncementNotificationService extends Controller
     {
         $msg = AnnouncementPersonalization::buildMessage($announcement, $person, $isCc);
         $ok = false;
+        $target = trim((string) $phone);
+        if ($target === '' && ! empty($person['jid'])) {
+            $target = (string) $person['jid'];
+        }
         if ($announcement->send_whatsapp) {
             $vars = $this->twilioVars($announcement, $person, $isCc);
-            if ($this->sendPhone($phone, $msg, $vars)) {
+            if ($this->sendPhone($target, $msg, $vars)) {
                 if (SchoolMerge::matchesAnnouncement($announcement)) {
                     $this->pauseBetweenRecipients($announcement);
                     $this->sendSchoolLetter($phone, $announcement, $person);
                 }
                 if (! empty($announcement->attachment_path)) {
                     $this->pauseBetweenRecipients($announcement);
-                    $this->sendAttachment($phone, $announcement);
+                    $this->sendAttachment($target, $announcement);
                 }
                 $ok = true;
             }
@@ -138,6 +144,9 @@ class AnnouncementNotificationService extends Controller
 
     protected function pauseBetweenRecipients(WaAnnouncement $announcement)
     {
+        if (app()->environment('testing')) {
+            return;
+        }
         if ($announcement->send_whatsapp) {
             usleep(5000000);
 
@@ -280,18 +289,35 @@ class AnnouncementNotificationService extends Controller
                 return $this->dispatchStatus($announcement);
             }
         }
-        $onlyGroups = count($recipients) > 0;
+        $groups = [];
+        $people = [];
         foreach ($recipients as $person) {
-            if (! isset($person['kind']) || $person['kind'] !== 'group') {
-                $onlyGroups = false;
-                break;
+            if (! is_array($person)) {
+                continue;
             }
+            $kind = isset($person['kind']) ? (string) $person['kind'] : '';
+            $jid = isset($person['group_jid']) ? trim((string) $person['group_jid']) : '';
+            $phone = isset($person['phone']) ? trim((string) $person['phone']) : '';
+            if ($kind === 'group' || ($phone === '' && substr($jid, -5) === '@g.us')) {
+                $groups[] = $person;
+                continue;
+            }
+            $people[] = $person;
         }
-        if ($onlyGroups) {
-            return $this->dispatchGroups($announcement, $recipients);
+        if ($groups) {
+            if (! empty($announcement->mai_session_id) && $people === []) {
+                $people = $this->sessionMembers($announcement, $groups);
+            }
+            $posted = $this->dispatchGroups($announcement, $groups, $people === []);
+            if ($people === []) {
+                return $posted;
+            }
+            $existing = $announcement->send_results_json ? json_decode($announcement->send_results_json, true) : [];
+
+            return $this->deliverPeople($announcement, $people, $announcement->ccRecipients(), true, is_array($existing) ? $existing : []);
         }
 
-        return $this->deliverPeople($announcement, $recipients, $announcement->ccRecipients(), true);
+        return $this->deliverPeople($announcement, $people, $announcement->ccRecipients(), true);
     }
 
     /**
@@ -348,7 +374,7 @@ class AnnouncementNotificationService extends Controller
         return ['sent' => $ok ? 1 : 0, 'cc' => 0, 'whatsapp_status' => $announcement->whatsapp_status];
     }
 
-    protected function dispatchGroups(WaAnnouncement $announcement, array $groups)
+    protected function dispatchGroups(WaAnnouncement $announcement, array $groups, $finalize = true)
     {
         $wasender = app(BeyondWasenderService::class);
         $export = app(GroupContactExportService::class);
@@ -358,7 +384,7 @@ class AnnouncementNotificationService extends Controller
         $broadcast = [];
         foreach (array_values($groups) as $group) {
             $jid = isset($group['group_jid']) ? (string) $group['group_jid'] : '';
-            if ($jid !== '' && $export->skipsGroupBroadcast($jid)) {
+            if ($jid !== '' && empty($announcement->mai_session_id) && $export->skipsGroupBroadcast($jid)) {
                 foreach ($export->notifiableMembers($jid) as $member) {
                     $private[] = [
                         'id' => 'wa:'.$member['phone'],
@@ -441,6 +467,14 @@ class AnnouncementNotificationService extends Controller
                 'ok' => $ok,
                 'error' => $error,
             ];
+        }
+        if (! $finalize) {
+            $announcement->sent_count = $sent;
+            $announcement->cc_sent_count = 0;
+            $announcement->send_results_json = json_encode($results);
+            $announcement->save();
+
+            return ['sent' => $sent, 'cc' => 0, 'whatsapp_status' => 'sending'];
         }
         if ($private) {
             $announcement->sent_count = $sent;
@@ -622,6 +656,12 @@ class AnnouncementNotificationService extends Controller
 
     protected function greetingName(WaAnnouncement $announcement, array $person)
     {
+        if (! empty($announcement->mai_session_id) && empty($person['name_edited'])) {
+            $saved = $this->phoneSavedName($announcement, isset($person['phone']) ? $person['phone'] : '');
+            if ($saved !== '') {
+                return $saved;
+            }
+        }
         if (SchoolMerge::matchesAnnouncement($announcement) && empty($person['name_edited'])) {
             $parent = trim((string) (isset($person['parent']) ? $person['parent'] : ''));
             if ($parent !== '') {
@@ -669,6 +709,102 @@ class AnnouncementNotificationService extends Controller
         }
 
         return AnnouncementPersonalization::usableName(isset($person['name']) ? $person['name'] : '', $phone);
+    }
+
+    /**
+     * The name stored on this linked phone, not the WhatsApp profile name.
+     */
+    protected function phoneSavedName(WaAnnouncement $announcement, $phone)
+    {
+        $digits = preg_replace('/\D+/', '', (string) $phone);
+        if ($digits === '' || empty($announcement->mai_session_id)) {
+            return '';
+        }
+        if ($this->savedNames === null) {
+            $this->savedNames = [];
+            $session = \App\Mai\MaiSession::find((int) $announcement->mai_session_id);
+            if ($session && \Illuminate\Support\Facades\Schema::hasTable('mai_peers')) {
+                foreach (\App\Mai\MaiPeer::where('mai_session_id', $session->id)->get() as $peer) {
+                    $saved = AnnouncementPersonalization::usableName($peer->saved_name, $peer->phone_digits);
+                    $peerDigits = preg_replace('/\D+/', '', (string) $peer->phone_digits);
+                    if ($saved !== '' && strlen($peerDigits) >= 8) {
+                        $this->savedNames[$peerDigits] = $saved;
+                    }
+                }
+            }
+            $owner = $session ? ($session->phone_number ?: $session->expected_phone) : '';
+            if ($owner !== '') {
+                foreach (app(\App\Services\Cloud\MaiWhatsAppEngine::class)->contacts($owner) as $row) {
+                    if (empty($row['phone']) || isset($this->savedNames[$row['phone']])) {
+                        continue;
+                    }
+                    $saved = AnnouncementPersonalization::usableName(isset($row['saved_name']) ? $row['saved_name'] : '', $row['phone']);
+                    if ($saved === '' && ! empty($row['saved'])) {
+                        $saved = AnnouncementPersonalization::usableName(isset($row['name']) ? $row['name'] : '', $row['phone']);
+                    }
+                    if ($saved !== '') {
+                        $this->savedNames[$row['phone']] = $saved;
+                    }
+                }
+            }
+        }
+        if (isset($this->savedNames[$digits])) {
+            return $this->savedNames[$digits];
+        }
+        $tail = substr($digits, -9);
+        foreach ($this->savedNames as $key => $name) {
+            if ($tail !== '' && substr($key, -9) === $tail) {
+                return $name;
+            }
+        }
+
+        return '';
+    }
+
+    /**
+     * Each group member, addressed by the name saved on the linked phone.
+     */
+    protected function sessionMembers(WaAnnouncement $announcement, array $groups)
+    {
+        $session = \App\Mai\MaiSession::find((int) $announcement->mai_session_id);
+        $owner = $session ? ($session->phone_number ?: $session->expected_phone) : '';
+        if ($owner === '') {
+            return [];
+        }
+        $engine = app(\App\Services\Cloud\MaiWhatsAppEngine::class);
+        $byKey = [];
+        foreach ($groups as $group) {
+            $jid = isset($group['group_jid']) ? trim((string) $group['group_jid']) : '';
+            if (substr($jid, -5) !== '@g.us') {
+                continue;
+            }
+            foreach ($engine->groupPeople($owner, $jid) as $row) {
+                $phone = isset($row['phone']) ? (string) $row['phone'] : '';
+                $sendJid = isset($row['jid']) ? (string) $row['jid'] : '';
+                $key = $phone !== '' ? $phone : $sendJid;
+                if ($key === '' || isset($byKey[$key])) {
+                    continue;
+                }
+                $saved = AnnouncementPersonalization::usableName(isset($row['saved_name']) ? $row['saved_name'] : '', $phone);
+                if ($saved === '') {
+                    $saved = AnnouncementPersonalization::usableName(isset($row['name']) ? $row['name'] : '', $phone);
+                }
+                $byKey[$key] = [
+                    'id' => $phone !== '' ? 'wa:'.$phone : $sendJid,
+                    'kind' => 'contact',
+                    'name' => $saved,
+                    'saved_name' => $saved,
+                    'wa_name' => $saved,
+                    'phone' => $phone,
+                    'jid' => $sendJid,
+                    'email' => '',
+                    'group_jid' => $jid,
+                    'group' => isset($group['name']) ? $group['name'] : '',
+                ];
+            }
+        }
+
+        return array_values($byKey);
     }
 
     protected function whatsappProfileName($phone)

@@ -298,9 +298,14 @@ class MaiWhatsAppEngine
                 continue;
             }
             $saved = isset($person['saved_name']) ? trim((string) $person['saved_name']) : '';
+            $jid = isset($person['jid']) ? trim((string) $person['jid']) : '';
             if (strlen($digits) > 15) {
+                if ($jid === '') {
+                    continue;
+                }
                 $rows[] = [
                     'phone' => '',
+                    'jid' => $jid,
                     'name' => $saved !== '' ? $saved : 'WhatsApp',
                     'saved_name' => $saved,
                 ];
@@ -308,6 +313,7 @@ class MaiWhatsAppEngine
             }
             $rows[] = [
                 'phone' => $digits,
+                'jid' => $jid,
                 'name' => $saved !== '' ? $saved : '+'.$digits,
                 'saved_name' => $saved,
             ];
@@ -489,10 +495,7 @@ class MaiWhatsAppEngine
             return ['success' => false, 'error' => 'Enter a phone number.'];
         }
         $body = function_exists('mb_substr') ? mb_substr(trim((string) $text), 0, 1000) : substr(trim((string) $text), 0, 1000);
-        $target = trim((string) $to);
-        if (substr($target, -5) !== '@g.us') {
-            $target = preg_replace('/\D/', '', $target);
-        }
+        $target = $this->sendTarget($to);
         $payload = $this->request('POST', '/sessions/'.$id.'/send', [
             'to' => $target,
             'text' => $body,
@@ -516,10 +519,7 @@ class MaiWhatsAppEngine
         if ($raw === false || \App\Services\Mai\MaiMediaLimit::tooLarge(strlen($raw))) {
             return ['success' => false, 'error' => 'Send a file up to '.\App\Services\Mai\MaiMediaLimit::label().'.'];
         }
-        $target = trim((string) $to);
-        if (substr($target, -5) !== '@g.us') {
-            $target = preg_replace('/\D/', '', $target);
-        }
+        $target = $this->sendTarget($to);
         $payload = $this->request('POST', '/sessions/'.$id.'/send-file', [
             'to' => $target,
             'kind' => $kind,
@@ -536,6 +536,16 @@ class MaiWhatsAppEngine
         $messageId = isset($payload['msg_id']) ? (string) $payload['msg_id'] : (isset($payload['id']) ? (string) $payload['id'] : null);
 
         return ['success' => true, 'msg_id' => $messageId];
+    }
+
+    protected function sendTarget($to)
+    {
+        $target = trim((string) $to);
+        if (substr($target, -5) === '@g.us' || substr($target, -4) === '@lid' || substr($target, -15) === '@s.whatsapp.net') {
+            return $target;
+        }
+
+        return preg_replace('/\D/', '', $target);
     }
 
     protected function digits($phone)

@@ -2054,8 +2054,10 @@ async function groupFor(id, jid) {
     const mapped = raw.endsWith('@lid') && entry.lids && entry.lids[raw] ? entry.lids[raw] : raw
     const book = entry.book && (entry.book[mapped] || entry.book[raw])
     const saved = book && book.saved && book.name ? book.name : ''
+    const jid = mapped.indexOf('@') === -1 ? mapped + '@s.whatsapp.net' : mapped
     return {
       phone: mapped.split('@')[0],
+      jid,
       name: saved,
       saved_name: saved,
       role: person.admin ? 'admin' : 'member',

@@ -105,10 +105,15 @@ class AnnouncementService
                 continue;
             }
             $known = isset($book[$phone]) ? $book[$phone] : [];
+            $saved = trim((string) (isset($known['saved_name']) ? $known['saved_name'] : ''));
+            if ($saved === '' && ! empty($known['name'])) {
+                $saved = trim((string) $known['name']);
+            }
             $people[] = [
                 'id' => 'wa:'.$phone,
                 'kind' => 'contact',
-                'name' => ! empty($known['name']) ? $known['name'] : $phone,
+                'name' => $saved !== '' ? $saved : $phone,
+                'saved_name' => $saved,
                 'phone' => $phone,
                 'email' => '',
             ];
@@ -272,7 +277,17 @@ class AnnouncementService
             if (! empty($data['group_jid'])) {
                 $jids[] = $data['group_jid'];
             }
-            if (! empty($data['personalized'])) {
+            if ($this->sessionId) {
+                $data['personalized'] = true;
+                $broadcast = false;
+                $groups = $this->groupRecipients($jids);
+                try {
+                    $members = $this->personalizedGroupMembers($jids, isset($data['name_overrides']) ? (array) $data['name_overrides'] : []);
+                } catch (\InvalidArgumentException $e) {
+                    $members = [];
+                }
+                $recipients = array_merge($groups, $members);
+            } elseif (! empty($data['personalized'])) {
                 $recipients = $this->personalizedGroupMembers($jids, isset($data['name_overrides']) ? (array) $data['name_overrides'] : []);
             } elseif ($broadcast) {
                 $recipients = $this->plainGroupMembers($jids);
@@ -672,10 +687,15 @@ class AnnouncementService
                 if (empty($row['phone'])) {
                     continue;
                 }
+                $saved = trim((string) (isset($row['saved_name']) ? $row['saved_name'] : ''));
+                if ($saved === '' && $row['name'] !== '') {
+                    $saved = $row['name'];
+                }
                 $contacts[] = [
                     'id' => 'wa:'.$row['phone'],
                     'kind' => 'contact',
-                    'name' => $row['name'] !== '' ? $row['name'] : $row['phone'],
+                    'name' => $saved !== '' ? $saved : $row['phone'],
+                    'saved_name' => $saved,
                     'phone' => $row['phone'],
                     'email' => '',
                 ];
