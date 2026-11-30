@@ -115,9 +115,8 @@ class CloudPortalController extends Controller
         if (Auth::check()) {
             return $this->maiEntry();
         }
-        $request->merge(['service' => 'MESSAGING']);
 
-        return $this->showRegister();
+        return app(\App\Http\Controllers\MaiSignupController::class)->show();
     }
 
     public function whatsappMaiOpen()
@@ -125,16 +124,8 @@ class CloudPortalController extends Controller
         if (Auth::check()) {
             return $this->maiEntry();
         }
-        if (! session('cloud_onboard_token')) {
-            session(['cloud_onboard_token' => Str::random(40)]);
-        }
-        $membership = Auth::check() ? $this->portal->membershipFor(Auth::user()) : null;
 
-        return response()->view('cloud.portal.mai_open', [
-            'onboardToken' => session('cloud_onboard_token'),
-            'signedIn' => (bool) ($membership && $membership->cloudTenant),
-            'countries' => \App\Support\CountryDialCodes::all(),
-        ])->header('Cache-Control', 'no-store, no-cache, must-revalidate');
+        return app(\App\Http\Controllers\MaiSignupController::class)->show();
     }
 
     public function whatsappMaiJoin(Request $request)
@@ -231,6 +222,10 @@ class CloudPortalController extends Controller
     public function whatsappMaiBegin(Request $request)
     {
         session(['mai_plan' => $request->input('mai_plan') === 'paid' ? 'paid' : 'trial']);
+        $phone = \App\Support\CountryDialCodes::whatsappDigits($request->input('phone'), $request->input('dial'));
+        if (preg_match('/^[1-9][0-9]{7,14}$/', $phone) && ! \App\Services\Mai\MaiBusinessLine::is($phone)) {
+            session(['mai_pair_phone' => preg_replace('/\D/', '', (string) $phone)]);
+        }
         $id = $this->maiGuestId(true);
         $engine = app(\App\Services\Cloud\MaiWhatsAppEngine::class);
         $state = $engine->openGuest($id);

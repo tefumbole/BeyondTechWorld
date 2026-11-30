@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <title>Sign up — Whats MAI</title>
+    @include('cloud.portal.mai_install_head')
+    <style>
+        * { box-sizing: border-box; }
+        html, body { margin: 0; background: #f4f7fb; color: #10233f; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+        body { min-height: 100vh; padding: 16px 16px calc(24px + env(safe-area-inset-bottom)); }
+        main { max-width: 440px; margin: 0 auto; }
+        .top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
+        .brand { display: inline-flex; align-items: center; gap: 8px; font-weight: 800; color: #072f6b; text-decoration: none; }
+        .text-btn { background: transparent; border: 0; color: #0b3f90; font-weight: 800; font-size: 16px; padding: 8px; cursor: pointer; }
+        h1 { margin: 0 0 6px; font-size: 1.6rem; color: #072f6b; }
+        p.hint { margin: 0 0 14px; color: #3d4d63; line-height: 1.4; }
+        .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 16px; }
+        .phone-row { display: flex; align-items: stretch; gap: 8px; background: #fff; border: 1px solid #c5d0de; border-radius: 14px; padding: 4px; }
+        .dial-btn, .phone-row input, .field input {
+            color: #10233f; background: #fff; caret-color: #0b3f90; font-size: 18px;
+        }
+        .dial-btn {
+            border: 0; border-radius: 10px; padding: 0 10px; font-weight: 800; white-space: nowrap; cursor: pointer;
+        }
+        .phone-row input { flex: 1; min-width: 0; border: 0; padding: 12px 8px; outline: none; }
+        .dial-list { max-height: 220px; overflow: auto; margin-top: 8px; border: 1px solid #e2e8f0; border-radius: 12px; }
+        .dial-list button { display: block; width: 100%; text-align: left; background: #fff; color: #10233f; border: 0; border-bottom: 1px solid #eef2f6; padding: 12px; font-size: 16px; cursor: pointer; }
+        .gold, .line {
+            display: block; width: 100%; border-radius: 999px; font-weight: 800; font-size: 16px; padding: 14px 16px; margin-top: 14px; cursor: pointer;
+        }
+        .gold { background: #D4AF37; color: #072f6b; border: 0; }
+        .line { background: #fff; color: #072f6b; border: 1px solid #D4AF37; }
+        .gold[disabled] { opacity: .55; }
+        .field { margin-top: 12px; }
+        .field label { display: block; font-weight: 700; margin-bottom: 6px; }
+        .field input { width: 100%; border: 1px solid #c5d0de; border-radius: 12px; padding: 14px; }
+        .otp { display: flex; gap: 10px; justify-content: space-between; margin-top: 8px; }
+        .otp input { width: 64px; height: 64px; text-align: center; font-size: 28px; font-weight: 800; color: #10233f; background: #fff; border: 1px solid #c5d0de; border-radius: 12px; caret-color: #0b3f90; }
+        .bad { background: #fdecec; color: #7f1d1d; border-radius: 12px; padding: 10px 12px; margin-top: 12px; }
+        .pair { font-size: 2rem; letter-spacing: .14em; font-weight: 800; text-align: center; color: #072f6b; background: #f4f7fb; border-radius: 12px; padding: 12px; margin-top: 12px; }
+        .qr { display: block; width: 220px; height: 220px; margin: 12px auto; background: #fff; }
+        [hidden] { display: none !important; }
+    </style>
+</head>
+<body>
+<main>
+    <div class="top">
+        <a class="brand" href="{{ route('whatsapp.mai') }}">
+            <img src="{{ asset('branding/mbole-ai.png') }}" alt="" width="28" height="32">
+            Whats MAI
+        </a>
+        <button type="button" class="text-btn" id="show-signin">Sign in</button>
+    </div>
+
+    <section id="step-phone">
+        <h1>Sign up</h1>
+        <p class="hint">Enter the phone number for this WhatsApp. The country and number stay on one line.</p>
+        <div class="card">
+            <div class="phone-row">
+                <button type="button" class="dial-btn" id="dial-btn" aria-label="Country">🇨🇲 +237</button>
+                <input id="phone" inputmode="tel" autocomplete="tel" placeholder="6 75 32 17 39" aria-label="Phone number">
+            </div>
+            <input type="hidden" id="dial" value="237">
+            <div id="dial-list" class="dial-list" hidden>
+                @foreach($countries as $country)
+                    <button type="button" class="dial-item" data-dial="{{ preg_replace('/\D+/', '', $country['code']) }}" data-flag="{{ $country['flag'] }}" data-code="{{ $country['code'] }}">{{ $country['flag'] }} {{ $country['name'] }} ({{ $country['code'] }})</button>
+                @endforeach
+            </div>
+            <button type="button" class="gold" id="phone-next">Continue</button>
+            <p class="bad" id="phone-error" hidden></p>
+        </div>
+    </section>
+
+    <section id="step-channel" hidden>
+        <button type="button" class="text-btn" data-back="step-phone">Back</button>
+        <h1>How should we send the code?</h1>
+        <p class="hint">Choose WhatsApp or SMS. The code is 4 digits and easy to remember.</p>
+        <button type="button" class="gold" id="use-whatsapp">WhatsApp</button>
+        <button type="button" class="line" id="use-sms">SMS</button>
+        <p class="bad" id="channel-error" hidden></p>
+    </section>
+
+    <section id="step-code" hidden>
+        <button type="button" class="text-btn" data-back="step-channel">Back</button>
+        <h1>Enter the code</h1>
+        <p class="hint" id="code-note">A code has been sent by WhatsApp. It expires in 10 minutes.</p>
+        <div class="otp" id="otp">
+            <input class="otp-box" inputmode="numeric" maxlength="1" autocomplete="one-time-code" aria-label="Code digit 1">
+            <input class="otp-box" inputmode="numeric" maxlength="1" aria-label="Code digit 2">
+            <input class="otp-box" inputmode="numeric" maxlength="1" aria-label="Code digit 3">
+            <input class="otp-box" inputmode="numeric" maxlength="1" aria-label="Code digit 4">
+        </div>
+        <button type="button" class="gold" id="check-code">Confirm code</button>
+        <button type="button" class="line" id="resend-code">Resend code</button>
+        <p class="bad" id="code-error" hidden></p>
+    </section>
+
+    <section id="step-password" hidden>
+        <h1>Create a password</h1>
+        <p class="hint">Use any password you can remember. There are no extra rules.</p>
+        <div class="field">
+            <label for="password">Password</label>
+            <input id="password" type="text" autocomplete="new-password">
+        </div>
+        <div class="field">
+            <label for="password-2">Confirm password</label>
+            <input id="password-2" type="text" autocomplete="new-password">
+        </div>
+        <button type="button" class="gold" id="password-next">Continue</button>
+        <p class="bad" id="password-error" hidden></p>
+    </section>
+
+    <section id="step-name" hidden>
+        <h1>Your name</h1>
+        <p class="hint">This is the name shown on Whats MAI.</p>
+        <div class="field">
+            <label for="full-name">Full name</label>
+            <input id="full-name" autocomplete="name">
+        </div>
+        <button type="button" class="gold" id="name-next">Continue</button>
+        <p class="bad" id="name-error" hidden></p>
+    </section>
+
+    <section id="step-link" hidden>
+        <h1>Link WhatsApp</h1>
+        <p class="hint">Link this phone when you are ready. Whats MAI opens as soon as the code or QR is accepted.</p>
+        <button type="button" class="gold" id="link-open">Link WhatsApp</button>
+        <div id="link-choices" hidden>
+            <button type="button" class="gold" id="link-code">Code</button>
+            <button type="button" class="line" id="link-qr">QR code</button>
+        </div>
+        <p class="pair" id="pair-code" hidden></p>
+        <img id="link-qr-img" class="qr" alt="WhatsApp QR code" hidden>
+        <p class="hint" id="link-wait" hidden></p>
+        <p class="bad" id="link-error" hidden></p>
+        <a class="line" id="open-mai" href="{{ route('whatsapp.mai.home') }}" style="text-align:center;text-decoration:none;">Open Whats MAI</a>
+    </section>
+
+    <section id="step-signin" hidden>
+        <button type="button" class="text-btn" data-back="step-phone">Back</button>
+        <h1>Sign in</h1>
+        <p class="hint">Use the phone and password for Whats MAI. This does not open the rest of Beyond.</p>
+        <div class="card">
+            <div class="phone-row">
+                <button type="button" class="dial-btn" id="signin-dial-btn">🇨🇲 +237</button>
+                <input id="signin-phone" inputmode="tel" autocomplete="tel" placeholder="6 75 32 17 39" aria-label="Sign-in phone number">
+            </div>
+            <div class="field">
+                <label for="signin-password">Password</label>
+                <input id="signin-password" type="password" autocomplete="current-password">
+            </div>
+            <button type="button" class="gold" id="signin-go">Sign in</button>
+            <p class="bad" id="signin-error" hidden></p>
+        </div>
+    </section>
+
+    <button type="button" class="line" data-mai-install>Install on Android</button>
+</main>
+<script>
+(function () {
+    var dial = '237';
+    var channel = 'whatsapp';
+    var csrf = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+    var linkTimer = null;
+    function show(id) {
+        var nodes = document.querySelectorAll('main > section');
+        for (var i = 0; i < nodes.length; i++) nodes[i].hidden = nodes[i].id !== id;
+        var next = document.getElementById(id);
+        if (next) next.scrollIntoView({block: 'start'});
+    }
+    function lift(input) {
+        if (!input) return;
+        input.addEventListener('focus', function () {
+            setTimeout(function () { input.scrollIntoView({block: 'center'}); }, 280);
+        });
+    }
+    var inputs = document.querySelectorAll('input');
+    for (var n = 0; n < inputs.length; n++) lift(inputs[n]);
+    if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', function () {
+            var gap = Math.max(0, window.innerHeight - window.visualViewport.height);
+            document.body.style.paddingBottom = gap ? (gap + 16) + 'px' : '';
+            if (document.activeElement && document.activeElement.tagName === 'INPUT') {
+                document.activeElement.scrollIntoView({block: 'center'});
+            }
+        });
+    }
+    function fail(id, message) {
+        var node = document.getElementById(id);
+        if (!node) return;
+        node.hidden = !message;
+        node.textContent = message || '';
+    }
+    function post(url, body, done) {
+        var data = new FormData();
+        data.append('_token', csrf);
+        Object.keys(body).forEach(function (key) { data.append(key, body[key] == null ? '' : body[key]); });
+        fetch(url, {method: 'POST', body: data, credentials: 'same-origin', headers: {'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest'}})
+            .then(function (response) { return response.json().then(function (json) { done(response.ok, json); }); })
+            .catch(function () { done(false, {message: 'Try again.'}); });
+    }
+    function localPhone(id) {
+        return (document.getElementById(id).value || '').replace(/\D+/g, '');
+    }
+    function paintDial(button, code, flag) {
+        button.textContent = (flag || '') + ' +' + code;
+    }
+    document.getElementById('dial-btn').onclick = function () {
+        var list = document.getElementById('dial-list');
+        list.hidden = !list.hidden;
+    };
+    var items = document.querySelectorAll('.dial-item');
+    for (var i = 0; i < items.length; i++) {
+        items[i].onclick = function () {
+            dial = this.getAttribute('data-dial');
+            document.getElementById('dial').value = dial;
+            paintDial(document.getElementById('dial-btn'), dial, this.getAttribute('data-flag'));
+            paintDial(document.getElementById('signin-dial-btn'), dial, this.getAttribute('data-flag'));
+            document.getElementById('dial-list').hidden = true;
+            document.getElementById('phone').focus();
+        };
+    }
+    document.getElementById('phone-next').onclick = function () {
+        if (localPhone('phone').length < 6) {
+            fail('phone-error', 'Enter the phone number.');
+            return;
+        }
+        fail('phone-error', '');
+        show('step-channel');
+    };
+    function sendCode() {
+        fail('channel-error', '');
+        fail('code-error', '');
+        post('{{ route('whatsapp.mai.signup.code') }}', {phone: localPhone('phone'), dial: dial, channel: channel}, function (ok, json) {
+            if (!ok) {
+                fail(document.getElementById('step-code').hidden ? 'channel-error' : 'code-error', (json && json.message) || 'The code could not be sent.');
+                return;
+            }
+            document.getElementById('code-note').textContent = channel === 'sms'
+                ? 'A code has been sent by SMS. It expires in 10 minutes.'
+                : 'A code has been sent by WhatsApp. It expires in 10 minutes.';
+            show('step-code');
+            document.querySelector('.otp-box').focus();
+        });
+    }
+    document.getElementById('use-whatsapp').onclick = function () { channel = 'whatsapp'; sendCode(); };
+    document.getElementById('use-sms').onclick = function () { channel = 'sms'; sendCode(); };
+    document.getElementById('resend-code').onclick = sendCode;
+    var boxes = document.querySelectorAll('.otp-box');
+    function otpValue() {
+        var value = '';
+        for (var b = 0; b < boxes.length; b++) value += (boxes[b].value || '').replace(/\D+/g, '');
+        return value;
+    }
+    for (var b = 0; b < boxes.length; b++) {
+        boxes[b].addEventListener('input', function () {
+            this.value = (this.value || '').replace(/\D+/g, '').slice(-1);
+            if (this.value && this.nextElementSibling) this.nextElementSibling.focus();
+        });
+        boxes[b].addEventListener('keydown', function (event) {
+            if (event.key === 'Backspace' && !this.value && this.previousElementSibling) this.previousElementSibling.focus();
+        });
+    }
+    document.getElementById('check-code').onclick = function () {
+        var button = this;
+        if (otpValue().length !== 4) {
+            fail('code-error', 'Enter the 4-digit code.');
+            return;
+        }
+        button.disabled = true;
+        post('{{ route('whatsapp.mai.signup.verify') }}', {phone: localPhone('phone'), dial: dial, code: otpValue()}, function (ok, json) {
+            button.disabled = false;
+            if (!ok) {
+                fail('code-error', (json && json.message) || 'That code does not match.');
+                return;
+            }
+            fail('code-error', '');
+            show('step-password');
+            document.getElementById('password').focus();
+        });
+    };
+    document.getElementById('password-next').onclick = function () {
+        var first = document.getElementById('password').value;
+        var second = document.getElementById('password-2').value;
+        if (first === '') {
+            fail('password-error', 'Enter a password.');
+            return;
+        }
+        if (first !== second) {
+            fail('password-error', 'Type the same password again.');
+            return;
+        }
+        fail('password-error', '');
+        show('step-name');
+        document.getElementById('full-name').focus();
+    };
+    document.getElementById('name-next').onclick = function () {
+        var name = document.getElementById('full-name').value.replace(/^\s+|\s+$/g, '');
+        if (!name) {
+            fail('name-error', 'Enter your full name.');
+            return;
+        }
+        var button = this;
+        button.disabled = true;
+        post('{{ route('whatsapp.mai.signup.account') }}', {
+            phone: localPhone('phone'),
+            dial: dial,
+            password: document.getElementById('password').value,
+            password_confirmation: document.getElementById('password-2').value,
+            full_name: name
+        }, function (ok, json) {
+            button.disabled = false;
+            if (!ok) {
+                fail('name-error', (json && json.message) || 'The account could not be created.');
+                return;
+            }
+            show('step-link');
+        });
+    };
+    document.getElementById('link-open').onclick = function () {
+        document.getElementById('link-choices').hidden = false;
+    };
+    function watchLink() {
+        if (linkTimer) clearInterval(linkTimer);
+        linkTimer = setInterval(function () {
+            fetch('{{ route('whatsapp.mai.begin.status') }}', {headers: {'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest'}, credentials: 'same-origin'})
+                .then(function (response) { return response.json(); })
+                .then(paintLink)
+                .catch(function () {});
+        }, 1000);
+    }
+    function paintLink(json) {
+        if (json && json.redirect) {
+            window.location = json.redirect;
+            return;
+        }
+        if (json && json.status === 'CONNECTED') {
+            window.location = '{{ route('whatsapp.mai.inbox') }}';
+            return;
+        }
+        var code = document.getElementById('pair-code');
+        var image = document.getElementById('link-qr-img');
+        var wait = document.getElementById('link-wait');
+        if (json && json.pairing_code) {
+            code.hidden = false;
+            code.textContent = json.pairing_code;
+            image.hidden = true;
+        }
+        if (json && json.qr) {
+            image.hidden = false;
+            image.src = json.qr;
+            code.hidden = true;
+        }
+        if (json && json.error) fail('link-error', json.error);
+        else fail('link-error', '');
+        if (wait) wait.hidden = true;
+    }
+    document.getElementById('link-code').onclick = function () {
+        document.getElementById('link-qr-img').hidden = true;
+        post('{{ route('whatsapp.mai.begin.pair') }}', {phone: localPhone('phone'), dial: dial}, function (ok, json) {
+            if (!ok) {
+                fail('link-error', (json && (json.message || json.error)) || 'The code could not be created.');
+                return;
+            }
+            paintLink(json);
+            watchLink();
+        });
+    };
+    document.getElementById('link-qr').onclick = function () {
+        document.getElementById('pair-code').hidden = true;
+        document.getElementById('link-wait').hidden = false;
+        document.getElementById('link-wait').textContent = 'Preparing the QR code.';
+        post('{{ route('whatsapp.mai.begin') }}', {mai_plan: 'trial', phone: localPhone('phone'), dial: dial}, function (ok, json) {
+            if (!ok) {
+                fail('link-error', (json && json.message) || 'The QR code could not be created.');
+                return;
+            }
+            paintLink(json);
+            watchLink();
+        });
+    };
+    document.getElementById('show-signin').onclick = function () { show('step-signin'); };
+    var backs = document.querySelectorAll('[data-back]');
+    for (var k = 0; k < backs.length; k++) {
+        backs[k].onclick = function () { show(this.getAttribute('data-back')); };
+    }
+    document.getElementById('signin-go').onclick = function () {
+        post('{{ route('whatsapp.mai.password') }}', {
+            phone: localPhone('signin-phone'),
+            dial: dial,
+            password: document.getElementById('signin-password').value
+        }, function (ok, json) {
+            if (!ok) {
+                fail('signin-error', (json && json.message) || 'That phone and password do not match.');
+                return;
+            }
+            window.location = json.redirect || '{{ route('whatsapp.mai.home') }}';
+        });
+    };
+})();
+</script>
+</body>
+</html>

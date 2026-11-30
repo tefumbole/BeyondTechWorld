@@ -526,6 +526,10 @@ Route::post('/cloud/login/otp', 'CloudPortalController@sendLoginCode')->middlewa
 Route::post('/cloud/login/otp/verify', 'CloudPortalController@verifyLoginCode')->middleware('throttle:10,10')->name('cloud.login.otp.verify');
 Route::get('/cloud/register', 'CloudPortalController@showRegister')->name('cloud.register');
 Route::get('/whatsapp-mai', 'CloudPortalController@whatsappMai')->name('whatsapp.mai');
+Route::post('/whatsapp-mai/signup/code', 'MaiSignupController@code')->middleware('throttle:30,10')->name('whatsapp.mai.signup.code');
+Route::post('/whatsapp-mai/signup/verify', 'MaiSignupController@verify')->middleware('throttle:30,10')->name('whatsapp.mai.signup.verify');
+Route::post('/whatsapp-mai/signup/account', 'MaiSignupController@account')->middleware('throttle:30,10')->name('whatsapp.mai.signup.account');
+Route::post('/whatsapp-mai/login', 'MaiSignupController@login')->middleware('throttle:30,10')->name('whatsapp.mai.password');
 Route::get('/whatsapp-mai/open', 'CloudPortalController@whatsappMaiOpen')->name('whatsapp.mai.open');
 Route::get('/whatsapp-mai/enter/{user}', 'CloudPortalController@whatsappMaiEnter')->name('whatsapp.mai.enter');
 Route::get('/whatsapp-mai/home', 'CloudPortalController@whatsappMaiHome')->name('whatsapp.mai.home');

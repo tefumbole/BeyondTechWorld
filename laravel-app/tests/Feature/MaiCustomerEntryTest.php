@@ -295,7 +295,7 @@ class MaiCustomerEntryTest extends TestCase
         $this->get('/whatsapp-mai/inbox')->assertRedirect('/whatsapp-mai/open');
         $this->get('/whatsapp-mai/link')->assertRedirect('/whatsapp-mai/open');
         $open = $this->get('/whatsapp-mai/open');
-        $open->assertOk()->assertSee('Sign in to Whats MAI');
+        $open->assertOk()->assertSee('Sign up');
         $open->assertSee('/whatsapp-mai/manifest.webmanifest');
         $open->assertDontSee('whats-mai.webmanifest');
         $this->getJson('/whatsapp-mai/link/status')->assertStatus(401)->assertJsonPath('signin', url('/whatsapp-mai/open'));

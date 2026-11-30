@@ -19,7 +19,10 @@
     .gold { display: block; width: 100%; background: #D4AF37; color: #072f6b; border: 0; border-radius: 999px; font-weight: 800; padding: 0.8rem 1.2rem; margin-top: 1rem; cursor: pointer; text-align: center; text-decoration: none; box-sizing: border-box; }
     .pair-form, .pair-help { width: 100%; text-align: left; }
     .pair-form label { display: block; font-weight: 700; margin: 0.7rem 0 0.25rem; }
-    .pair-form input, .pair-form select { width: 100%; box-sizing: border-box; border-radius: 12px; border: 0; padding: 0.75rem 0.8rem; font-size: 16px; }
+    .pair-form input, .pair-form select { width: 100%; box-sizing: border-box; border-radius: 12px; border: 0; padding: 0.75rem 0.8rem; font-size: 18px; background: #fff; color: #10233f; caret-color: #072f6b; }
+    .phone-row { display: flex; gap: 8px; align-items: center; }
+    .phone-row select { width: 46%; }
+    .phone-row input { flex: 1; min-width: 0; }
     .pair-code { font-size: 2rem; letter-spacing: 0.12em; font-weight: 800; color: #072f6b; background: #fff; border-radius: 12px; padding: 0.7rem 0.4rem; margin: 0.4rem 0; }
     .pair-bar { height: 8px; border-radius: 999px; background: rgba(11, 63, 144, .14); overflow: hidden; margin: 0.4rem 0 0.2rem; }
     .pair-bar i { display: block; height: 100%; width: 35%; background: #0b3f90; border-radius: 999px; animation: pair-slide 1.1s ease-in-out infinite; }
@@ -86,15 +89,16 @@
                         $selectedDial = preg_replace('/\D/', '', \App\Support\CountryDialCodes::split('+'.$enteredPhone)[0]);
                     }
                 @endphp
-                <label for="link-dial">Country</label>
-                <select id="link-dial">
-                    @foreach(\App\Support\CountryDialCodes::all() as $label)
-                        @php $dialCode = preg_replace('/\D+/', '', $label); @endphp
-                        <option value="{{ $dialCode }}" {{ $dialCode === $selectedDial ? 'selected' : '' }}>{{ $label }}</option>
-                    @endforeach
-                </select>
                 <label for="link-phone">WhatsApp number</label>
-                <input id="link-phone" inputmode="tel" autocomplete="tel" value="{{ $phone }}" placeholder="612345678">
+                <div class="phone-row">
+                    <select id="link-dial" aria-label="Country">
+                        @foreach(\App\Support\CountryDialCodes::all() as $label)
+                            @php $dialCode = preg_replace('/\D+/', '', $label); @endphp
+                            <option value="{{ $dialCode }}" {{ $dialCode === $selectedDial ? 'selected' : '' }}>{{ $label }}</option>
+                        @endforeach
+                    </select>
+                    <input id="link-phone" inputmode="tel" autocomplete="tel" value="{{ $phone }}" placeholder="675321739">
+                </div>
                 <button type="button" class="gold" id="pair-go">Get the code</button>
             </div>
             <div class="qr-card {{ ($pairWaiting || $pairExpired || $pairFailed) ? '' : 'is-off' }}" id="pair-card">
@@ -153,6 +157,21 @@
     var refreshing = false;
     var statusBusy = false;
     var statusAgain = false;
+    var phoneInput = document.getElementById('link-phone');
+    if (phoneInput) {
+        phoneInput.addEventListener('focus', function () {
+            setTimeout(function () { phoneInput.scrollIntoView({block: 'center'}); }, 280);
+        });
+    }
+    if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', function () {
+            var gap = Math.max(0, window.innerHeight - window.visualViewport.height);
+            document.body.style.paddingBottom = gap ? (gap + 16) + 'px' : '';
+            if (document.activeElement && document.activeElement.id === 'link-phone') {
+                document.activeElement.scrollIntoView({block: 'center'});
+            }
+        });
+    }
     var csrf = @json(csrf_token());
     var pairUrl = @json(route('whatsapp.mai.link.pair'));
     var statusUrl = @json(route('whatsapp.mai.link.status'));

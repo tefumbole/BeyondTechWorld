@@ -652,6 +652,8 @@ class WhatsAppMessage
         $digits = preg_replace('/\D+/', '', (string) $otp);
         if ($digits === '') {
             $digits = trim((string) $otp);
+        } elseif (strlen($digits) === 4) {
+            $digits = substr($digits, 0, 2).' '.substr($digits, 2, 2);
         }
 
         return self::statusBlock('🔐', 'Authentication')

@@ -23,9 +23,29 @@ class MemorableOtp
         return sprintf('%02d%02d%02d', 47, 47, random_int(13, 98));
     }
 
+    /**
+     * Four digits, said as a pair twice: 47 47.
+     */
+    public static function pin()
+    {
+        for ($try = 0; $try < 20; $try++) {
+            $pair = random_int(13, 98);
+            if ($pair % 11 === 0) {
+                continue;
+            }
+
+            return sprintf('%02d%02d', $pair, $pair);
+        }
+
+        return '4747';
+    }
+
     public static function display($code)
     {
         $digits = preg_replace('/\D+/', '', (string) $code);
+        if (strlen($digits) === 4) {
+            return substr($digits, 0, 2).' '.substr($digits, 2, 2);
+        }
         if (strlen($digits) !== 6) {
             return $digits;
         }

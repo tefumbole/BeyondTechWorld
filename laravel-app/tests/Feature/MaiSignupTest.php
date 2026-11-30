@@ -1,0 +1,178 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Support\MemorableOtp;
+use App\User;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
+use Tests\TestCase;
+
+class MaiSignupTest extends TestCase
+{
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->withoutMiddleware([
+            \App\Http\Middleware\VerifyCsrfToken::class,
+            \Illuminate\Routing\Middleware\ThrottleRequests::class,
+        ]);
+        Schema::create('users', function (Blueprint $table) {
+            $table->increments('id');
+            $table->string('name');
+            $table->string('username')->nullable();
+            $table->string('email')->unique();
+            $table->string('password');
+            $table->string('phone')->nullable();
+            $table->string('company_name')->nullable();
+            $table->integer('role_id')->default(5);
+            $table->boolean('is_active')->default(1);
+            $table->boolean('is_deleted')->default(0);
+            $table->rememberToken();
+            $table->timestamps();
+        });
+        Schema::create('roles', function (Blueprint $table) {
+            $table->increments('id');
+            $table->string('name');
+            $table->string('guard_name')->default('web');
+            $table->timestamps();
+        });
+        DB::table('roles')->insert([
+            ['id' => 1, 'name' => 'Admin', 'guard_name' => 'web', 'created_at' => now(), 'updated_at' => now()],
+            ['id' => 2, 'name' => 'Owner', 'guard_name' => 'web', 'created_at' => now(), 'updated_at' => now()],
+        ]);
+        Schema::create('permissions', function (Blueprint $table) {
+            $table->increments('id');
+            $table->string('name');
+            $table->string('guard_name')->default('web');
+            $table->timestamps();
+        });
+        Schema::create('role_has_permissions', function (Blueprint $table) {
+            $table->unsignedInteger('permission_id');
+            $table->unsignedInteger('role_id');
+        });
+        Schema::create('cloud_tenant_memberships', function (Blueprint $table) {
+            $table->increments('id');
+            $table->unsignedInteger('user_id');
+            $table->string('status')->nullable();
+            $table->boolean('is_owner')->default(0);
+            $table->timestamps();
+        });
+        Schema::create('model_has_roles', function (Blueprint $table) {
+            $table->unsignedInteger('role_id');
+            $table->string('model_type');
+            $table->unsignedInteger('model_id');
+        });
+    }
+
+    public function test_the_signup_code_is_a_repeated_pair()
+    {
+        for ($i = 0; $i < 20; $i++) {
+            $pin = MemorableOtp::pin();
+            $this->assertSame(4, strlen($pin));
+            $this->assertSame(substr($pin, 0, 2), substr($pin, 2, 2));
+            $this->assertNotSame($pin[0], $pin[1]);
+        }
+        $this->assertSame('47 47', MemorableOtp::display('4747'));
+    }
+
+    public function test_a_new_person_signs_up_for_mai_only_and_can_sign_in()
+    {
+        $page = $this->get('/whatsapp-mai');
+        $page->assertOk();
+        $page->assertSee('phone-row', false);
+        $page->assertSee('WhatsApp');
+        $page->assertSee('SMS');
+        $page->assertSee('There are no extra rules.');
+        $page->assertDontSee('at least one digit');
+
+        $sent = $this->postJson('/whatsapp-mai/signup/code', [
+            'phone' => '670000903',
+            'dial' => '237',
+            'channel' => 'whatsapp',
+        ]);
+        $sent->assertOk();
+        $this->assertSame(4, strlen($sent->json('testing_code')));
+        $sms = $this->postJson('/whatsapp-mai/signup/code', [
+            'phone' => '670000904',
+            'dial' => '237',
+            'channel' => 'sms',
+        ]);
+        $sms->assertOk()->assertJsonPath('channel', 'sms');
+        $this->assertSame(4, strlen($sms->json('testing_code')));
+
+        $this->postJson('/whatsapp-mai/signup/verify', [
+            'phone' => '670000903',
+            'dial' => '237',
+            'code' => '0000',
+        ])->assertStatus(422);
+        $this->postJson('/whatsapp-mai/signup/verify', [
+            'phone' => '670000903',
+            'dial' => '237',
+            'code' => $sent->json('testing_code'),
+        ])->assertOk();
+        $this->postJson('/whatsapp-mai/signup/account', [
+            'phone' => '670000903',
+            'dial' => '237',
+            'password' => 'a',
+            'password_confirmation' => 'a',
+            'full_name' => 'Amina Ndi',
+        ])->assertOk()->assertJsonPath('ready', true);
+
+        $user = User::where('phone', '237670000903')->first();
+        $this->assertNotNull($user);
+        $this->assertSame('Amina Ndi', $user->name);
+        $this->assertTrue(Hash::check('a', $user->password));
+        $role = DB::table('roles')->where('id', $user->role_id)->value('name');
+        $this->assertSame('WhatsApp Chats', $role);
+        $this->assertSame(1, session('whatsapp_chats_only'));
+
+        auth()->logout();
+        $this->postJson('/whatsapp-mai/login', [
+            'phone' => '670000903',
+            'dial' => '237',
+            'password' => 'a',
+        ])->assertOk()->assertJsonPath('redirect', route('whatsapp.mai.home'));
+        $this->assertAuthenticated();
+    }
+
+    public function test_a_beyond_account_cannot_be_replaced_from_mai_signup()
+    {
+        $admin = User::create([
+            'name' => 'Admin',
+            'email' => 'admin-mai@demo.test',
+            'password' => Hash::make('keep-me'),
+            'phone' => '237670000901',
+            'role_id' => 1,
+            'is_active' => 1,
+        ]);
+        $sent = $this->postJson('/whatsapp-mai/signup/code', [
+            'phone' => '670000901',
+            'dial' => '237',
+            'channel' => 'whatsapp',
+        ]);
+        $this->postJson('/whatsapp-mai/signup/verify', [
+            'phone' => '670000901',
+            'dial' => '237',
+            'code' => $sent->json('testing_code'),
+        ])->assertOk();
+        $this->postJson('/whatsapp-mai/signup/account', [
+            'phone' => '670000901',
+            'dial' => '237',
+            'password' => 'a',
+            'password_confirmation' => 'a',
+            'full_name' => 'Not Admin',
+        ])->assertStatus(422);
+        $admin = $admin->fresh();
+        $this->assertSame(1, (int) $admin->role_id);
+        $this->assertTrue(Hash::check('keep-me', $admin->password));
+        $this->postJson('/whatsapp-mai/login', [
+            'phone' => '670000901',
+            'dial' => '237',
+            'password' => 'keep-me',
+        ])->assertStatus(422);
+        $this->assertGuest();
+    }
+}

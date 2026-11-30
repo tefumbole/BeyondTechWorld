@@ -1,0 +1,154 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Services\Cloud\CloudOnboardingService;
+use App\Services\Cloud\CloudPortalService;
+use App\Services\Cloud\CloudSignupOtp;
+use App\Services\Mai\MaiBusinessLine;
+use App\Services\WhatsApp\WhatsAppChatAccess;
+use App\Support\CountryDialCodes;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
+
+/**
+ * Whats MAI signup and password sign-in.
+ * These accounts open Whats MAI and Announcements only.
+ */
+class MaiSignupController extends Controller
+{
+    public function show()
+    {
+        return response()
+            ->view('cloud.portal.mai_signup', [
+                'countries' => CountryDialCodes::picker(),
+            ])
+            ->header('Cache-Control', 'no-store, no-cache, must-revalidate');
+    }
+
+    public function code(Request $request)
+    {
+        $phone = $this->phone($request);
+        $channel = $request->input('channel') === 'sms' ? 'sms' : 'whatsapp';
+        if (MaiBusinessLine::is($phone)) {
+            return $this->fail('Use your personal WhatsApp number.');
+        }
+        try {
+            $code = app(CloudSignupOtp::class)->sendPin($phone, $channel);
+        } catch (\Exception $e) {
+            return $this->fail($e->getMessage());
+        }
+        $body = ['sent' => true, 'channel' => $channel];
+        if (app()->environment('testing')) {
+            $body['testing_code'] = $code;
+        }
+
+        return response()->json($body);
+    }
+
+    public function verify(Request $request)
+    {
+        $phone = $this->phone($request);
+        try {
+            $phone = app(CloudSignupOtp::class)->verify($phone, $request->input('code'));
+        } catch (\Exception $e) {
+            return $this->fail($e->getMessage());
+        }
+
+        return response()->json(['verified' => true, 'phone' => $phone]);
+    }
+
+    public function account(Request $request)
+    {
+        $phone = $this->phone($request);
+        if (! app(CloudSignupOtp::class)->matches($phone)) {
+            return $this->fail('Confirm the code sent to this phone first.');
+        }
+        if (MaiBusinessLine::is($phone)) {
+            return $this->fail('Use your personal WhatsApp number.');
+        }
+        $data = $request->validate([
+            'password' => 'required|string|max:191|confirmed',
+            'full_name' => 'required|string|max:120',
+        ]);
+        $name = trim($data['full_name']);
+        $existing = app(CloudOnboardingService::class)->accountForPhone($phone);
+        if ($existing && ! $this->maiPerson($existing)) {
+            return $this->fail('This number already belongs to a Beyond account.');
+        }
+        $user = $existing ?: app(CloudOnboardingService::class)->ensurePerson($phone, $name);
+        if (! $this->maiPerson($user)) {
+            return $this->fail('This number already belongs to a Beyond account.');
+        }
+        $user->name = $name;
+        $user->phone = $phone;
+        $user->password = Hash::make($data['password']);
+        if ($user->company_name === null || $user->company_name === '' || $user->company_name === 'Whats MAI') {
+            $user->company_name = $name;
+        }
+        $user->save();
+        $this->enter($request, $user);
+
+        return response()->json(['ready' => true]);
+    }
+
+    public function login(Request $request)
+    {
+        $phone = $this->phone($request);
+        $password = (string) $request->input('password');
+        $user = app(CloudOnboardingService::class)->accountForPhone($phone);
+        if (! $user || $password === '' || ! Hash::check($password, (string) $user->password)) {
+            return $this->fail('That phone and password do not match.');
+        }
+        if (! $this->maiPerson($user)) {
+            return $this->fail('This number uses the Beyond sign-in.');
+        }
+        $this->enter($request, $user);
+
+        return response()->json(['redirect' => route('whatsapp.mai.home')]);
+    }
+
+    protected function enter(Request $request, $user)
+    {
+        Auth::login($user);
+        $request->session()->regenerate();
+        $access = app(WhatsAppChatAccess::class);
+        $access->grant($user->fresh() ?: $user);
+        $access->rememberSession();
+    }
+
+    protected function maiPerson($user)
+    {
+        if (! $user) {
+            return false;
+        }
+        if (in_array((int) $user->role_id, [1, 2], true) || MaiBusinessLine::is($user->phone)) {
+            return false;
+        }
+        if (app(WhatsAppChatAccess::class)->holds($user)) {
+            return true;
+        }
+        $email = strtolower((string) $user->email);
+        $suffix = '@clients.mbole.invalid';
+        if ($email === '' || strlen($email) < strlen($suffix) || substr($email, -strlen($suffix)) !== $suffix) {
+            return false;
+        }
+        if (! Schema::hasTable('cloud_tenant_memberships')) {
+            return true;
+        }
+
+        return ! app(CloudPortalService::class)->membershipFor($user);
+    }
+
+    protected function phone(Request $request)
+    {
+        return app(\App\Services\Cloud\CloudMbolePrice::class)->e164($request->input('phone'), $request->input('dial'));
+    }
+
+    protected function fail($message)
+    {
+        return response()->json(['message' => $message], 422);
+    }
+}

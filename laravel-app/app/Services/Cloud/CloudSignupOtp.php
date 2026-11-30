@@ -13,6 +13,22 @@ class CloudSignupOtp
 {
     public function send($phone)
     {
+        return $this->issue($phone, 'whatsapp', \App\Support\MemorableOtp::code(), false);
+    }
+
+    /**
+     * Four-digit signup code. $channel is whatsapp or sms.
+     * A skipped gateway is not treated as delivered.
+     */
+    public function sendPin($phone, $channel = 'whatsapp')
+    {
+        $channel = $channel === 'sms' ? 'sms' : 'whatsapp';
+
+        return $this->issue($phone, $channel, \App\Support\MemorableOtp::pin(), true);
+    }
+
+    protected function issue($phone, $channel, $code, $requireDelivery)
+    {
         $normalized = app(CloudTrialEligibility::class)->normalizePhone($phone);
         if ($normalized === '') {
             throw new \RuntimeException('Enter a phone number.');
@@ -29,26 +45,39 @@ class CloudSignupOtp
         if (is_array($pending) && ! empty($pending['hash']) && $sentAt && $elapsed < 20) {
             throw new \RuntimeException('You can request another code in '.(20 - $elapsed).' seconds.');
         }
-        $code = \App\Support\MemorableOtp::code();
         Cache::put($this->key($normalized), [
             'hash' => Hash::make($code),
             'attempts' => 0,
+            'channel' => $channel,
         ], now()->addMinutes(10));
         Cache::put($countKey, $count + 1, now()->addHour());
         Cache::put($sentKey, now()->getTimestamp(), now()->addMinutes(10));
         if (! app()->environment('testing')) {
-            $result = app(\App\Services\Messaging\NotificationRouter::class)
-                ->sendWhatsAppOtp($normalized, $code, 'signup', 10);
-            if (empty($result['success'])) {
+            $result = $channel === 'sms'
+                ? $this->deliverSms($normalized, $code)
+                : app(\App\Services\Messaging\NotificationRouter::class)->sendWhatsAppOtp($normalized, $code, 'signup', 10);
+            $delivered = ! empty($result['success']) && (empty($result['skipped']) || ! $requireDelivery);
+            if ($requireDelivery && ! empty($result['skipped'])) {
+                $delivered = false;
+            }
+            if (! $delivered) {
                 Cache::forget($this->key($normalized));
                 Cache::forget($sentKey);
                 Cache::put($countKey, $count, now()->addHour());
                 $shown = \App\Support\WhatsAppPhone::display($normalized);
-                throw new \RuntimeException('We could not send the verification code to '.($shown !== '' ? $shown : 'this number').'.');
+                $where = $channel === 'sms' ? 'by SMS' : 'on WhatsApp';
+                throw new \RuntimeException('We could not send the verification code '.$where.' to '.($shown !== '' ? $shown : 'this number').'.');
             }
         }
 
         return $code;
+    }
+
+    protected function deliverSms($phone, $code)
+    {
+        $text = "Whats MAI code: ".\App\Support\MemorableOtp::display($code)."\nIt expires in 10 minutes. Do not share this code.";
+
+        return app(\App\Services\Messaging\NotificationRouter::class)->sendSms($phone, $text, 'Beyond Ltd');
     }
 
     public function verify($phone, $code, $once = false)
