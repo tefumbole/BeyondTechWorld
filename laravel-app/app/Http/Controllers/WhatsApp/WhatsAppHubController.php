@@ -658,8 +658,8 @@ class WhatsAppHubController extends Controller
                 'staff' => $staff,
                 'default_reply' => $defaultReply,
                 'reply' => route('whatsapp.chats.reply', $conversation->id),
-                'translator' => route('whatsapp.chats.translator', $conversation->id),
-                'language' => route('whatsapp.chats.language', $conversation->id),
+                'translator' => route($this->personalHub() ? 'whatsapp.mai.inbox.language' : 'whatsapp.chats.translator', $conversation->id),
+                'language' => route($this->personalHub() ? 'whatsapp.mai.inbox.language' : 'whatsapp.chats.language', $conversation->id),
                 'ai' => route('whatsapp.conversation.enable_ai', $conversation->id),
                 'human' => route('whatsapp.conversation.takeover', $conversation->id),
             ],
@@ -1335,17 +1335,51 @@ class WhatsAppHubController extends Controller
         if ($deny = $this->denyUnless(['whatsapp.reply', 'whatsapp.manage', 'whatsapp.conversations', 'whatsapp.view'])) {
             return $deny;
         }
+        $conversation = $this->inboxConversation($id);
+        if (! $conversation) {
+            if ($request->expectsJson() || $request->ajax()) {
+                return response()->json(['ok' => false, 'error' => 'That chat is not open.'], 404);
+            }
+
+            return redirect()->route($this->personalHub() ? 'whatsapp.mai.inbox' : 'whatsapp.chats');
+        }
+        $id = (int) $conversation->id;
+        $choice = strtolower(trim((string) $request->input('language')));
         $translator = app(\App\Services\WhatsApp\WhatsAppTranslator::class);
-        $name = $translator->setDestination($id, $request->input('language'));
+        $name = $translator->setDestination($id, $choice);
+        if ($name === null && $choice !== '' && $choice !== 'auto') {
+            if ($request->expectsJson() || $request->ajax()) {
+                return response()->json(['ok' => false, 'error' => 'Choose a language from the list.'], 422);
+            }
+
+            return redirect()->route($this->personalHub() ? 'whatsapp.mai.inbox' : 'whatsapp.chats', ['chat' => $id])
+                ->with('not_permitted', 'Choose a language from the list.');
+        }
+        $label = 'Detect';
+        $enabled = true;
         if ($name === false) {
-            $notice = 'Replies in this chat stay in the language you type. Other chats are unchanged.';
+            $notice = 'Translation is off for this chat. Other chats are unchanged.';
+            $label = 'Off';
+            $enabled = false;
         } elseif ($name === '' || $name === null) {
             $notice = 'This chat will detect their language. Other chats are unchanged.';
         } else {
-            $notice = 'Everything you send in this chat goes out in '.$name.', until you change it. If they write in your language, you still see it that way.';
+            $notice = 'Everything you send in this chat goes out in '.$name.', until you change it.';
+            $label = $name;
         }
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json([
+                'ok' => true,
+                'label' => $label,
+                'enabled' => $enabled,
+                'notice' => $notice,
+            ]);
+        }
+        $back = $this->personalHub()
+            ? route('whatsapp.mai.inbox', ['chat' => $id])
+            : route('whatsapp.chats', ['chat' => $id]);
 
-        return redirect()->route('whatsapp.chats', ['chat' => $id])->with('message', $notice);
+        return redirect()->to($back)->with('message', $notice);
     }
 
     public function editChatMessage(Request $request, $id, $message)
@@ -1624,6 +1658,11 @@ class WhatsAppHubController extends Controller
         if (mb_strlen($instruction) > 2000) {
             $instruction = mb_substr($instruction, 0, 2000);
         }
+        $conversation = $this->inboxConversation($id);
+        if (! $conversation) {
+            return response()->json(['ok' => false, 'error' => 'That chat is not open.'], 404);
+        }
+        $id = (int) $conversation->id;
         $material = $this->attachedAskMaterial($request);
         if (! empty($material['error'])) {
             return response()->json(['ok' => false, 'error' => $material['error']], 422);
@@ -1646,7 +1685,10 @@ class WhatsAppHubController extends Controller
             }
         }
         if ($latestAudio) {
-            $translator->hearVoiceNote($latestAudio);
+            try {
+                $translator->hearVoiceNote($latestAudio);
+            } catch (\Throwable $e) {
+            }
             $rows = WhatsAppMessage::visible()->where('conversation_id', $id)->orderByDesc('id')->limit(120)->get()->reverse()->values();
         }
         $lines = [];
@@ -1684,7 +1726,7 @@ class WhatsAppHubController extends Controller
         if (mb_strlen($text) > 12000) {
             $text = mb_substr($text, -12000);
         }
-        $material['images'] = $this->chatAskImages($rows);
+        $material['images'] = $this->wantsPictures($instruction) ? $this->chatAskImages($rows) : [];
         if ($text === '' && $material['text'] === '' && empty($material['image']) && empty($material['images'])) {
             return response()->json(['ok' => false, 'error' => 'This chat has no text to work from yet.'], 422);
         }
@@ -1754,6 +1796,11 @@ class WhatsAppHubController extends Controller
     {
         $provider = app(\App\Contracts\Ai\AiProviderInterface::class);
         if (! $provider->isConfigured()) {
+            $recap = $this->recap($text, $instruction);
+            if ($recap !== '') {
+                return response()->json(['ok' => true, 'text' => $hideSource ? '' : $text, 'answer' => $recap]);
+            }
+
             return response()->json(['ok' => false, 'error' => 'The assistant is not available.'], 422);
         }
         $fileText = isset($material['text']) ? trim((string) $material['text']) : '';
@@ -1789,10 +1836,25 @@ class WhatsAppHubController extends Controller
             'temperature' => 0.4,
             'max_tokens' => 700,
         ]);
+        if ((empty($result['ok']) || trim((string) (isset($result['content']) ? $result['content'] : '')) === '') && $images) {
+            $result = $provider->complete([
+                ['role' => 'system', 'content' => $system],
+                ['role' => 'user', 'content' => $body],
+            ], [
+                'temperature' => 0.4,
+                'max_tokens' => 700,
+            ]);
+        }
         if (empty($result['ok']) || trim((string) (isset($result['content']) ? $result['content'] : '')) === '') {
+            $recap = $this->recap($text, $instruction);
+            if ($recap !== '') {
+                return response()->json(['ok' => true, 'text' => $hideSource ? '' : $text, 'answer' => $recap]);
+            }
             $error = isset($result['error']) ? (string) $result['error'] : '';
             if ($error === '' || stripos($error, 'sk-') !== false || strlen($error) > 180) {
                 $error = 'The assistant could not answer that.';
+            } elseif (stripos($error, 'timed out') !== false || stripos($error, 'timeout') !== false) {
+                $error = 'MAI took too long. Try again.';
             }
 
             return response()->json(['ok' => false, 'error' => $error], 422);
@@ -1803,6 +1865,49 @@ class WhatsAppHubController extends Controller
             'text' => $hideSource ? '' : $text,
             'answer' => trim((string) $result['content']),
         ]);
+    }
+
+    protected function wantsPictures($instruction)
+    {
+        return (bool) preg_match('/\b(photo|photos|image|images|picture|pictures|screenshot|receipt)\b/i', (string) $instruction);
+    }
+
+    protected function recap($text, $instruction)
+    {
+        if (! preg_match('/summar|sum up|what did|missed|questions|reply/i', (string) $instruction)) {
+            return '';
+        }
+        $lines = preg_split("/\r\n|\n|\r/", (string) $text);
+        $them = [];
+        $you = [];
+        if (is_array($lines)) {
+            foreach ($lines as $line) {
+                $line = trim($line);
+                if (strpos($line, 'Them: ') === 0) {
+                    $them[] = trim(substr($line, 6));
+                } elseif (strpos($line, 'You: ') === 0) {
+                    $you[] = trim(substr($line, 5));
+                }
+            }
+        }
+        $them = array_values(array_filter($them));
+        $you = array_values(array_filter($you));
+        if (preg_match('/reply/i', (string) $instruction) && $them) {
+            return 'They last said: '.$them[count($them) - 1];
+        }
+        $parts = [];
+        if ($them) {
+            $latest = array_slice($them, -4);
+            $parts[] = 'They wrote '.count($them).' message'.(count($them) === 1 ? '' : 's').'. Latest: '.implode(' / ', $latest);
+        }
+        if ($you) {
+            $parts[] = 'You wrote '.count($you).' message'.(count($you) === 1 ? '' : 's').'. Latest: '.$you[count($you) - 1];
+        }
+        if (! $parts) {
+            return '';
+        }
+
+        return implode("\n", $parts);
     }
 
     protected function chatAskImages($rows)
@@ -3727,7 +3832,7 @@ class WhatsAppHubController extends Controller
         }
         $this->personalHubSession = false;
         $route = (string) optional(request()->route())->getName();
-        $customerInbox = $route === 'whatsapp.mai.inbox';
+        $customerInbox = $route === 'whatsapp.mai.inbox' || strpos($route, 'whatsapp.mai.inbox.') === 0;
         if (! \App\Support\MaiHost::is(request()) && ! $customerInbox) {
             return null;
         }

@@ -53,6 +53,9 @@
     .lang-card label { display: block; margin: 12px 0 6px; font-size: 12px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: #6b7a99; }
     .lang-close { width: 36px; height: 36px; border: 0; border-radius: 50%; background: #f1f4fa; color: #16315c; font-size: 22px; cursor: pointer; }
     .lang-filter { width: 100%; border: 1px solid #d7e3f5; border-radius: 14px; min-height: 44px; padding: 0 14px; background: #f7f9fd; font-size: 15px; }
+    .lang-picks { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .lang-picks .lang-option { width: auto; border-radius: 999px; min-height: 40px; padding: 0 14px; }
+    .lang-more { display: block; width: auto; margin: 12px 0 0; padding: 8px 0; background: transparent; border: 0; color: #0b3f90; font-weight: 800; cursor: pointer; }
     .lang-list { display: flex; flex-direction: column; gap: 6px; max-height: min(46vh, 520px); overflow: auto; margin-top: 8px; -webkit-overflow-scrolling: touch; }
     .lang-option { flex: none; width: 100%; border: 0; background: #f4f7fb; color: #16315c; border-radius: 12px; min-height: 42px; padding: 0 14px; text-align: left; font-weight: 700; cursor: pointer; }
     .lang-option.is-on { background: var(--wa-grad); color: #fff; }
@@ -949,9 +952,9 @@ try {
                         <button type="button" class="call-btn" id="threadUnmask" data-chat="{{ (int) $open->id }}">Unmask</button>
                     @endif
                     <button type="button" class="chat-gear js-hub-settings" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9c.3.6.9 1 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
-                    <form method="POST" id="threadTranslate" action="{{ route('whatsapp.chats.translator', $open->id) }}">
+                    <form method="POST" id="threadTranslate" action="{{ !empty($personalHub) ? route('whatsapp.mai.inbox.language', $open->id) : route('whatsapp.chats.language', $open->id) }}">
                         @csrf
-                        <button type="submit" class="is-translate {{ !empty($destination['enabled']) ? 'is-on' : '' }}" title="Translation for this chat only. Other chats keep their own language.">Translate</button>
+                        <button type="button" class="is-translate {{ !empty($destination['enabled']) ? 'is-on' : '' }}" title="Choose the language for this chat.">Translate</button>
                     </form>
                     <form method="POST" id="threadAi" action="{{ route('whatsapp.conversation.enable_ai', $open->id) }}">
                         @csrf
@@ -1048,7 +1051,7 @@ try {
                     $writeName = !empty($staffLanguage['name']) ? $staffLanguage['name'] : 'English';
                 @endphp
                 <div class="quote-bar" id="quoteBar" hidden><span id="quoteText"></span><button type="button" id="quoteClear" aria-label="Cancel reply">×</button></div>
-                <form id="replyLangForm" method="POST" action="{{ route('whatsapp.chats.language', $open->id) }}" hidden>
+                <form id="replyLangForm" method="POST" action="{{ !empty($personalHub) ? route('whatsapp.mai.inbox.language', $open->id) : route('whatsapp.chats.language', $open->id) }}" hidden>
                     @csrf
                     <input type="hidden" name="language" id="replyLangValue" value="{{ $replyCode }}">
                 </form>
@@ -1411,7 +1414,7 @@ try {
         </div>
         <div class="mode-switch">
             <button type="button" class="chat-gear js-hub-settings" aria-label="Settings">⚙</button>
-            <form method="POST" id="threadTranslate" action="">@csrf<button type="submit" class="is-translate">Translate</button></form>
+            <form method="POST" id="threadTranslate" action="">@csrf<button type="button" class="is-translate">Translate</button></form>
             <form method="POST" id="threadAi" action="">@csrf<button type="submit">AI</button></form>
             <form method="POST" id="threadHuman" action="">@csrf<button type="submit">Human</button></form>
             <a class="announce-btn" href="{{ route($hubRoute, ['pane' => 'announcements']) }}">Announcements</a>
@@ -1522,10 +1525,22 @@ try {
             <h3 id="replyLangTitle">Reply to {{ $sheetTitle }}</h3>
             <button type="button" class="lang-close" data-close="replyLang" aria-label="Close">×</button>
         </header>
-        <p>Everything you send in this chat goes out in the language you pick. Turning translation off pauses it, and turning it on again uses the same language. A message they write in {{ $sheetWrite }} still arrives in {{ $sheetWrite }}.</p>
+        <p>Pick the language for this chat. It stays until you change it. A message they write in {{ $sheetWrite }} still arrives in {{ $sheetWrite }}.</p>
         <p id="replyLangKept" @if($keptName === '') hidden @endif>{{ $keptName !== '' ? $keptName.' stays saved for this person. Turn translation on to use it again.' : '' }}</p>
-        <input class="lang-filter" type="search" data-list="replyList" placeholder="Search languages" autocomplete="off">
-        <div class="lang-list" id="replyList">
+        <div class="lang-picks" id="replyPicks">
+            <button type="button" class="lang-option {{ $sheetCode === 'off' ? 'is-on' : '' }}" data-code="off" data-target="replyLangValue" data-submit="1">Off</button>
+            <button type="button" class="lang-option {{ $sheetCode === 'auto' ? 'is-on' : '' }}" data-code="auto" data-target="replyLangValue" data-submit="1">Detect</button>
+            <button type="button" class="lang-option {{ $sheetCode === 'en' ? 'is-on' : '' }}" data-code="en" data-target="replyLangValue" data-submit="1">English</button>
+            <button type="button" class="lang-option {{ $sheetCode === 'fr' ? 'is-on' : '' }}" data-code="fr" data-target="replyLangValue" data-submit="1">French</button>
+            <button type="button" class="lang-option {{ $sheetCode === 'rw' ? 'is-on' : '' }}" data-code="rw" data-target="replyLangValue" data-submit="1">Kinyarwanda</button>
+            <button type="button" class="lang-option {{ $sheetCode === 'sw' ? 'is-on' : '' }}" data-code="sw" data-target="replyLangValue" data-submit="1">Kiswahili</button>
+            <button type="button" class="lang-option {{ $sheetCode === 'ar' ? 'is-on' : '' }}" data-code="ar" data-target="replyLangValue" data-submit="1">Arabic</button>
+            <button type="button" class="lang-option {{ $sheetCode === 'ln' ? 'is-on' : '' }}" data-code="ln" data-target="replyLangValue" data-submit="1">Lingala</button>
+            <button type="button" class="lang-option {{ $sheetCode === 'pt' ? 'is-on' : '' }}" data-code="pt" data-target="replyLangValue" data-submit="1">Portuguese</button>
+        </div>
+        <button type="button" class="lang-more" id="replyMore">More languages</button>
+        <input class="lang-filter" type="search" data-list="replyList" placeholder="Search all languages" autocomplete="off">
+        <div class="lang-list" id="replyList" hidden>
             <button type="button" class="lang-option {{ $sheetCode === 'off' ? 'is-on' : '' }}" data-code="off" data-target="replyLangValue" data-submit="1" data-search="off stop">Off</button>
             <button type="button" class="lang-option {{ $sheetCode === 'auto' ? 'is-on' : '' }}" data-code="auto" data-target="replyLangValue" data-submit="1" data-search="detect auto">Detect their language</button>
             @include('whatsapp_hub.partials.language_options', ['target' => 'replyLangValue', 'selected' => $sheetCode, 'submit' => true])
@@ -2000,6 +2015,19 @@ window.addEventListener('pageshow', function (event) {
     });
     var openReply = document.getElementById('openReplyLang');
     if (openReply) openReply.addEventListener('click', function () { openSheet('replyLang'); });
+    document.addEventListener('click', function (event) {
+        var translate = event.target.closest && event.target.closest('#threadTranslate button');
+        if (!translate) return;
+        event.preventDefault();
+        openSheet('replyLang');
+    });
+    var replyMore = document.getElementById('replyMore');
+    if (replyMore) replyMore.addEventListener('click', function () {
+        var list = document.getElementById('replyList');
+        if (!list) return;
+        list.hidden = !list.hidden;
+        replyMore.textContent = list.hidden ? 'More languages' : 'Fewer languages';
+    });
     document.querySelectorAll('.lang-sheet').forEach(function (sheet) {
         sheet.addEventListener('click', function (event) {
             if (event.target === sheet) closeSheet(sheet.id);
@@ -2013,6 +2041,7 @@ window.addEventListener('pageshow', function (event) {
             var query = input.value.trim().toLowerCase();
             var list = document.getElementById(input.getAttribute('data-list'));
             if (!list) return;
+            if (list.id === 'replyList') list.hidden = query === '' && document.getElementById('replyMore') && document.getElementById('replyMore').textContent === 'More languages';
             list.querySelectorAll('.lang-option').forEach(function (option) {
                 var hay = ((option.getAttribute('data-search') || '') + ' ' + option.textContent).toLowerCase();
                 option.style.display = hay.indexOf(query) === -1 ? 'none' : '';
@@ -2024,14 +2053,53 @@ window.addEventListener('pageshow', function (event) {
             var list = option.parentNode;
             if (list) list.querySelectorAll('.lang-option').forEach(function (row) { row.classList.remove('is-on'); });
             option.classList.add('is-on');
+            var code = option.getAttribute('data-code') || '';
             var target = document.getElementById(option.getAttribute('data-target'));
-            if (target) target.value = option.getAttribute('data-code') || '';
-            if (option.getAttribute('data-submit') === '1') {
-                var form = document.getElementById('replyLangForm');
-                if (form) form.submit();
-            }
+            if (target) target.value = code;
+            if (option.getAttribute('data-submit') === '1') saveReplyLanguage(code);
         });
     });
+    function saveReplyLanguage(code) {
+        var form = document.getElementById('replyLangForm');
+        if (!form || !form.getAttribute('action')) return;
+        document.querySelectorAll('#replyLang .lang-option').forEach(function (row) {
+            row.classList.toggle('is-on', (row.getAttribute('data-code') || '') === code);
+        });
+        var data = new FormData();
+        data.append('_token', csrfToken());
+        data.append('language', code);
+        fetch(form.getAttribute('action'), {
+            method: 'POST',
+            body: data,
+            credentials: 'same-origin',
+            headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': csrfToken() }
+        }).then(function (response) {
+            return response.json().then(function (payload) { payload._ok = response.ok; return payload; }).catch(function () { return { _ok: false }; });
+        }).then(function (payload) {
+            if (!payload || !payload._ok) {
+                window.alert((payload && payload.error) || 'That language could not be saved.');
+                return;
+            }
+            var name = document.getElementById('threadReplyName');
+            if (name && payload.label) name.textContent = payload.label;
+            var button = document.querySelector('#threadTranslate button');
+            if (button) button.classList.toggle('is-on', code !== 'off');
+            var note = document.getElementById('chatNote');
+            if (payload.notice) {
+                if (!note) {
+                    note = document.createElement('div');
+                    note.className = 'chat-note';
+                    note.id = 'chatNote';
+                    var head = document.querySelector('.chats-thread .chats-head');
+                    if (head) head.insertAdjacentElement('afterend', note);
+                }
+                if (note) note.textContent = payload.notice;
+            }
+            closeSheet('replyLang');
+        }).catch(function () {
+            window.alert('That language could not be saved.');
+        });
+    }
     var chatPage = @json(route($hubRoute));
     var ownChats = {{ !empty($personalHub) ? 'true' : 'false' }};
     window.maiApp = @json(\App\Support\AppVersion::label());

@@ -554,6 +554,9 @@ Route::post('/whatsapp-mai/begin/qr', 'CloudPortalController@whatsappMaiBeginQr'
 Route::post('/whatsapp-mai/begin/pair', 'CloudPortalController@whatsappMaiBeginPair')->middleware('throttle:6,1')->name('whatsapp.mai.begin.pair');
 Route::post('/whatsapp-mai/session/delete', 'MaiWhatsAppController@deleteSession')->middleware('throttle:6,1')->name('whatsapp.mai.session.delete');
 Route::get('/whatsapp-mai/inbox', 'MaiWhatsAppController@inbox')->name('whatsapp.mai.inbox');
+Route::post('/whatsapp-mai/inbox/{id}/ask', 'WhatsApp\WhatsAppHubController@askChat')->middleware('throttle:20,1')->name('whatsapp.mai.inbox.ask');
+Route::post('/whatsapp-mai/inbox/{id}/language', 'WhatsApp\WhatsAppHubController@setTranslatorLanguage')->name('whatsapp.mai.inbox.language');
+Route::post('/whatsapp-mai/inbox/{id}/messages/{message}/translate', 'WhatsApp\WhatsAppHubController@translateChatMessage')->name('whatsapp.mai.inbox.translate');
 Route::get('/whatsapp-mai/dashboard', 'MaiWhatsAppController@account')->name('whatsapp.mai.account');
 Route::get('/whatsapp-mai/sw.js', 'CloudPortalController@whatsappMaiWorker')->name('whatsapp.mai.worker');
 Route::get('/whatsapp-mai/release', 'CloudPortalController@whatsappMaiRelease')->name('whatsapp.mai.release');

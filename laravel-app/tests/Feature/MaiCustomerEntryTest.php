@@ -427,6 +427,53 @@ class MaiCustomerEntryTest extends TestCase
         $this->assertSame(0, (int) $session->fresh()->history_ready);
     }
 
+    public function test_summarize_answers_and_a_language_can_be_chosen()
+    {
+        $user = $this->person('Ada', '237670000611');
+        $this->script(['status' => 'CONNECTED', 'phone' => '237670000611']);
+        $this->actingAs($user);
+        $page = $this->get('/whatsapp-mai/inbox');
+        $page->assertOk()->assertSee('More languages')->assertSee('Kinyarwanda')->assertSee('saveReplyLanguage');
+        $session = MaiSession::where('user_id', $user->id)->first();
+        $this->assertNotNull($session);
+        $contact = new WhatsAppContact();
+        $contact->normalized_phone = '237611000611';
+        $contact->display_phone = '+237 611 000 611';
+        $contact->wa_name = 'Client';
+        $contact->save();
+        $chat = new WhatsAppConversation();
+        $chat->contact_id = $contact->id;
+        $chat->mai_session_id = $session->id;
+        $chat->mode = 'HUMAN';
+        $chat->status = 'OPEN';
+        $chat->save();
+        $message = new \App\WhatsApp\WhatsAppMessage();
+        $message->conversation_id = $chat->id;
+        $message->contact_id = $contact->id;
+        $message->direction = 'INCOMING';
+        $message->type = 'TEXT';
+        $message->body = 'Please send the invoice tomorrow.';
+        $message->status = 'SENT';
+        $message->save();
+
+        $plain = $this->postJson('/whatsapp-mai/inbox/'.$chat->id.'/ask', [
+            'instruction' => 'Summarize this chat in a few sentences.',
+        ]);
+        $plain->assertOk();
+        $this->assertStringContainsString('invoice', (string) $plain->json('answer'));
+
+        $provider = new \App\Services\Assistant\Providers\NullAiProvider();
+        $provider->scripted = [['content' => 'They asked for the invoice tomorrow.']];
+        $this->app->instance(\App\Contracts\Ai\AiProviderInterface::class, $provider);
+        $this->postJson('/whatsapp-mai/inbox/'.$chat->id.'/ask', [
+            'instruction' => 'Summarize this chat in a few sentences.',
+        ])->assertOk()->assertJsonPath('answer', 'They asked for the invoice tomorrow.');
+
+        $this->postJson('/whatsapp-mai/inbox/'.$chat->id.'/language', [
+            'language' => 'fr',
+        ])->assertOk()->assertJsonPath('label', 'French')->assertJsonPath('enabled', true);
+    }
+
     protected function person($name, $phone)
     {
         $user = new \App\User();
