@@ -461,7 +461,7 @@ class WhatsAppHubController extends Controller
         }
         $canReply = $personal ? true : $this->canAny(['whatsapp.reply', 'whatsapp.manage']);
         $pane = (string) $request->get('pane', 'chats');
-        if (! in_array($pane, ['chats', 'updates', 'calls', 'media', 'more', 'announcements', 'schedules', 'schedule', 'schedule-message', 'scheduled', 'help', 'briefing', 'apps', 'speech'], true)) {
+        if (! in_array($pane, ['chats', 'updates', 'calls', 'media', 'more', 'announcements', 'schedules', 'schedule', 'schedule-message', 'scheduled', 'help', 'briefing', 'apps', 'speech', 'you', 'appearance'], true)) {
             $pane = 'chats';
         }
         $calls = collect();

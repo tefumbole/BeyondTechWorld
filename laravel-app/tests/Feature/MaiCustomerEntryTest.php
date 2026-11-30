@@ -102,7 +102,10 @@ class MaiCustomerEntryTest extends TestCase
         $inbox->assertOk();
         $inbox->assertSee('Announcements');
         $inbox->assertSee('Ask Mai');
-        $inbox->assertSee('>Call<', false);
+        $inbox->assertSee('Calls');
+        $inbox->assertSee('You');
+        $this->get('/whatsapp-mai/inbox?pane=you')->assertOk()->assertSee('Subscriptions')->assertSee('Announcements')->assertSee('Schedule')->assertSee('MAI')->assertSee('Appearance');
+        $this->get('/whatsapp-mai/inbox?pane=appearance')->assertOk()->assertSee('Chat theme')->assertSee('Featured')->assertSee('Nature')->assertSee('Live');
         $this->assertStringContainsString('<h1>Ada</h1>', $inbox->getContent());
         $inbox->assertSee('Dashboard');
         $inbox->assertSee('Translation');

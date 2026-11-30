@@ -687,15 +687,71 @@
     .chats-app.theme-black .mai-menu a { background: #1f2c34; color: #e9edef; border-color: #2a3942; }
     .chats-app.theme-black .mai-choice p.mai-hint,
     .chats-app.theme-black .mai-card p { color: #8696a0; }
+    .chats-app.theme-black .inbox-status { display: none; }
+    .chats-app.theme-black .inbox-bar { background: #000; }
+    .chats-app.theme-black .more-menu { left: 8px; right: auto; }
+    .you-page { width: min(720px, 100%); margin: 0 auto; padding: 8px 12px calc(92px + env(safe-area-inset-bottom)); }
+    .you-head { display: flex; align-items: center; justify-content: space-between; min-height: 56px; padding: 8px 4px 12px; }
+    .you-head h2 { margin: 0; font-size: 18px; font-weight: 700; }
+    .you-tools { display: flex; gap: 8px; }
+    .you-tools a, .you-tools button { width: 40px; height: 40px; border-radius: 50%; border: 0; background: #1f2c34; color: #e9edef; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+    .you-group { background: #1c1c1e; border-radius: 16px; overflow: hidden; margin: 0 0 18px; }
+    .you-row { display: flex; align-items: center; gap: 14px; min-height: 56px; padding: 0 14px; color: #e9edef; text-decoration: none; border: 0; border-bottom: 1px solid rgba(255,255,255,.06); background: transparent; width: 100%; text-align: left; font: inherit; font-weight: 600; cursor: pointer; }
+    .you-row:last-child { border-bottom: 0; }
+    .you-row i { width: 28px; text-align: center; color: #d1d7db; font-style: normal; font-size: 18px; }
+    .you-row span { flex: 1; }
+    .you-row em { color: #8696a0; font-style: normal; }
+    .you-note { margin: -12px 16px 18px; color: #8696a0; font-size: 13px; }
+    .wall-grid { display: flex; gap: 10px; overflow-x: auto; padding: 4px 0 16px; }
+    .wall-card { flex: none; width: 92px; border: 0; background: transparent; color: #e9edef; cursor: pointer; padding: 0; }
+    .wall-card b { display: block; height: 148px; border-radius: 16px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.16); }
+    .wall-card.is-on b { box-shadow: inset 0 0 0 2px #fff; }
+    .wall-card small { display: block; margin-top: 6px; font-size: 12px; color: #aebac1; }
+    .chats-app[data-wall="dusk"] .chats-thread { background: linear-gradient(180deg, #24344a, #101820); }
+    .chats-app[data-wall="ink"] .chats-thread { background: #0b141a; }
+    .chats-app[data-wall="green"] .bubble.out { background: #0b6b4f; }
+    .chats-app[data-wall="aurora"] .chats-thread { background: linear-gradient(160deg, #1a1030, #12343a 60%, #101820); }
+    .chats-app[data-wall="leaf"] .chats-thread { background: linear-gradient(180deg, #163226, #0c1a14); }
+    .chats-app[data-wall="night"] .chats-thread { background: #05070c; }
+    .chats-app[data-wall="sand"] .chats-thread { background: linear-gradient(180deg, #3a2a18, #16110c); }
+    .chats-app[data-wall="sea"] .chats-thread { background: linear-gradient(180deg, #0d2c3d, #07141c); }
+    .chats-app[data-wall="pulse"] .chats-thread { background: linear-gradient(120deg, #101820, #1a2a22, #101820); background-size: 200% 200%; animation: wall-shift 8s ease infinite; }
+    .chats-app[data-wall="glow"] .chats-thread { background: radial-gradient(circle at 20% 10%, #1d3b4a, #0b141a 55%); }
+    @keyframes wall-shift { 0% { background-position: 0 0; } 50% { background-position: 100% 50%; } 100% { background-position: 0 0; } }
+    .chats-app.theme-black .chats-thread {
+        background-color: #0b141a;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' fill='none' stroke='%23ffffff' stroke-opacity='.05' stroke-width='1.2'%3E%3Ccircle cx='20' cy='24' r='8'/%3E%3Cpath d='M48 18h16M56 10v16M90 30l8 8-8 8-8-8zM130 22c6 0 10 6 6 12M20 80h18M150 70a10 10 0 1 1 0 20M40 130l12-8 12 8v12H40zM100 120h20M110 110v20'/%3E%3C/svg%3E");
+    }
+    .chats-app.theme-black .bubble.in { background: #202c33; color: #e9edef; }
+    .chats-app.theme-black .bubble.out { background: #005c4b; color: #e9edef; }
+    .chats-app.theme-black .chats-head { background: #0b141a; border: 0; }
+    .chats-app.theme-black .chats-head-person { background: #1f2c34; border-radius: 999px; padding: 4px 12px 4px 4px; }
+    .chats-app.theme-black .mai-tools { width: 100%; overflow-x: auto; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); background: #0b141a; }
+    @media (max-width: 800px) {
+        .mai-dock {
+            left: 10px; right: 10px; bottom: 8px;
+            width: auto;
+            border: 0;
+            border-radius: 28px;
+            justify-content: space-between;
+            background: rgba(32, 32, 32, .94);
+            box-shadow: 0 8px 28px rgba(0,0,0,.35);
+            padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
+        }
+        .mai-dock a { flex: 1 1 0; flex-direction: column; gap: 2px; min-height: 52px; padding: 4px 2px; font-size: 11px; font-weight: 700; background: transparent; color: #d1d7db; }
+        .mai-dock svg { width: 22px; height: 22px; }
+        .chats-app.theme-black .mai-dock { background: rgba(20, 20, 20, .92); }
+        .chats-app.theme-black .mai-dock a.is-on { color: #fff; }
+    }
 </style>
 @php
     $screen = $pane === 'calls' ? 'calls' : ($pane === 'chats' ? 'chats' : 'more');
 @endphp
-<div class="chats-app {{ ($open || $group || !empty($openUpdate) || in_array($pane, ['announcements', 'schedules', 'schedule', 'schedule-message', 'scheduled', 'help', 'briefing', 'apps', 'speech'], true)) ? 'has-open' : '' }} {{ $pane === 'updates' ? 'is-updates' : '' }} {{ !empty($openUpdate) ? 'has-update' : '' }} {{ (!empty($personalHub) && in_array($pane, ['announcements', 'schedules', 'schedule', 'schedule-message', 'scheduled'], true)) ? 'is-announce' : '' }}" id="chatsApp">
+<div class="chats-app {{ ($open || $group || !empty($openUpdate) || in_array($pane, ['announcements', 'schedules', 'schedule', 'schedule-message', 'scheduled', 'help', 'briefing', 'apps', 'speech', 'you', 'appearance'], true)) ? 'has-open' : '' }} {{ $pane === 'updates' ? 'is-updates' : '' }} {{ !empty($openUpdate) ? 'has-update' : '' }} {{ (!empty($personalHub) && in_array($pane, ['announcements', 'schedules', 'schedule', 'schedule-message', 'scheduled'], true)) ? 'is-announce' : '' }}" id="chatsApp">
 <script>
 try {
     var themeChosen = localStorage.getItem('mai-theme-set') === '1';
-    var savedTheme = themeChosen ? localStorage.getItem('mai-theme') : 'light';
+    var savedTheme = themeChosen ? localStorage.getItem('mai-theme') : 'black';
     var themeApp = document.getElementById('chatsApp');
     if (savedTheme === 'black' || savedTheme === 'navy') themeApp.classList.add('is-web');
     if (savedTheme === 'black') themeApp.classList.add('theme-black');
@@ -736,6 +792,9 @@ try {
             $ownerName = trim((string) optional(Auth::user())->name);
         @endphp
         <header class="inbox-bar">
+            <button type="button" class="inbox-icon" id="moreOpen" aria-label="More" aria-expanded="false" aria-controls="moreMenu">
+                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="6" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="18" cy="12" r="1.7"/></svg>
+            </button>
             <div class="inbox-brand">
                 <h1>{{ $pane === 'updates' ? 'Updates' : ((!empty($personalHub) && $ownerName !== '') ? $ownerName : 'Whats MAI') }}</h1>
                 <p class="inbox-screen">{{ $pane === 'updates' ? 'Updates' : ($pane === 'calls' ? 'Calls' : (in_array($pane, ['schedules', 'schedule', 'schedule-message', 'scheduled'], true) ? 'Schedule' : ($pane === 'announcements' ? 'Announcements' : 'Chats'))) }}</p>
@@ -751,9 +810,6 @@ try {
                     <svg class="icon-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
                 </button>
                 @endif
-                <button type="button" class="inbox-icon" id="moreOpen" aria-label="More" aria-expanded="false" aria-controls="moreMenu">
-                    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="6" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="18" cy="12" r="1.7"/></svg>
-                </button>
             </div>
             <div class="more-menu" id="moreMenu" hidden>
                 <button type="button" class="js-mai-update">Update</button>
@@ -1073,31 +1129,12 @@ try {
                         <p id="threadPhone">{{ $threadPhone }} <span class="mode-pill {{ $open->mode === 'AI' ? '' : 'is-human' }}">{{ $open->mode === 'AI' ? 'AI' : 'Human' }}</span></p>
                     </div>
                 </div>
-                <div class="mode-switch">
-                    @php
-                        $callDigits = preg_replace('/\D/', '', (string) optional($open->contact)->normalized_phone);
-                    @endphp
-                    @if(preg_match('/^(237)?6[0-9]{8}$/', (string) $callDigits))
-                        <button type="button" class="call-btn" id="threadUnmask" data-chat="{{ (int) $open->id }}">Unmask</button>
-                    @endif
-                    <button type="button" class="chat-gear js-hub-settings" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9c.3.6.9 1 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
-                    <form method="POST" id="threadTranslate" action="{{ !empty($personalHub) ? route('whatsapp.mai.inbox.language', $open->id) : route('whatsapp.chats.language', $open->id) }}">
-                        @csrf
-                        <button type="button" class="is-translate {{ !empty($destination['enabled']) ? 'is-on' : '' }}" title="Choose the language for this chat.">Translate</button>
-                    </form>
-                    <form method="POST" id="threadAi" action="{{ !empty($personalHub) ? route('whatsapp.mai.inbox.ai', $open->id) : route('whatsapp.conversation.enable_ai', $open->id) }}">
-                        @csrf
-                        <button type="submit" class="{{ $open->mode === 'AI' ? 'is-on' : '' }}">AI</button>
-                    </form>
-                    <form method="POST" id="threadHuman" action="{{ !empty($personalHub) ? route('whatsapp.mai.inbox.human', $open->id) : route('whatsapp.conversation.takeover', $open->id) }}">
-                        @csrf
-                        <button type="submit" class="{{ $open->mode !== 'AI' ? 'is-on' : '' }}">Human</button>
-                    </form>
-                    <a class="announce-btn" href="{{ route($hubRoute, ['pane' => 'announcements']) }}">Announcements</a>
-                    @if(!empty($personalHub))
-                        <a class="announce-btn" href="{{ route($hubRoute, ['pane' => 'schedules']) }}">Schedule</a>
-                    @endif
-                </div>
+                @php
+                    $callDigits = preg_replace('/\D/', '', (string) optional($open->contact)->normalized_phone);
+                @endphp
+                @if($callDigits !== '')
+                    <a class="inbox-icon" href="tel:+{{ $callDigits }}" aria-label="Call"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3h4l2 5-3 2a12 12 0 0 0 5 5l2-3 5 2v4c0 1-1 2-2 2A16 16 0 0 1 4 5c0-1 1-2 2-2z"/></svg></a>
+                @endif
             </header>
             @php
                 $liveNote = session('message') ?: session('not_permitted');
@@ -1212,6 +1249,29 @@ try {
                         <button type="button" class="tool js-mic" aria-label="Record a voice note"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
                     </div>
                 </form>
+                <div class="mode-switch mai-tools">
+                    @if(preg_match('/^(237)?6[0-9]{8}$/', (string) $callDigits))
+                        <button type="button" class="call-btn" id="threadUnmask" data-chat="{{ (int) $open->id }}">Unmask</button>
+                    @endif
+                    <button type="button" class="chat-gear js-hub-settings" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9c.3.6.9 1 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+                    <form method="POST" id="threadTranslate" action="{{ !empty($personalHub) ? route('whatsapp.mai.inbox.language', $open->id) : route('whatsapp.chats.language', $open->id) }}">
+                        @csrf
+                        <button type="button" class="is-translate {{ !empty($destination['enabled']) ? 'is-on' : '' }}" title="Choose the language for this chat.">Translate</button>
+                    </form>
+                    <form method="POST" id="threadAi" action="{{ !empty($personalHub) ? route('whatsapp.mai.inbox.ai', $open->id) : route('whatsapp.conversation.enable_ai', $open->id) }}">
+                        @csrf
+                        <button type="submit" class="{{ $open->mode === 'AI' ? 'is-on' : '' }}">AI</button>
+                    </form>
+                    <form method="POST" id="threadHuman" action="{{ !empty($personalHub) ? route('whatsapp.mai.inbox.human', $open->id) : route('whatsapp.conversation.takeover', $open->id) }}">
+                        @csrf
+                        <button type="submit" class="{{ $open->mode !== 'AI' ? 'is-on' : '' }}">Human</button>
+                    </form>
+                    <a class="announce-btn" href="{{ route($hubRoute, ['pane' => 'announcements']) }}">Announcements</a>
+                    @if(!empty($personalHub))
+                        <a class="announce-btn" href="{{ route($hubRoute, ['pane' => 'schedules']) }}">Schedule</a>
+                    @endif
+                    <a class="announce-btn" href="{{ route($hubRoute, ['pane' => 'appearance']) }}">Appearance</a>
+                </div>
             @endif
         @elseif($group)
             <header class="chats-head">
@@ -1717,6 +1777,72 @@ try {
                 <input type="file" name="file" accept="image/*,.pdf,.doc,.docx,.xls,.xlsx">
                 <button type="submit" class="send-letter">Send letter</button>
             </form>
+        @elseif($pane === 'you')
+            <div class="you-page">
+                <header class="you-head">
+                    <a class="you-tools" href="{{ route($hubRoute) }}" aria-label="Search chats"><span style="width:40px;height:40px;border-radius:50%;background:#1f2c34;display:inline-flex;align-items:center;justify-content:center;">⌕</span></a>
+                    <h2>{{ $ownerName !== '' ? $ownerName : 'You' }}</h2>
+                    <div class="you-tools">
+                        <a href="{{ !empty($personalHub) ? route('whatsapp.mai.link') : route($hubRoute, ['pane' => 'appearance']) }}" aria-label="Linked device">▣</a>
+                        <a href="{{ route($hubRoute, ['pane' => 'appearance']) }}" aria-label="Appearance">✎</a>
+                    </div>
+                </header>
+                <div class="you-group">
+                    <a class="you-row" href="{{ !empty($personalHub) ? route('whatsapp.mai.plan') : $hubDashboard }}"><i>◆</i><span>Subscriptions</span><em>›</em></a>
+                    <a class="you-row" href="{{ route($hubRoute, ['pane' => 'announcements']) }}"><i>☰</i><span>Announcements</span><em>›</em></a>
+                    <a class="you-row" href="{{ route($hubRoute, ['pane' => 'schedules']) }}"><i>▦</i><span>Schedule</span><em>›</em></a>
+                    <a class="you-row" href="{{ route($hubRoute, ['pane' => 'briefing']) }}"><i>✦</i><span>MAI</span><em>›</em></a>
+                    <a class="you-row" href="{{ route($hubRoute, ['pane' => 'speech']) }}"><i>♪</i><span>Translation</span><em>›</em></a>
+                    <a class="you-row" href="{{ !empty($personalHub) ? route('whatsapp.mai.link') : $hubDashboard }}"><i>▭</i><span>Linked devices</span><em>›</em></a>
+                </div>
+                <div class="you-group">
+                    <a class="you-row" href="{{ $hubDashboard }}"><i>⌂</i><span>Account</span><em>›</em></a>
+                    <button type="button" class="you-row js-hub-settings"><i>⚑</i><span>Privacy</span><em>›</em></button>
+                    <a class="you-row" href="{{ route($hubRoute) }}"><i>✉</i><span>Chats</span><em>›</em></a>
+                    <a class="you-row" href="{{ route($hubRoute, ['pane' => 'appearance']) }}"><i>◐</i><span>Appearance</span><em>›</em></a>
+                    <button type="button" class="you-row js-hub-settings"><i>🔔</i><span>Notifications</span><em>›</em></button>
+                    <button type="button" class="you-row js-mai-update"><i>↓</i><span>Storage and data</span><em>›</em></button>
+                    <a class="you-row" href="{{ route($hubRoute, ['pane' => 'help']) }}"><i>◈</i><span>Help</span><em>›</em></a>
+                </div>
+                <form method="POST" action="{{ url('/logout') }}">
+                    @csrf
+                    <button type="submit" class="you-row">Sign out</button>
+                </form>
+            </div>
+        @elseif($pane === 'appearance')
+            <div class="you-page">
+                <header class="you-head">
+                    <a href="{{ route($hubRoute, ['pane' => 'you']) }}" aria-label="Back">‹</a>
+                    <h2>Chat theme</h2>
+                    <button type="button" class="js-hub-settings" aria-label="More">⋯</button>
+                </header>
+                <div class="you-group">
+                    <button type="button" class="you-row js-wall" data-theme="black" data-wall="ink"><i>●</i><span>Chat bubble</span></button>
+                    <button type="button" class="you-row js-wall" data-theme="black" data-wall="dusk"><i>▢</i><span>Wallpaper</span></button>
+                    <a class="you-row" href="{{ route($hubRoute, ['pane' => 'briefing']) }}"><i>✦</i><span>Use AI</span><em>›</em></a>
+                </div>
+                <p class="you-note">Featured</p>
+                <div class="wall-grid">
+                    <button type="button" class="wall-card js-wall" data-theme="black" data-wall="dusk"><b style="background:linear-gradient(180deg,#6a8cff,#1b2436)"></b><small>Dusk</small></button>
+                    <button type="button" class="wall-card js-wall" data-theme="black" data-wall="ink"><b style="background:#111b21"></b><small>Ink</small></button>
+                    <button type="button" class="wall-card js-wall" data-theme="black" data-wall="green"><b style="background:linear-gradient(180deg,#0b3d32,#111)"></b><small>Green</small></button>
+                    <button type="button" class="wall-card js-wall" data-theme="black" data-wall="aurora"><b style="background:linear-gradient(160deg,#5b4bff,#12a4a4)"></b><small>Aurora</small></button>
+                </div>
+                <p class="you-note">Nature</p>
+                <div class="wall-grid">
+                    <button type="button" class="wall-card js-wall" data-theme="black" data-wall="leaf"><b style="background:linear-gradient(180deg,#1f6b45,#0c1a14)"></b><small>Leaf</small></button>
+                    <button type="button" class="wall-card js-wall" data-theme="black" data-wall="night"><b style="background:#05070c"></b><small>Night</small></button>
+                    <button type="button" class="wall-card js-wall" data-theme="black" data-wall="sand"><b style="background:linear-gradient(180deg,#8a5a32,#16110c)"></b><small>Sand</small></button>
+                    <button type="button" class="wall-card js-wall" data-theme="black" data-wall="sea"><b style="background:linear-gradient(180deg,#1a6a8a,#07141c)"></b><small>Sea</small></button>
+                </div>
+                <p class="you-note">Live</p>
+                <div class="wall-grid">
+                    <button type="button" class="wall-card js-wall" data-theme="black" data-wall="pulse"><b style="background:linear-gradient(120deg,#101820,#1a4a3a)"></b><small>Pulse</small></button>
+                    <button type="button" class="wall-card js-wall" data-theme="black" data-wall="glow"><b style="background:radial-gradient(circle at 30% 20%,#3d7ea6,#0b141a)"></b><small>Glow</small></button>
+                    <button type="button" class="wall-card js-wall" data-theme="light" data-wall=""><b style="background:#eef3fb"></b><small>Light</small></button>
+                    <button type="button" class="wall-card js-wall" data-theme="navy" data-wall="sea"><b style="background:#0b1b3a"></b><small>Navy</small></button>
+                </div>
+            </div>
         @else
             <div class="chats-empty">
                 <strong>{{ $pane === 'updates' ? 'Updates' : 'Chats' }}</strong>
@@ -1725,10 +1851,11 @@ try {
         @endif
     </section>
     <nav class="mai-dock" aria-label="Whats MAI">
-        <a class="{{ $pane === 'announcements' ? 'is-on' : '' }}" href="{{ route($hubRoute, ['pane' => 'announcements']) }}">Announcements</a>
-        <a class="{{ in_array($pane, ['schedules', 'schedule', 'schedule-message', 'scheduled'], true) ? 'is-on' : '' }}" href="{{ route($hubRoute, ['pane' => 'schedules']) }}">Schedule</a>
-        <a class="{{ $pane === 'updates' ? 'is-on' : '' }}" href="{{ route($hubRoute, ['pane' => 'updates']) }}">Updates</a>
-        <a class="{{ $pane === 'calls' ? 'is-on' : '' }}" href="{{ route($hubRoute, ['pane' => 'calls']) }}">Call</a>
+        <a class="{{ $pane === 'updates' ? 'is-on' : '' }}" href="{{ route($hubRoute, ['pane' => 'updates']) }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8"/><path d="M12 8v5l3 2"/></svg>Updates</a>
+        <a class="{{ $pane === 'calls' ? 'is-on' : '' }}" href="{{ route($hubRoute, ['pane' => 'calls']) }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3h4l2 5-3 2a12 12 0 0 0 5 5l2-3 5 2v4c0 1-1 2-2 2A16 16 0 0 1 4 5c0-1 1-2 2-2z"/></svg>Calls</a>
+        <a href="{{ route($hubRoute, ['pane' => 'you']) }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="9" r="3"/><circle cx="16" cy="9" r="3"/><path d="M3 19c1-3 3-4 5-4s4 1 5 4M13 19c1-3 3-4 5-4s3 1 4 3"/></svg>Communities</a>
+        <a class="{{ ($pane === 'chats' || $pane === '') ? 'is-on' : '' }}" href="{{ route($hubRoute) }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 6h14v9H8l-3 3z"/></svg>Chats</a>
+        <a class="{{ in_array($pane, ['you', 'appearance'], true) ? 'is-on' : '' }}" href="{{ route($hubRoute, ['pane' => 'you']) }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="9" r="3.2"/><path d="M5 19c1.4-3 3.6-4.5 7-4.5S17.6 16 19 19"/></svg>You</a>
     </nav>
 </div>
 <template id="hubThreadShell">
@@ -2319,9 +2446,27 @@ window.addEventListener('pageshow', function (event) {
     });
     try {
         var themeWasChosen = localStorage.getItem('mai-theme-set') === '1';
-        var storedTheme = themeWasChosen ? localStorage.getItem('mai-theme') : 'light';
+        var storedTheme = themeWasChosen ? localStorage.getItem('mai-theme') : 'black';
         applyHubTheme(storedTheme, false);
+        var savedWall = localStorage.getItem('mai-wall') || '';
+        if (savedWall) applyWallpaper(savedWall);
     } catch (e) {}
+    function applyWallpaper(name) {
+        var app = document.getElementById('chatsApp');
+        if (!app) return;
+        if (name) app.setAttribute('data-wall', name);
+        else app.removeAttribute('data-wall');
+        try { localStorage.setItem('mai-wall', name || ''); } catch (e) {}
+        document.querySelectorAll('.js-wall').forEach(function (card) {
+            card.classList.toggle('is-on', (card.getAttribute('data-wall') || '') === (name || ''));
+        });
+    }
+    document.querySelectorAll('.js-wall').forEach(function (card) {
+        card.addEventListener('click', function () {
+            applyHubTheme(card.getAttribute('data-theme') || 'black', true);
+            applyWallpaper(card.getAttribute('data-wall') || '');
+        });
+    });
     function refreshMai(button) {
         if (button) button.disabled = true;
         var token = csrfToken();
