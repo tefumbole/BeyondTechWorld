@@ -277,7 +277,9 @@ class MaiSignupTest extends TestCase
             'dial' => '237',
             'purpose' => 'reset',
         ]);
-        $missing->assertStatus(422)->assertJsonPath('signup', true);
+        $missing->assertStatus(422)->assertJsonPath('message', 'This account does not exist.');
+        $this->assertArrayNotHasKey('testing_code', $missing->json());
+        $this->assertArrayNotHasKey('signup', $missing->json());
 
         $sent = $this->postJson('/whatsapp-mai/signup/code', [
             'phone' => '670000905',

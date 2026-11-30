@@ -52,7 +52,7 @@ class MaiSignupController extends Controller
             return $this->fail('This number uses the Beyond sign-in.');
         }
         if ((string) $request->input('purpose') === 'reset' && ! $existing) {
-            return response()->json(['message' => 'This number is not signed up yet.', 'signup' => true], 422);
+            return $this->fail('This account does not exist.');
         }
         try {
             $code = app(CloudSignupOtp::class)->sendPin($phone, $channel);
@@ -174,7 +174,7 @@ class MaiSignupController extends Controller
         ]);
         $user = app(CloudOnboardingService::class)->accountForPhone($phone);
         if (! $user) {
-            return response()->json(['message' => 'This number is not signed up yet.', 'signup' => true], 422);
+            return $this->fail('This account does not exist.');
         }
         if ($this->protectedAccount($user)) {
             return $this->fail('This number uses the Beyond sign-in.');
