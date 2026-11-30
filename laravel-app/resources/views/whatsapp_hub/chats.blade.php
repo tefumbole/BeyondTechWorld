@@ -605,6 +605,12 @@ try {
             @csrf
             <button type="submit">Sign out</button>
         </form>
+        @if(!empty($personalHub))
+        <form method="POST" action="{{ route('whatsapp.mai.session.delete') }}" onsubmit="return confirm('Sign out and delete this WhatsApp from the server?');">
+            @csrf
+            <button type="submit">Sign out and delete</button>
+        </form>
+        @endif
     </nav>
     <aside class="chats-side {{ !empty($personalHub) ? 'is-personal' : '' }}">
         @php
@@ -648,6 +654,12 @@ try {
                     @csrf
                     <button type="submit">Sign out</button>
                 </form>
+                @if(!empty($personalHub))
+                <form method="POST" action="{{ route('whatsapp.mai.session.delete') }}" onsubmit="return confirm('Sign out and delete this WhatsApp from the server?');">
+                    @csrf
+                    <button type="submit">Sign out and delete</button>
+                </form>
+                @endif
             </div>
             <form class="new-chat" id="newChat" method="POST" action="{{ route('whatsapp.chats.start') }}" hidden>
                 @csrf
@@ -1316,6 +1328,12 @@ try {
                             @csrf
                             <button type="submit">Sign out</button>
                         </form>
+                        @if(!empty($personalHub))
+                        <form method="POST" action="{{ route('whatsapp.mai.session.delete') }}" onsubmit="return confirm('Sign out and delete this WhatsApp from the server?');">
+                            @csrf
+                            <button type="submit">Sign out and delete</button>
+                        </form>
+                        @endif
                     </div>
                 </div>
             </header>

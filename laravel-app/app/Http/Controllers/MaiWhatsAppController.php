@@ -169,6 +169,34 @@ class MaiWhatsAppController extends Controller
         return $result;
     }
 
+    public function deleteSession(Request $request)
+    {
+        $user = $this->person();
+        if (! $user) {
+            return redirect()->route('whatsapp.mai.open');
+        }
+        if (\App\Services\Mai\MaiBusinessLine::is($user->phone)) {
+            return redirect()->route('whatsapp.chats')->with('not_permitted', 'The business WhatsApp stays on the server.');
+        }
+        $digits = preg_replace('/\D/', '', (string) $user->phone);
+        $session = $digits !== ''
+            ? \App\Mai\MaiSession::where('worker_session_id', 'p'.$digits)->where('user_id', $user->id)->first()
+            : null;
+        if ($session && ! \App\Services\Mai\MaiBusinessLine::is($session->phone_number ?: $session->expected_phone)) {
+            try {
+                app(MaiWhatsAppEngine::class)->forgetSession($session->phone_number ?: $session->expected_phone);
+            } catch (\Throwable $e) {
+            }
+            $session->status = 'UNLINKED';
+            $session->pairing_code = null;
+            $session->unlinked_at = \Carbon\Carbon::now();
+            $session->last_error = 'Signed out and removed from the server.';
+            $session->save();
+        }
+
+        return \App\Support\AuthLogout::perform($request);
+    }
+
     public function account()
     {
         $user = $this->person();

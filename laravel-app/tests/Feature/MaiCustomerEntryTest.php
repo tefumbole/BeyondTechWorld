@@ -107,6 +107,8 @@ class MaiCustomerEntryTest extends TestCase
         $inbox->assertSee('AI Brief');
         $inbox->assertSee('Settings');
         $inbox->assertSee('Sign out');
+        $inbox->assertSee('Sign out and delete');
+        $inbox->assertSee(route('whatsapp.mai.session.delete'), false);
         $inbox->assertSee('data-mai-install');
         $inbox->assertSee('compose-line');
         $inbox->assertSee('compose-tools');
@@ -416,6 +418,11 @@ class MaiCustomerEntryTest extends TestCase
         $this->get('/whatsapp-mai/inbox')->assertSee('Ada Only');
 
         $this->post('/whatsapp-mai/sync')->assertRedirect('/whatsapp-mai/inbox');
+        $removed = $this->post('/whatsapp-mai/session/delete');
+        $removed->assertRedirect();
+        $this->assertGuest();
+        $this->assertSame('UNLINKED', $session->fresh()->status);
+        $this->assertContains('DELETE /sessions/p237670000511?forget=1', $this->calls);
         $this->assertContains('POST /sessions/p237670000511/sync', $this->posted());
         $this->assertSame(0, (int) $session->fresh()->history_ready);
     }

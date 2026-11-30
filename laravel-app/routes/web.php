@@ -551,6 +551,7 @@ Route::post('/whatsapp-mai/begin', 'CloudPortalController@whatsappMaiBegin')->mi
 Route::get('/whatsapp-mai/begin/status', 'CloudPortalController@whatsappMaiBeginStatus')->name('whatsapp.mai.begin.status');
 Route::post('/whatsapp-mai/begin/qr', 'CloudPortalController@whatsappMaiBeginQr')->middleware('throttle:12,1')->name('whatsapp.mai.begin.qr');
 Route::post('/whatsapp-mai/begin/pair', 'CloudPortalController@whatsappMaiBeginPair')->middleware('throttle:6,1')->name('whatsapp.mai.begin.pair');
+Route::post('/whatsapp-mai/session/delete', 'MaiWhatsAppController@deleteSession')->middleware('throttle:6,1')->name('whatsapp.mai.session.delete');
 Route::get('/whatsapp-mai/inbox', 'MaiWhatsAppController@inbox')->name('whatsapp.mai.inbox');
 Route::get('/whatsapp-mai/dashboard', 'MaiWhatsAppController@account')->name('whatsapp.mai.account');
 Route::get('/whatsapp-mai/sw.js', 'CloudPortalController@whatsappMaiWorker')->name('whatsapp.mai.worker');

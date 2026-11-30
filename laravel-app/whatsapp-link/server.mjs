@@ -2238,17 +2238,31 @@ const server = http.createServer((req, res) => {
     }
     if (req.method === 'DELETE' && !parts[2]) {
       const entry = sessions.get(id)
+      const phone = entry && entry.phone ? entry.phone : (id.indexOf('p') === 0 ? id.slice(1) : '')
+      if (isProtectedPhone(phone) || id === 'p237675321739' || id === 'p675321739') {
+        send(res, 200, { status: 'CONNECTED', phone: phone || null, qr: null })
+        return
+      }
+      const forget = url.searchParams.get('forget') === '1'
       if (entry) {
         entry.closing = true
         entry.status = 'DISCONNECTED'
         entry.qr = null
+        clearTimeout(entry.dayTimer)
+        clearTimeout(entry.todayTimer)
         const sock = entry.sock
         entry.sock = null
         if (sock) {
           sock.logout().catch(() => {})
         }
       }
-      unlinkKeepHistory(sessionDir(id))
+      if (forget) {
+        sessions.delete(id)
+        starting.delete(id)
+        try { fs.rmSync(sessionDir(id), { recursive: true, force: true }) } catch (e) {}
+      } else {
+        unlinkKeepHistory(sessionDir(id))
+      }
       send(res, 200, { status: 'DISCONNECTED', phone: null, qr: null })
       return
     }

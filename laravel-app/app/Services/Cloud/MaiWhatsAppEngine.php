@@ -330,6 +330,17 @@ class MaiWhatsAppEngine
         return is_array($payload) ? $payload : ['ok' => false];
     }
 
+    public function forgetSession($phone)
+    {
+        $id = $this->id($phone);
+        if ($id === '' || \App\Services\Mai\MaiBusinessLine::is($phone)) {
+            return ['ok' => false];
+        }
+        $payload = $this->request('DELETE', '/sessions/'.$id.'?forget=1', null, 8);
+
+        return is_array($payload) ? $payload : ['ok' => false];
+    }
+
     public function olderHistory($phone, $jid, array $oldest)
     {
         $id = $this->id($phone);
