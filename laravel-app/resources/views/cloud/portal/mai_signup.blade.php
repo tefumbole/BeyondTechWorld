@@ -59,32 +59,29 @@
     </div>
 
     <section id="step-phone">
-        <h1>Sign up</h1>
-        <p class="hint">Enter the phone number for this WhatsApp. The country and number stay on one line.</p>
+        <h1>Verify phone number</h1>
+        <p class="hint">Enter the WhatsApp number. We send a code there, then you type it below.</p>
         <div class="card">
             <div class="phone-row">
                 <button type="button" class="dial-btn" id="dial-btn" aria-label="Country">🇨🇲 +237</button>
                 <input id="phone" inputmode="tel" autocomplete="tel" placeholder="6 75 32 17 39" aria-label="Phone number">
             </div>
             <input type="hidden" id="dial" value="237">
-            <button type="button" class="gold" id="phone-next">Continue</button>
+            <button type="button" class="gold" id="phone-next">Get OTP</button>
+            <div id="otp-entry" hidden>
+                <p class="hint" id="code-note">A code has been sent by WhatsApp. It expires in 10 minutes.</p>
+                <div class="otp" id="otp">
+                    <input class="otp-box" inputmode="numeric" maxlength="1" autocomplete="one-time-code" aria-label="Code digit 1">
+                    <input class="otp-box" inputmode="numeric" maxlength="1" aria-label="Code digit 2">
+                    <input class="otp-box" inputmode="numeric" maxlength="1" aria-label="Code digit 3">
+                    <input class="otp-box" inputmode="numeric" maxlength="1" aria-label="Code digit 4">
+                </div>
+                <button type="button" class="gold" id="check-code">Confirm code</button>
+                <button type="button" class="line" id="resend-code">Resend code</button>
+            </div>
             <p class="bad" id="phone-error" hidden></p>
+            <p class="bad" id="code-error" hidden></p>
         </div>
-    </section>
-
-    <section id="step-code" hidden>
-        <button type="button" class="text-btn" data-back="step-phone">Back</button>
-        <h1>Enter the code</h1>
-        <p class="hint" id="code-note">A code has been sent by WhatsApp. It expires in 10 minutes.</p>
-        <div class="otp" id="otp">
-            <input class="otp-box" inputmode="numeric" maxlength="1" autocomplete="one-time-code" aria-label="Code digit 1">
-            <input class="otp-box" inputmode="numeric" maxlength="1" aria-label="Code digit 2">
-            <input class="otp-box" inputmode="numeric" maxlength="1" aria-label="Code digit 3">
-            <input class="otp-box" inputmode="numeric" maxlength="1" aria-label="Code digit 4">
-        </div>
-        <button type="button" class="gold" id="check-code">Confirm code</button>
-        <button type="button" class="line" id="resend-code">Resend code</button>
-        <p class="bad" id="code-error" hidden></p>
     </section>
 
     <section id="step-password" hidden>
@@ -116,8 +113,8 @@
     <section id="step-link" hidden>
         <h1>Link WhatsApp</h1>
         <div class="choices" id="link-choices">
-            <button type="button" class="gold" id="link-code">Code</button>
-            <button type="button" class="line" id="link-qr">QR code</button>
+            <button type="button" class="gold" id="link-code">Link with code</button>
+            <button type="button" class="line" id="link-qr">Scan QR</button>
         </div>
         <p class="hint" id="link-help" hidden></p>
         <p class="pair" id="pair-code" hidden></p>
@@ -126,7 +123,6 @@
         <img id="link-qr-img" class="qr" alt="WhatsApp QR code" hidden>
         <p class="hint" id="link-wait" hidden></p>
         <p class="bad" id="link-error" hidden></p>
-        <a class="line" id="open-mai" href="{{ route('whatsapp.mai.home') }}" style="text-align:center;text-decoration:none;">Open Whats MAI</a>
     </section>
 
     <section id="step-signin" hidden>
@@ -273,13 +269,13 @@
         post('{{ route('whatsapp.mai.signup.code') }}', {phone: localPhone('phone'), dial: dial, channel: 'whatsapp'}, function (ok, json) {
             sending = false;
             if (!ok) {
-                fail(document.getElementById('step-code').hidden ? 'phone-error' : 'code-error', (json && json.message) || 'The code could not be sent.');
+                fail('phone-error', (json && json.message) || 'The code could not be sent.');
                 return;
             }
             document.getElementById('code-note').textContent = 'A code has been sent by WhatsApp. It expires in 10 minutes.';
             var title = document.querySelector('#step-password h1');
             if (title) title.textContent = json && json.exists ? 'Set a new password' : 'Create a password';
-            show('step-code');
+            document.getElementById('otp-entry').hidden = false;
             document.querySelector('.otp-box').focus();
         });
     }

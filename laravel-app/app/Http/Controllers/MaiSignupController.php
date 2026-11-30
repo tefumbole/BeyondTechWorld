@@ -66,12 +66,6 @@ class MaiSignupController extends Controller
         $existing = app(CloudOnboardingService::class)->accountForPhone($phone);
         if ($existing && ! $this->maiPerson($existing) && ! $this->protectedAccount($existing)) {
             $this->enter($request, $existing, true);
-
-            return response()->json([
-                'verified' => true,
-                'phone' => $phone,
-                'redirect' => route('whatsapp.mai.link'),
-            ]);
         }
 
         return response()->json(['verified' => true, 'phone' => $phone]);
@@ -96,9 +90,12 @@ class MaiSignupController extends Controller
             return $this->fail('This number already belongs to a Beyond account.');
         }
         if ($existing && ! $this->maiPerson($existing)) {
+            $existing->name = $name;
+            $existing->password = Hash::make($data['password']);
+            $existing->save();
             $this->enter($request, $existing, true);
 
-            return response()->json(['ready' => true, 'csrf' => csrf_token(), 'redirect' => route('whatsapp.mai.link')]);
+            return response()->json(['ready' => true, 'csrf' => csrf_token()]);
         }
         $user = $existing ?: app(CloudOnboardingService::class)->ensurePerson($phone, $name);
         if (! $this->maiPerson($user)) {

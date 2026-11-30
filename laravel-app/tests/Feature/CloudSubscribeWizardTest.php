@@ -135,9 +135,9 @@ class CloudSubscribeWizardTest extends TestCase
         $catalog->assertOk()->assertSee('Individual')->assertSee('Company')->assertSee('Phone number')->assertDontSee('Confirm password')->assertSee('Quotations')->assertSee('Digital Invitations')->assertDontSee('WhatsApp Hub');
         $catalog->assertSee('Whats MAI')->assertSee('branding/mbole-ai.png')->assertSee('https://mai.beyondtechworld.com');
         $this->get('http://beyondtechworld.com/whatsapp-mai')->assertRedirect('https://mai.beyondtechworld.com');
-        $this->get('http://mai.beyondtechworld.com/')->assertOk()->assertSee('Sign up')->assertSee('WhatsApp')->assertDontSee('SMS')->assertDontSee('Create an account');
-        $this->get('http://mai.beyondtechworld.com/mai')->assertOk()->assertSee('Sign up')->assertDontSee('Create an account');
-        $this->get('/whatsapp-mai')->assertOk()->assertSee('Whats MAI')->assertSee('Sign up')->assertSee('A code has been sent by WhatsApp')->assertDontSee('How should we send the code?')->assertDontSee('SMS')->assertSee('Install on Android')->assertSee('Link WhatsApp')->assertDontSee('That code does not link WhatsApp.')->assertDontSee('Signature Required')->assertDontSee('Digital Invitations');
+        $this->get('http://mai.beyondtechworld.com/')->assertOk()->assertSee('Verify phone number')->assertSee('WhatsApp')->assertDontSee('SMS')->assertDontSee('Create an account');
+        $this->get('http://mai.beyondtechworld.com/mai')->assertOk()->assertSee('Verify phone number')->assertDontSee('Create an account');
+        $this->get('/whatsapp-mai')->assertOk()->assertSee('Whats MAI')->assertSee('Verify phone number')->assertSee('Get OTP')->assertSee('A code has been sent by WhatsApp')->assertDontSee('How should we send the code?')->assertDontSee('SMS')->assertSee('Install on Android')->assertSee('Link with code')->assertSee('Scan QR')->assertDontSee('That code does not link WhatsApp.')->assertDontSee('Signature Required')->assertDontSee('Digital Invitations');
         $page = $this->get('/cloud/register?service=QUOTATIONS');
         $page->assertOk()->assertSee('Quotations')->assertDontSee('WhatsApp Hub')->assertDontSee('Digital Invitations')->assertDontSee('Messaging');
         preg_match('/name="onboard_token" value="([^"]+)"/', $page->getContent(), $match);
@@ -231,7 +231,7 @@ class CloudSubscribeWizardTest extends TestCase
 
     public function test_a_client_signs_up_and_returns_with_the_phone_code_only()
     {
-        $this->get('/whatsapp-mai/open')->assertOk()->assertSee('Sign up')->assertDontSee('SMS');
+        $this->get('/whatsapp-mai/open')->assertOk()->assertSee('Verify phone number')->assertDontSee('SMS');
         $page = $this->get('/cloud/register?service=MESSAGING');
         $page->assertOk()->assertDontSee('Confirm password');
         preg_match('/name="onboard_token" value="([^"]+)"/', $page->getContent(), $match);

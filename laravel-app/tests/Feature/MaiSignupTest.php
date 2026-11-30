@@ -196,11 +196,13 @@ class MaiSignupTest extends TestCase
         ]);
         $sent->assertOk()->assertJsonPath('channel', 'whatsapp')->assertJsonPath('exists', true);
 
-        $this->postJson('/whatsapp-mai/signup/verify', [
+        $verified = $this->postJson('/whatsapp-mai/signup/verify', [
             'phone' => '670778788',
             'dial' => '237',
             'code' => $sent->json('testing_code'),
-        ])->assertOk()->assertJsonPath('redirect', route('whatsapp.mai.link'));
+        ]);
+        $verified->assertOk()->assertJsonPath('verified', true);
+        $this->assertArrayNotHasKey('redirect', $verified->json());
 
         $this->assertAuthenticatedAs($user);
         $fresh = $user->fresh();

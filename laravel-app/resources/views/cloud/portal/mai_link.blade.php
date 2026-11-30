@@ -64,11 +64,11 @@
                 $pairFailed = ($session['status'] ?? '') === 'ERROR';
                 $showForm = $pairCode !== '';
             @endphp
-            <div id="signup-gate" class="{{ $showForm ? 'is-off' : '' }}">
+            <div id="signup-gate">
                 <h1>Signup</h1>
-                <button type="button" class="gold" id="show-signup">Signup</button>
+                <a class="gold" id="show-signup" href="{{ route('whatsapp.mai.open') }}?signup=1">Signup</a>
             </div>
-            <div id="link-panel" class="{{ $showForm ? '' : 'is-off' }}">
+            <div id="link-panel" class="is-off">
             @if(session('message'))<p class="note">{{ session('message') }}</p>@endif
             @if(session('not_permitted'))<p class="bad">{{ session('not_permitted') }}</p>@endif
             <p class="bad is-off" id="link-error">@if(!empty($session['error'])){{ $session['error'] }}@endif</p>
@@ -185,18 +185,6 @@
         var dial = document.getElementById('link-dial');
         if (!phone || !dial) return;
         phone.value = nationalDigits(phone.value, String(dial.value || ''));
-    }
-    var showSignup = document.getElementById('show-signup');
-    if (showSignup) {
-        showSignup.onclick = function () {
-            var gate = document.getElementById('signup-gate');
-            var panel = document.getElementById('link-panel');
-            if (gate) gate.classList.add('is-off');
-            if (panel) panel.classList.remove('is-off');
-            applyNational();
-            var phone = document.getElementById('link-phone');
-            if (phone) phone.focus();
-        };
     }
     var phoneInput = document.getElementById('link-phone');
     if (phoneInput) {

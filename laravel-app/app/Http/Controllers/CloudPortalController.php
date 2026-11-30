@@ -119,9 +119,9 @@ class CloudPortalController extends Controller
         return app(\App\Http\Controllers\MaiSignupController::class)->show();
     }
 
-    public function whatsappMaiOpen()
+    public function whatsappMaiOpen(Request $request)
     {
-        if (Auth::check()) {
+        if (Auth::check() && ! $request->filled('signup')) {
             return $this->maiEntry();
         }
 
