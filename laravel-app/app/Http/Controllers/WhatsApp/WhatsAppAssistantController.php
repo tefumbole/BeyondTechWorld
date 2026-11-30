@@ -217,7 +217,8 @@ class WhatsAppAssistantController extends Controller
 
     public function enableAi(Request $request, $id)
     {
-        $conversation = app(\App\Services\Cloud\CloudTenantContext::class)->withoutIsolation(function () use ($id) {
+        $context = app(\App\Services\Cloud\CloudTenantContext::class);
+        $conversation = $context->withoutIsolation(function () use ($id) {
             return WhatsAppConversation::find($id);
         });
         $json = $request->expectsJson() || $request->ajax();
@@ -234,22 +235,24 @@ class WhatsAppAssistantController extends Controller
 
             return $deny;
         }
-        $note = trim((string) $request->input('handoff_note', ''));
-        if ($note !== '') {
-            app(WhatsAppConversationService::class)->addNote($conversation, $note, Auth::id());
-        }
-        app(WhatsAppConversationService::class)->enableAi($conversation, Auth::id());
-        if ($conversation->mai_session_id) {
-            try {
-                app(\App\Services\Mai\MaiInboxStore::class)->replyToLatest($conversation->fresh() ?: $conversation);
-            } catch (\Throwable $e) {
+        $context->withoutIsolation(function () use ($conversation, $request) {
+            $note = trim((string) $request->input('handoff_note', ''));
+            if ($note !== '') {
+                app(WhatsAppConversationService::class)->addNote($conversation, $note, Auth::id());
             }
-        } else {
-            try {
-                app(\App\Services\WhatsApp\WhatsAppTranslator::class)->setChat($conversation->id, true);
-            } catch (\Throwable $e) {
+            app(WhatsAppConversationService::class)->enableAi($conversation, Auth::id());
+            if ($conversation->mai_session_id) {
+                try {
+                    app(\App\Services\Mai\MaiInboxStore::class)->replyToLatest($conversation->fresh() ?: $conversation);
+                } catch (\Throwable $e) {
+                }
+            } else {
+                try {
+                    app(\App\Services\WhatsApp\WhatsAppTranslator::class)->setChat($conversation->id, true);
+                } catch (\Throwable $e) {
+                }
             }
-        }
+        });
 
         if ($request->expectsJson() || $request->ajax()) {
             return response()->json(['ok' => true, 'mode' => 'AI']);

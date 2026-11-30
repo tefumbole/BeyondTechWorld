@@ -582,7 +582,10 @@
     @media (display-mode: standalone) and (max-width: 800px) {
         .chats-app { padding-top: max(env(safe-area-inset-top), 28px); }
     }
-    .mai-seg { display: flex; gap: 6px; width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    .mai-menu { display: flex; flex-direction: column; gap: 10px; width: min(720px, 100%); margin: 0 auto; padding: 12px 12px 4px; }
+    .mai-menu a { min-height: 56px; display: flex; align-items: center; padding: 0 16px; border-radius: 16px; background: #fff; color: #1b2742; font-weight: 800; text-decoration: none; box-shadow: 0 8px 24px rgba(15, 35, 80, .06); }
+    .mai-menu a.is-on { background: #0b3f90; color: #fff; }
+    .mai-seg { display: flex; gap: 6px; width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; padding: 8px 12px 0; }
     .mai-seg a { flex: 1 1 0; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; padding: 0 12px; font-size: 14px; font-weight: 800; text-decoration: none; background: #f3f6fb; color: #1b2742; white-space: nowrap; }
     .mai-seg a.is-on { background: #0b3f90; color: #fff; }
     .mai-post { width: min(720px, 100%); margin: 0 auto; padding: 4px 12px calc(16px + env(safe-area-inset-bottom)); }
@@ -602,7 +605,7 @@
 @php
     $screen = $pane === 'calls' ? 'calls' : ($pane === 'chats' ? 'chats' : 'more');
 @endphp
-<div class="chats-app {{ ($open || $group || !empty($openUpdate) || in_array($pane, ['announcements', 'schedule', 'scheduled', 'help', 'briefing', 'apps', 'speech'], true)) ? 'has-open' : '' }} {{ $pane === 'updates' ? 'is-updates' : '' }} {{ !empty($openUpdate) ? 'has-update' : '' }} {{ (!empty($personalHub) && in_array($pane, ['announcements', 'schedule', 'scheduled'], true)) ? 'is-announce' : '' }}" id="chatsApp">
+<div class="chats-app {{ ($open || $group || !empty($openUpdate) || in_array($pane, ['announcements', 'schedules', 'schedule', 'schedule-message', 'scheduled', 'help', 'briefing', 'apps', 'speech'], true)) ? 'has-open' : '' }} {{ $pane === 'updates' ? 'is-updates' : '' }} {{ !empty($openUpdate) ? 'has-update' : '' }} {{ (!empty($personalHub) && in_array($pane, ['announcements', 'schedules', 'schedule', 'schedule-message', 'scheduled'], true)) ? 'is-announce' : '' }}" id="chatsApp">
 <script>
 try {
     var themeChosen = localStorage.getItem('mai-theme-set') === '1';
@@ -614,6 +617,7 @@ try {
 </script>
     <nav class="chat-rail" aria-label="Whats MAI">
         <a class="{{ $pane === 'chats' || $pane === '' ? 'is-on' : '' }}" href="{{ route($hubRoute) }}">Chats</a>
+        <a class="{{ in_array($pane, ['schedules', 'schedule', 'schedule-message', 'scheduled'], true) ? 'is-on' : '' }}" href="{{ route($hubRoute, ['pane' => 'schedules']) }}">Schedule</a>
         <a class="{{ $pane === 'calls' ? 'is-on' : '' }}" href="{{ route($hubRoute, ['pane' => 'calls']) }}">Calls</a>
         <button type="button" class="js-mai-update">Update</button>
         <a class="{{ in_array($pane, ['announcements', 'schedule', 'scheduled'], true) ? 'is-on' : '' }}" href="{{ route($hubRoute, ['pane' => 'announcements']) }}">Announcements</a>
@@ -661,6 +665,7 @@ try {
             </div>
             <div class="more-menu" id="moreMenu" hidden>
                 <button type="button" class="js-mai-update">Update</button>
+                <a href="{{ route($hubRoute, ['pane' => 'schedules']) }}">Schedule</a>
                 <a href="{{ route($hubRoute, ['pane' => 'announcements']) }}">Announcements</a>
                 <a href="{{ $hubDashboard }}">Dashboard</a>
                 <a href="{{ route($hubRoute, ['pane' => 'speech']) }}">Translation</a>
@@ -975,6 +980,9 @@ try {
                         <button type="submit" class="{{ $open->mode !== 'AI' ? 'is-on' : '' }}">Human</button>
                     </form>
                     <a class="announce-btn" href="{{ route($hubRoute, ['pane' => 'announcements']) }}">Announcements</a>
+                    @if(!empty($personalHub))
+                        <a class="announce-btn" href="{{ route($hubRoute, ['pane' => 'schedules']) }}">Schedule</a>
+                    @endif
                 </div>
             </header>
             @php
@@ -1314,17 +1322,12 @@ try {
                     <p class="update-body">{!! nl2br(e(trim(strip_tags((string) $openUpdate->body)))) !!}</p>
                 </article>
             </div>
-        @elseif(!empty($personalHub) && in_array($pane, ['announcements', 'schedule', 'scheduled'], true))
+        @elseif(!empty($personalHub) && in_array($pane, ['announcements', 'schedules', 'schedule', 'schedule-message', 'scheduled'], true))
             <header class="chats-head">
                 <div class="chats-head-person">
                     <a class="chat-back" href="{{ route($hubRoute) }}" aria-label="Back to chat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18 9 12l6-6"/></svg></a>
                     <div>
-                        <h2>Announcements</h2>
-                        <nav class="mai-seg" aria-label="Announcement screens">
-                            <a class="{{ $pane === 'announcements' ? 'is-on' : '' }}" href="{{ route($hubRoute, ['pane' => 'announcements']) }}">Write</a>
-                            <a class="{{ $pane === 'schedule' ? 'is-on' : '' }}" href="{{ route($hubRoute, ['pane' => 'schedule']) }}">Schedule Post</a>
-                            <a class="{{ $pane === 'scheduled' ? 'is-on' : '' }}" href="{{ route($hubRoute, ['pane' => 'scheduled']) }}">Scheduled</a>
-                        </nav>
+                        <h2>{{ $pane === 'announcements' ? 'Announcements' : 'Schedule' }}</h2>
                     </div>
                 </div>
                 <div class="mode-switch" style="position:relative;">
@@ -1333,6 +1336,7 @@ try {
                         <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="6" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="18" cy="12" r="1.7"/></svg>
                     </button>
                     <div class="more-menu" id="announceMoreMenu" hidden>
+                        <a href="{{ route($hubRoute, ['pane' => 'schedules']) }}">Schedule</a>
                         <a href="{{ route($hubRoute, ['pane' => 'announcements']) }}">Announcements</a>
                         <a href="{{ $hubDashboard }}">Dashboard</a>
                         <a href="{{ route($hubRoute, ['pane' => 'speech']) }}">Translation</a>
@@ -1356,9 +1360,42 @@ try {
             </header>
             @if(session('message'))<div class="chat-note">{{ session('message') }}</div>@endif
             @if(session('not_permitted'))<div class="chat-note">{{ session('not_permitted') }}</div>@endif
-            @if($pane === 'schedule' && !empty($announce))
+            <nav class="mai-menu" aria-label="Schedule menu">
+                <a class="{{ $pane === 'schedule-message' ? 'is-on' : '' }}" href="{{ route($hubRoute, ['pane' => 'schedule-message']) }}">Schedule a message</a>
+                <a class="{{ $pane === 'schedule' ? 'is-on' : '' }}" href="{{ route($hubRoute, ['pane' => 'schedule']) }}">Schedule a post</a>
+                <a class="{{ $pane === 'scheduled' ? 'is-on' : '' }}" href="{{ route($hubRoute, ['pane' => 'scheduled']) }}">Multiple schedules</a>
+            </nav>
+            @if($pane === 'announcements')
+                <nav class="mai-seg" aria-label="Announcement screens">
+                    <a class="is-on" href="{{ route($hubRoute, ['pane' => 'announcements']) }}">Write</a>
+                    <a href="{{ route($hubRoute, ['pane' => 'schedule']) }}">Schedule Post</a>
+                    <a href="{{ route($hubRoute, ['pane' => 'scheduled']) }}">Scheduled</a>
+                </nav>
+            @endif
+            @if($pane === 'schedule-message' && !empty($announce))
                 <form class="mai-post" method="POST" action="{{ route('whatsapp.mai.announcements.store') }}">
                     @csrf
+                    <input type="hidden" name="send_mode" value="schedule">
+                    <input type="hidden" name="send_whatsapp" value="1">
+                    <input type="hidden" name="audience" value="people">
+                    <label for="mai-message">Message</label>
+                    <textarea id="mai-message" name="body" required placeholder="Write the message"></textarea>
+                    <label>Who it goes to</label>
+                    <div id="mai-message-people">
+                        @forelse(($announce['users'] ?? []) as $person)
+                            <label style="font-weight:600;"><input type="radio" name="recipient_ids[]" value="{{ $person['id'] ?? '' }}" required> {{ $person['name'] ?? 'Person' }}</label>
+                        @empty
+                            <p>No saved contacts yet. Open a chat first.</p>
+                        @endforelse
+                    </div>
+                    <label for="mai-message-when">Date and time</label>
+                    <input id="mai-message-when" type="datetime-local" name="schedule_at" required>
+                    <button type="submit">Schedule</button>
+                </form>
+            @elseif($pane === 'schedule' && !empty($announce))
+                <form class="mai-post" method="POST" action="{{ route('whatsapp.mai.announcements.store') }}">
+                    @csrf
+                    <h2 style="margin:8px 0 0;">Schedule Post</h2>
                     <input type="hidden" name="send_mode" value="schedule">
                     <input type="hidden" name="send_whatsapp" value="1">
                     <input type="hidden" name="audience" id="mai-audience" value="people">
@@ -1408,9 +1445,11 @@ try {
                 </script>
             @elseif($pane === 'scheduled')
                 <div class="mai-post">
+                    <h2 style="margin:8px 0 12px;">Multiple schedules</h2>
                     @forelse(($scheduledPosts ?? []) as $post)
                         <article class="mai-card">
                             <h3>{{ $post->subject ?: 'Post' }}</h3>
+                            <p>{{ \Illuminate\Support\Str::limit(trim(strip_tags((string) $post->body)), 120) }}</p>
                             <p>{{ $post->scheduled_for ? $post->scheduled_for->format('j M Y, H:i') : 'Waiting' }}</p>
                             <form method="POST" action="{{ route('whatsapp.mai.announcements.cancel', $post->id) }}">
                                 @csrf
@@ -1418,7 +1457,7 @@ try {
                             </form>
                         </article>
                     @empty
-                        <div class="chats-empty"><strong>Nothing waiting</strong>Schedule a post and it will show up here until it goes out.</div>
+                        <div class="chats-empty"><strong>Nothing waiting</strong>Schedule a message or a post. Each one stays here until it goes out, and you can keep more than one.</div>
                     @endforelse
                 </div>
             @elseif(!empty($announce))
@@ -1499,6 +1538,9 @@ try {
             <form method="POST" id="threadAi" action="">@csrf<button type="submit">AI</button></form>
             <form method="POST" id="threadHuman" action="">@csrf<button type="submit">Human</button></form>
             <a class="announce-btn" href="{{ route($hubRoute, ['pane' => 'announcements']) }}">Announcements</a>
+            @if(!empty($personalHub))
+                <a class="announce-btn" href="{{ route($hubRoute, ['pane' => 'schedules']) }}">Schedule</a>
+            @endif
         </div>
     </header>
     <div class="chat-live" id="chatLive">Could not refresh. <button type="button" id="chatRetry">Retry</button></div>
@@ -2106,17 +2148,30 @@ window.addEventListener('pageshow', function (event) {
         var form = event.target;
         if (!form || (form.id !== 'threadAi' && form.id !== 'threadHuman')) return;
         event.preventDefault();
-        var data = new FormData(form);
-        fetch(form.getAttribute('action'), {
-            method: 'POST',
-            body: data,
-            credentials: 'same-origin',
-            headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': csrfToken() }
-        }).then(function (response) {
-            return response.json().then(function (payload) { payload._ok = response.ok; return payload; }).catch(function () { return { _ok: false }; });
-        }).then(function (payload) {
+        function sendMode(retried) {
+            var data = new FormData(form);
+            if (typeof data.set === 'function') data.set('_token', csrfToken());
+            return fetch(form.getAttribute('action'), {
+                method: 'POST',
+                body: data,
+                credentials: 'same-origin',
+                headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': csrfToken() }
+            }).then(function (response) {
+                return response.json().then(function (payload) {
+                    payload._ok = response.ok && payload.ok !== false;
+                    payload._status = response.status;
+                    return payload;
+                }).catch(function () { return { _ok: false, _status: response.status }; });
+            }).then(function (payload) {
+                if (payload && payload._status === 419 && !retried && typeof refreshCsrf === 'function') {
+                    return refreshCsrf().then(function () { return sendMode(true); });
+                }
+                return payload;
+            });
+        }
+        sendMode(false).then(function (payload) {
             if (!payload || !payload._ok) {
-                window.alert((payload && payload.error) || 'That mode could not be changed.');
+                window.alert((payload && (payload.error || payload.message)) || 'That mode could not be changed.');
                 return;
             }
             var aiOn = payload.mode === 'AI';

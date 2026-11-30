@@ -461,7 +461,7 @@ class WhatsAppHubController extends Controller
         }
         $canReply = $personal ? true : $this->canAny(['whatsapp.reply', 'whatsapp.manage']);
         $pane = (string) $request->get('pane', 'chats');
-        if (! in_array($pane, ['chats', 'updates', 'calls', 'media', 'more', 'announcements', 'schedule', 'scheduled', 'help', 'briefing', 'apps', 'speech'], true)) {
+        if (! in_array($pane, ['chats', 'updates', 'calls', 'media', 'more', 'announcements', 'schedules', 'schedule', 'schedule-message', 'scheduled', 'help', 'briefing', 'apps', 'speech'], true)) {
             $pane = 'chats';
         }
         $calls = collect();
@@ -544,7 +544,7 @@ class WhatsAppHubController extends Controller
         $syncStatus = ($personal && Schema::hasColumn('mai_sessions', 'history_ready'))
             ? app(\App\Services\Mai\MaiSync::class)->view($personal->fresh() ?: $personal)
             : null;
-        $announce = ($personal && in_array($pane, ['announcements', 'schedule'], true))
+        $announce = ($personal && in_array($pane, ['announcements', 'schedule', 'schedule-message'], true))
             ? app(\App\Http\Controllers\AnnouncementManagerController::class)->composeState($request)
             : null;
         $scheduledPosts = collect();
@@ -3371,11 +3371,27 @@ class WhatsAppHubController extends Controller
 
     public function takeover($id)
     {
-        $conversation = WhatsAppConversation::findOrFail($id);
+        $context = app(\App\Services\Cloud\CloudTenantContext::class);
+        $conversation = $context->withoutIsolation(function () use ($id) {
+            return WhatsAppConversation::find($id);
+        });
+        $json = request()->expectsJson() || request()->ajax();
+        if (! $conversation) {
+            if ($json) {
+                return response()->json(['ok' => false, 'error' => 'That chat is not open.'], 404);
+            }
+            abort(404);
+        }
         if (! $this->ownsMaiChat($conversation) && ($deny = $this->denyUnless(['whatsapp.takeover', 'whatsapp.manage']))) {
+            if ($json) {
+                return response()->json(['ok' => false, 'error' => 'That mode could not be changed.'], 403);
+            }
+
             return $deny;
         }
-        $this->conversations->takeover($conversation, Auth::id());
+        $context->withoutIsolation(function () use ($conversation) {
+            $this->conversations->takeover($conversation, Auth::id());
+        });
         if (request()->expectsJson() || request()->ajax()) {
             return response()->json(['ok' => true, 'mode' => 'HUMAN']);
         }

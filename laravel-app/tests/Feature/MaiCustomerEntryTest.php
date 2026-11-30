@@ -549,6 +549,12 @@ class MaiCustomerEntryTest extends TestCase
         $page->assertOk();
         $page->assertSee('Schedule Post');
         $page->assertSee('/whatsapp-mai/announcements');
+        $menu = $this->get('/whatsapp-mai/inbox?pane=schedules');
+        $menu->assertOk();
+        $menu->assertSee('Schedule a message');
+        $menu->assertSee('Schedule a post');
+        $menu->assertSee('Multiple schedules');
+        $this->get('/whatsapp-mai/inbox?pane=schedule-message')->assertOk()->assertSee('Schedule a message');
 
         $sent = $this->actingAs($user)->withSession(['whatsapp_chats_only' => 1])->post('/whatsapp-mai/inbox/group', [
             'jid' => '120363000@g.us',
@@ -677,6 +683,50 @@ class MaiCustomerEntryTest extends TestCase
         $this->actingAs($user)->post('/whatsapp-mai/announcements/'.$waiting->id.'/cancel')
             ->assertRedirect(route('whatsapp.mai.inbox', ['pane' => 'scheduled']));
         $this->assertSame('deleted', $waiting->fresh()->status);
+    }
+
+    public function test_a_personal_chat_can_switch_to_ai_without_a_company()
+    {
+        $user = $this->person('Faye', '250780000821');
+        $this->script(['status' => 'CONNECTED', 'phone' => '250780000821']);
+        $this->actingAs($user);
+        $this->get('/whatsapp-mai/inbox')->assertOk();
+        $session = MaiSession::where('user_id', $user->id)->first();
+        $this->assertNotNull($session);
+        $contact = new WhatsAppContact();
+        $contact->normalized_phone = '250788000821';
+        $contact->display_phone = '+250788000821';
+        $contact->wa_name = 'Neighbor';
+        $contact->save();
+        $chat = new WhatsAppConversation();
+        $chat->contact_id = $contact->id;
+        $chat->mai_session_id = $session->id;
+        $chat->mode = 'HUMAN';
+        $chat->status = 'OPEN';
+        $chat->save();
+        Schema::table('whatsapp_conversations', function (Blueprint $table) {
+            $table->unsignedInteger('cloud_tenant_id')->nullable();
+            $table->unsignedInteger('assigned_user_id')->nullable();
+        });
+        \App\Services\Cloud\CloudTenantColumns::forget();
+        Schema::create('whatsapp_conversation_events', function (Blueprint $table) {
+            $table->bigIncrements('id');
+            $table->unsignedBigInteger('conversation_id');
+            $table->string('type', 64);
+            $table->text('body')->nullable();
+            $table->unsignedInteger('actor_user_id')->nullable();
+            $table->timestamps();
+        });
+
+        $this->postJson('/whatsapp-mai/inbox/'.$chat->id.'/ai')
+            ->assertOk()
+            ->assertJsonPath('mode', 'AI');
+        $this->assertSame('AI', \DB::table('whatsapp_conversations')->where('id', $chat->id)->value('mode'));
+
+        $this->postJson('/whatsapp-mai/inbox/'.$chat->id.'/human')
+            ->assertOk()
+            ->assertJsonPath('mode', 'HUMAN');
+        $this->assertSame('HUMAN', \DB::table('whatsapp_conversations')->where('id', $chat->id)->value('mode'));
     }
 
     protected function person($name, $phone)
