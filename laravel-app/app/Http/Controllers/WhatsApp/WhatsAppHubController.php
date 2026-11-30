@@ -340,9 +340,22 @@ class WhatsAppHubController extends Controller
                 $personal->save();
             }
             if (! $request->get('poll')) {
-                try {
-                    app(\App\Services\Mai\MaiSync::class)->pull($personal->fresh() ?: $personal);
-                } catch (\Throwable $e) {
+                $fresh = $personal->fresh() ?: $personal;
+                $firstOpen = \Illuminate\Support\Facades\Schema::hasColumn('mai_sessions', 'history_ready') && ! $fresh->history_ready;
+                $gate = 'mai.page.sync.'.$fresh->id;
+                if ($firstOpen && ! \Illuminate\Support\Facades\Cache::has($gate)) {
+                    \Illuminate\Support\Facades\Cache::put($gate, 1, now()->addHours(6));
+                    app()->terminating(function () use ($fresh) {
+                        $phone = $fresh->phone_number ?: $fresh->expected_phone;
+                        try {
+                            app(\App\Services\Cloud\MaiWhatsAppEngine::class)->retrySync($phone);
+                        } catch (\Throwable $e) {
+                        }
+                        try {
+                            app(\App\Services\Mai\MaiSync::class)->pull($fresh);
+                        } catch (\Throwable $e) {
+                        }
+                    });
                 }
             }
         }
@@ -360,14 +373,6 @@ class WhatsAppHubController extends Controller
                 try {
                     app(\App\Services\Mai\MaiSync::class)->pull($personal->fresh() ?: $personal);
                 } catch (\Throwable $e) {
-                }
-                $gate = 'mai.sync.heavy.'.$personal->id;
-                if (! \Illuminate\Support\Facades\Cache::has($gate)) {
-                    \Illuminate\Support\Facades\Cache::put($gate, 1, now()->addSeconds(12));
-                    try {
-                        app(\App\Services\Mai\PersonalHub::class)->sync($personal->fresh() ?: $personal, false);
-                    } catch (\Throwable $e) {
-                    }
                 }
             }
             if ($request->get('names')) {

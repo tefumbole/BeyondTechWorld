@@ -1060,7 +1060,6 @@ async function startSocketNow(id, expected) {
       keepAddressBookFresh(entry, sock, dir)
       watchRecentTyping(entry)
       if (!entry.lidScan) attachLids(entry).catch(() => {})
-      scheduleInboxSync(entry, sock, dir, id)
       emit(entry, { event_id: 'open-' + Date.now(), kind: 'status', status: 'CONNECTED', phone: entry.phone || '' })
       if (entry.expected && !samePhone(entry.expected, entry.phone)) {
         entry.status = 'ERROR'
