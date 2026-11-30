@@ -58,7 +58,7 @@
         <button type="button" class="text-btn" id="show-signin">Sign in</button>
     </div>
 
-    <section id="step-phone">
+    <section id="step-phone" @if(($start ?? 'signin') === 'signin') hidden @endif>
         <h1>Verify phone number</h1>
         <p class="hint">Enter the WhatsApp number. We send a code there, then you type it below.</p>
         <div class="card">
@@ -111,7 +111,7 @@
     </section>
 
     <section id="step-link" hidden>
-        <h1>Link WhatsApp</h1>
+        <h1>Link a device</h1>
         <div class="choices" id="link-choices">
             <button type="button" class="gold" id="link-code">Link with code</button>
             <button type="button" class="line" id="link-qr">Scan QR</button>
@@ -125,20 +125,21 @@
         <p class="bad" id="link-error" hidden></p>
     </section>
 
-    <section id="step-signin" hidden>
-        <button type="button" class="text-btn" data-back="step-phone">Back</button>
+    <section id="step-signin" @if(($start ?? 'signin') !== 'signin') hidden @endif>
         <h1>Sign in</h1>
-        <p class="hint">Use the phone and password for Whats MAI. This does not open the rest of Beyond.</p>
+        <p class="hint">Enter your phone number and password.</p>
         <div class="card">
+            <label for="signin-phone">Phone number</label>
             <div class="phone-row">
                 <button type="button" class="dial-btn" id="signin-dial-btn">🇨🇲 +237</button>
-                <input id="signin-phone" inputmode="tel" autocomplete="tel" placeholder="6 75 32 17 39" aria-label="Sign-in phone number">
+                <input id="signin-phone" inputmode="tel" autocomplete="tel" placeholder="6 75 32 17 39" aria-label="Phone number">
             </div>
             <div class="field">
                 <label for="signin-password">Password</label>
                 <input id="signin-password" type="password" autocomplete="current-password">
             </div>
             <button type="button" class="gold" id="signin-go">Sign in</button>
+            <button type="button" class="line" id="show-signup">Signup</button>
             <p class="bad" id="signin-error" hidden></p>
         </div>
     </section>
@@ -375,6 +376,8 @@
                 return;
             }
             if (json && json.csrf) csrf = json.csrf;
+            var meta = document.querySelector('meta[name="csrf-token"]');
+            if (meta && json && json.csrf) meta.setAttribute('content', json.csrf);
             show('step-link');
         });
     };
@@ -465,6 +468,8 @@
         });
     };
     document.getElementById('show-signin').onclick = function () { show('step-signin'); };
+    var openSignup = document.getElementById('show-signup');
+    if (openSignup) openSignup.onclick = function () { show('step-phone'); };
     var backs = document.querySelectorAll('[data-back]');
     for (var k = 0; k < backs.length; k++) {
         backs[k].onclick = function () { show(this.getAttribute('data-back')); };

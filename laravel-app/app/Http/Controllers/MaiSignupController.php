@@ -19,11 +19,12 @@ use Illuminate\Support\Facades\Schema;
  */
 class MaiSignupController extends Controller
 {
-    public function show()
+    public function show(Request $request)
     {
         return response()
             ->view('cloud.portal.mai_signup', [
                 'countries' => CountryDialCodes::picker(),
+                'start' => $request->filled('signup') ? 'phone' : 'signin',
             ])
             ->header('Cache-Control', 'no-store, no-cache, must-revalidate');
     }
@@ -62,10 +63,6 @@ class MaiSignupController extends Controller
             $phone = app(CloudSignupOtp::class)->verify($phone, $request->input('code'));
         } catch (\Exception $e) {
             return $this->fail($e->getMessage());
-        }
-        $existing = app(CloudOnboardingService::class)->accountForPhone($phone);
-        if ($existing && ! $this->maiPerson($existing) && ! $this->protectedAccount($existing)) {
-            $this->enter($request, $existing, true);
         }
 
         return response()->json(['verified' => true, 'phone' => $phone]);
@@ -125,8 +122,13 @@ class MaiSignupController extends Controller
             return $this->fail('This number uses the Beyond sign-in.');
         }
         $this->enter($request, $user, ! $this->maiPerson($user));
+        $kind = app(\App\Services\Mai\MaiEntry::class)->kind($user->fresh() ?: $user);
 
-        return response()->json(['redirect' => route('whatsapp.mai.home')]);
+        return response()->json([
+            'redirect' => ($kind === 'inbox' || $kind === 'reconnect')
+                ? route('whatsapp.mai.inbox')
+                : route('whatsapp.mai.home'),
+        ]);
     }
 
     protected function enter(Request $request, $user, $keepRole = false)

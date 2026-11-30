@@ -116,7 +116,7 @@ class CloudPortalController extends Controller
             return $this->maiEntry();
         }
 
-        return app(\App\Http\Controllers\MaiSignupController::class)->show();
+        return app(\App\Http\Controllers\MaiSignupController::class)->show($request);
     }
 
     public function whatsappMaiOpen(Request $request)
@@ -125,7 +125,7 @@ class CloudPortalController extends Controller
             return $this->maiEntry();
         }
 
-        return app(\App\Http\Controllers\MaiSignupController::class)->show();
+        return app(\App\Http\Controllers\MaiSignupController::class)->show($request);
     }
 
     public function whatsappMaiJoin(Request $request)

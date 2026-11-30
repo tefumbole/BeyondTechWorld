@@ -204,7 +204,7 @@ class MaiSignupTest extends TestCase
         $verified->assertOk()->assertJsonPath('verified', true);
         $this->assertArrayNotHasKey('redirect', $verified->json());
 
-        $this->assertAuthenticatedAs($user);
+        $this->assertGuest();
         $fresh = $user->fresh();
         $this->assertSame(19, (int) $fresh->role_id);
         $this->assertTrue(Hash::check('keep-me', $fresh->password));
