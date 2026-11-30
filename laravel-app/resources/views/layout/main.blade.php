@@ -1092,7 +1092,19 @@
                                 </ul>
                             </li>
                         @endif
+                        @php
+                            $properties_view = DB::table('permissions')->where('name', 'properties.view')->first();
+                            $properties_menu_active = $role && in_array((int) $role->id, [1, 2], true);
+                            if (! $properties_menu_active && $properties_view && $role) {
+                                $properties_menu_active = DB::table('role_has_permissions')->where([
+                                    ['permission_id', $properties_view->id],
+                                    ['role_id', $role->id],
+                                ])->first();
+                            }
+                        @endphp
+                        @if($properties_menu_active)
                         <li data-nav-key="properties"><a href="{{ route('property.index') }}" data-nav-key="properties"> <i class="fa fa-building"></i><span>Properties</span></a></li>
+                        @endif
                         <?php
                         $wealth_view = DB::table('permissions')->where('name', 'wealth.view')->first();
                         $expenses_index_perm = DB::table('permissions')->where('name', 'expenses-index')->first();
@@ -1445,6 +1457,7 @@
                                         </li>
                                     @endif
 
+                                    @if($internship_module_active || $internship_supervise_active)
                                     <li id="supervisor-list-menu"><a href="{{ route('internship.supervisors') }}">Supervisor List</a>
                                         @if(!empty($user_add_permission_active))
                                             <ul class="people-sub">
@@ -1458,6 +1471,7 @@
                                             <li id="intern-create-menu"><a href="{{ route('internship.enrol.create') }}">Add Intern</a></li>
                                         </ul>
                                     </li>
+                                    @endif
 
                                     @if($biller_index_permission_active)
                                         <li id="biller-list-menu"><a href="{{route('biller.index')}}">{{trans('file.Biller List')}}</a>
