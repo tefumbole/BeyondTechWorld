@@ -720,6 +720,29 @@ function rememberTyping(entry, chatId, person, kind) {
   note(entry, { kind: 'presence', jid: String(chatId || ''), phone, presence: active ? kind : 'paused' })
 }
 
+function scheduleInboxSync(entry, sock, dir, id) {
+  if (!entry || entry.inboxSyncTimer) return
+  entry.inboxSyncTimer = setTimeout(() => {
+    entry.inboxSyncTimer = null
+    if (!sock || entry.sock !== sock || entry.status !== 'CONNECTED') return
+    pullAddressBook(entry, sock, dir)
+    pullReadState(entry, sock, dir)
+    if ((entry.recoverChats || entry.pendingHistory) && !entry.historyAsked && typeof sock.resyncAppState === 'function') {
+      entry.historyAsked = true
+      sock.resyncAppState(['critical_block', 'critical_unblock_low', 'regular_high', 'regular_low', 'regular'], true)
+        .then(() => {
+          console.error('mai chats ' + id + ' ' + Object.keys(entry.chats || {}).length)
+        })
+        .catch((error) => {
+          const message = error && error.message ? String(error.message) : 'sync failed'
+          note(entry, { kind: 'history', phase: 'failed' })
+          console.error('mai chat sync ' + message.slice(0, 140))
+        })
+    }
+  }, 4000)
+  if (typeof entry.inboxSyncTimer.unref === 'function') entry.inboxSyncTimer.unref()
+}
+
 function pullAddressBook(entry, sock, dir) {
   if (!sock || typeof sock.resyncAppState !== 'function' || entry.bookAsked) return
   entry.bookAsked = true
@@ -845,18 +868,7 @@ async function startSocketNow(id, expected) {
   if (registered) hydrateTail(entry)
   const historyOpen = !historyIsComplete(dir)
   entry.recoverChats = savedChats === 0 || (registered && historyOpen)
-  if (entry.recoverChats && state.creds) {
-    if (Array.isArray(state.creds.processedHistoryMessages) && state.creds.processedHistoryMessages.length) {
-      state.creds.processedHistoryMessages = []
-    }
-    state.creds.accountSyncCounter = 0
-    await saveCreds()
-    fs.readdirSync(dir).forEach((file) => {
-      if (file.indexOf('app-state-sync-version-') === 0) {
-        fs.rmSync(path.join(dir, file), { force: true })
-      }
-    })
-  }
+  entry.pendingHistory = (shouldSyncFullHistory(entry.registered, historyIsComplete(dir)) && !entry.scanned) || !!entry.justLinked
   const version = await clientVersion()
   if (!entry.chats) entry.chats = {}
   if (expected) entry.expected = expected
@@ -878,7 +890,7 @@ async function startSocketNow(id, expected) {
     printQRInTerminal: false,
     browser: Browsers.ubuntu('Chrome'),
     qrTimeout: 60000,
-    syncFullHistory: (shouldSyncFullHistory(entry.registered, historyIsComplete(dir)) && !entry.scanned) || !!entry.justLinked,
+    syncFullHistory: false,
     markOnlineOnConnect: false,
     getMessage: async (key) => {
       const id = key && key.id ? String(key.id) : ''
@@ -1045,23 +1057,10 @@ async function startSocketNow(id, expected) {
         entry.syncNoted = true
         note(entry, { kind: 'history', phase: 'started' })
       }
-      pullAddressBook(entry, sock, dir)
       keepAddressBookFresh(entry, sock, dir)
-      pullReadState(entry, sock, dir)
       watchRecentTyping(entry)
       if (!entry.lidScan) attachLids(entry).catch(() => {})
-      if (entry.recoverChats && !entry.historyAsked && typeof sock.resyncAppState === 'function') {
-        entry.historyAsked = true
-        sock.resyncAppState(['critical_block', 'critical_unblock_low', 'regular_high', 'regular_low', 'regular'], true)
-          .then(() => {
-            console.error('mai chats ' + id + ' ' + Object.keys(entry.chats || {}).length)
-          })
-          .catch((error) => {
-            const message = error && error.message ? String(error.message) : 'sync failed'
-            note(entry, { kind: 'history', phase: 'failed' })
-            console.error('mai chat sync ' + message.slice(0, 140))
-          })
-      }
+      scheduleInboxSync(entry, sock, dir, id)
       emit(entry, { event_id: 'open-' + Date.now(), kind: 'status', status: 'CONNECTED', phone: entry.phone || '' })
       if (entry.expected && !samePhone(entry.expected, entry.phone)) {
         entry.status = 'ERROR'
@@ -1191,7 +1190,7 @@ async function forceQr(id) {
   const expected = id.indexOf('p') === 0 ? id.slice(1) : ''
   const existing = sessions.get(id)
   if (existing) existing.wantPair = ''
-  if (existing && (existing.status === 'CONNECTED' || existing.scanned)) {
+  if (existing && (existing.status === 'CONNECTED' || existing.status === 'CONNECTING' || existing.scanned || existing.justLinked)) {
     return publicState(existing, true)
   }
   if (existing && existing.qr && existing.qrAt && (Date.now() - existing.qrAt) < 60000) {

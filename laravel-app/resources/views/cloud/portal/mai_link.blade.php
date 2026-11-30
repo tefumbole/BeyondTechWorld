@@ -448,7 +448,7 @@
             })
             .then(function (data) {
                 paint(data);
-                if (mode === 'qr' && shownAt && Date.now() - shownAt >= QR_LIFE && !(data && (data.status === 'CONNECTED' || data.redirect || data.signin))) {
+                if (mode === 'qr' && shownAt && Date.now() - shownAt >= QR_LIFE && !(data && (data.status === 'CONNECTED' || data.status === 'CONNECTING' || data.redirect || data.signin))) {
                     refreshQr();
                 }
             })

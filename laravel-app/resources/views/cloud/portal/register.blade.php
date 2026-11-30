@@ -950,6 +950,21 @@
                 }
             }
         }
+        function watchMaiLink() {
+            if (maiLinkTimer) clearInterval(maiLinkTimer);
+            maiLinkTimer = setInterval(function () {
+                fetch('{{ route('whatsapp.mai.begin.status') }}', { headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' })
+                    .then(function (response) { return response.json(); })
+                    .then(function (json) {
+                        paintMaiQr(json);
+                        if (maiMode === 'qr' && maiQrShownAt && Date.now() - maiQrShownAt >= QR_LIFE && !(json && (json.status === 'CONNECTED' || json.status === 'CONNECTING' || json.redirect))) {
+                            var refresh = document.getElementById('mai-qr-refresh');
+                            if (refresh && !refresh.disabled) refresh.click();
+                        }
+                    })
+                    .catch(function () {});
+            }, 1000);
+        }
         function beginMaiLink(forceQr) {
             show(8);
             if (!forceQr) {
@@ -974,20 +989,8 @@
                     return;
                 }
                 paintMaiQr(json);
-                if (maiLinkTimer) clearInterval(maiLinkTimer);
+                watchMaiLink();
                 if (maiQrClock) clearInterval(maiQrClock);
-                maiLinkTimer = setInterval(function () {
-                    fetch('{{ route('whatsapp.mai.begin.status') }}', { headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' })
-                        .then(function (response) { return response.json(); })
-                        .then(function (json) {
-                            paintMaiQr(json);
-                            if (maiMode === 'qr' && maiQrShownAt && Date.now() - maiQrShownAt >= QR_LIFE && !(json && (json.status === 'CONNECTED' || json.redirect))) {
-                                var refresh = document.getElementById('mai-qr-refresh');
-                                if (refresh && !refresh.disabled) refresh.click();
-                            }
-                        })
-                        .catch(function () {});
-                }, 1000);
                 maiQrClock = setInterval(paintMaiQrTimer, 1000);
             });
         }
@@ -1016,6 +1019,7 @@
                     return;
                 }
                 paintMaiQr(json);
+                watchMaiLink();
             });
         };
         var maiToLink = document.getElementById('mai-to-link');
