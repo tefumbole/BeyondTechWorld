@@ -77,7 +77,7 @@
         .an-topbar nav a { min-height: 40px; display: inline-flex; align-items: center; }
         .an-compose .an-field,
         .an-field,
-        .an-compose textarea.an-field { font-size: 16px; }
+        .an-compose textarea.an-field { font-size: 16px; min-height: 44px; }
         .an-compose textarea.an-field { min-height: 160px; }
         #an-template-pick,
         .an-rsearch,
@@ -105,7 +105,7 @@
     }
 </style>
 
-        <form method="POST" action="{{ route('announcements.store') }}" enctype="multipart/form-data" id="an-form">
+        <form method="POST" action="{{ !empty($clientBook) ? route('whatsapp.mai.announcements.store') : route('announcements.store') }}" enctype="multipart/form-data" id="an-form">
             @csrf
             <input type="hidden" name="cloned_from_id" value="{{ $clone['cloned_from_id'] ?? '' }}">
             <input type="hidden" name="template_name" id="an-template-name" value="">
@@ -117,6 +117,7 @@
                 <div class="an-page-card">
                     <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap" style="gap:8px;">
                         <h5 class="mb-0" style="color:#0b3f90;font-weight:700;">Message</h5>
+                        @if(empty($clientBook))
                         <div>
                             <label class="an-label mb-0">Template</label>
                             <select class="an-field" id="an-template-pick" style="min-width:180px;">
@@ -132,9 +133,11 @@
                                 @endforeach
                             </select>
                         </div>
+                        @endif
                     </div>
 
                     <div class="row">
+                        @if(empty($clientBook))
                         <div class="col-md-4 form-group">
                             <label class="an-label">Category</label>
                             <select name="category_id" class="an-field" id="an-category">
@@ -144,8 +147,9 @@
                                 @endforeach
                             </select>
                         </div>
-                        <div class="col-md-8 form-group">
-                            <label class="an-label">Internal subject</label>
+                        @endif
+                        <div class="{{ empty($clientBook) ? 'col-md-8' : 'col-12' }} form-group">
+                            <label class="an-label">{{ empty($clientBook) ? 'Internal subject' : 'Title' }}</label>
                             <input type="text" name="subject" class="an-field" required placeholder="Internal tracking title" value="{{ old('subject', $clone['subject'] ?? '') }}">
                         </div>
                     </div>
@@ -163,13 +167,15 @@
                                 <span class="an-ph" data-token="{{ $tok }}">{{ $tok }}</span>
                             @endforeach
                         </div>
+                        @if(empty($clientBook))
                         <div id="an-school-note" class="an-info" style="display:none;">
                             This school letter fills {Parent}, {Student}, and {Class} for each person.
                             Parent is the customer name, Student is the company name, and Class is the city.
                             A name written as Parent | Student | Class is read the same way.
                             The filled letter is attached, so you can send the message as it is. Open Preview to check each student.
                         </div>
-                        <textarea name="body" id="an-body" class="an-field" rows="8" required placeholder="Dear {name},">{{ old('body', $clone['body'] ?? "Dear {name},\n\n") }}</textarea>
+                        @endif
+                        <textarea name="body" id="an-body" class="an-field" rows="8" required placeholder="{{ empty($clientBook) ? 'Dear {name},' : 'Write the message' }}">{{ old('body', $clone['body'] ?? (empty($clientBook) ? "Dear {name},\n\n" : '')) }}</textarea>
                     </div>
 
                     <div class="form-group mb-0" id="an-sendto">
@@ -322,11 +328,13 @@
                             <div class="an-send-opt" data-mode="schedule"><i class="dripicons-clock"></i> Schedule for later</div>
                             <input type="datetime-local" name="schedule_at" id="an-schedule-at" class="an-field d-none mt-2">
                         </div>
+                        @if(empty($clientBook))
                         <div class="mt-3">
                             <label class="an-label">Reminders</label>
                             <div id="an-reminders"></div>
                             <button type="button" class="an-btn-outline mt-1" id="an-add-reminder">+ Add reminder</button>
                         </div>
+                        @endif
                         @if(empty($clientBook))
                         <div class="mt-3">
                             <label class="d-flex align-items-center" style="gap:8px;">
@@ -735,7 +743,8 @@ window.AN_PRESELECT = @json([
         });
     });
 
-    document.getElementById('an-add-reminder').addEventListener('click', function () {
+    var reminderBtn = document.getElementById('an-add-reminder');
+    if (reminderBtn) reminderBtn.addEventListener('click', function () {
         var box = document.getElementById('an-reminders');
         var row = document.createElement('div');
         row.className = 'd-flex mb-2';
@@ -781,7 +790,8 @@ window.AN_PRESELECT = @json([
         if (was !== !!window.AN_SCHOOL && typeof refreshRecipients === 'function') refreshRecipients();
         if (typeof paintSample === 'function') paintSample();
     }
-    document.getElementById('an-template-pick').addEventListener('change', function () {
+    var templatePick = document.getElementById('an-template-pick');
+    if (templatePick) templatePick.addEventListener('change', function () {
         var opt = this.options[this.selectedIndex];
         if (!opt || !opt.value) {
             syncSchoolMode();

@@ -75,7 +75,13 @@ class AnnouncementService
 
     public function resolvePeople(array $ids)
     {
-        $people = $this->people->resolveDirectoryPeople($ids);
+        $ids = array_values(array_filter($ids, function ($id) {
+            return (string) $id !== '';
+        }));
+        $onlyPhone = $ids !== [] && count(array_filter($ids, function ($id) {
+            return strpos((string) $id, 'wa:') === 0;
+        })) === count($ids);
+        $people = $onlyPhone ? [] : $this->people->resolveDirectoryPeople($ids);
         $found = [];
         foreach ($people as $person) {
             if (is_array($person) && isset($person['id'])) {

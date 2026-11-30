@@ -560,6 +560,9 @@ Route::post('/whatsapp-mai/inbox/{id}/messages/{message}/translate', 'WhatsApp\W
 Route::post('/whatsapp-mai/inbox/{id}/ai', 'WhatsApp\WhatsAppAssistantController@enableAi')->name('whatsapp.mai.inbox.ai');
 Route::post('/whatsapp-mai/inbox/{id}/human', 'WhatsApp\WhatsAppHubController@takeover')->name('whatsapp.mai.inbox.human');
 Route::post('/whatsapp-mai/inbox/{id}/reply', 'WhatsApp\WhatsAppHubController@chatsReply')->name('whatsapp.mai.inbox.reply');
+Route::post('/whatsapp-mai/inbox/group', 'WhatsApp\WhatsAppHubController@chatsGroupReply')->name('whatsapp.mai.inbox.group');
+Route::post('/whatsapp-mai/announcements', 'AnnouncementManagerController@store')->name('whatsapp.mai.announcements.store');
+Route::post('/whatsapp-mai/announcements/{id}/cancel', 'AnnouncementManagerController@cancel')->name('whatsapp.mai.announcements.cancel');
 Route::get('/whatsapp-mai/dashboard', 'MaiWhatsAppController@account')->name('whatsapp.mai.account');
 Route::get('/whatsapp-mai/sw.js', 'CloudPortalController@whatsappMaiWorker')->name('whatsapp.mai.worker');
 Route::get('/whatsapp-mai/release', 'CloudPortalController@whatsappMaiRelease')->name('whatsapp.mai.release');

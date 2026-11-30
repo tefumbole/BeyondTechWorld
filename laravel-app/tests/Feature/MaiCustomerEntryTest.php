@@ -130,7 +130,7 @@ class MaiCustomerEntryTest extends TestCase
         $this->assertFalse((bool) config('cloud.mai_customer.api_sending'));
         $this->get('/whatsapp-mai/inbox?pane=speech')->assertOk()->assertSee('Translation');
         $this->get('/whatsapp-mai/inbox?pane=briefing')->assertOk()->assertSee('AI Brief');
-        $this->get('/whatsapp-mai/inbox?pane=announcements')->assertOk()->assertSee('Announcements');
+        $this->get('/whatsapp-mai/inbox?pane=announcements')->assertOk()->assertSee('Announcements')->assertSee('Schedule Post')->assertSee('Scheduled');
         $this->get('/whatsapp-mai/dashboard')->assertOk()->assertSee('Your dashboard')->assertSee('Ada')->assertDontSee('Operator dashboard');
     }
 
@@ -537,6 +537,146 @@ class MaiCustomerEntryTest extends TestCase
         $this->assertContains('POST /sessions/p250780000711/send', $this->calls);
         $page = $this->actingAs($user)->get('/whatsapp-mai/inbox?chat='.$chat->id);
         $page->assertOk()->assertSee('/whatsapp-mai/inbox/'.$chat->id.'/reply', false);
+    }
+
+    public function test_a_linked_group_and_a_scheduled_post_stay_on_the_phone()
+    {
+        $user = $this->person('Nia', '250780000811');
+        $this->script(['status' => 'CONNECTED', 'phone' => '250780000811', 'success' => true, 'id' => 'g1']);
+        $this->actingAs($user);
+        $this->get('/whatsapp-mai/inbox')->assertOk();
+        $page = $this->get('/whatsapp-mai/inbox?pane=schedule');
+        $page->assertOk();
+        $page->assertSee('Schedule Post');
+        $page->assertSee('/whatsapp-mai/announcements');
+
+        $sent = $this->actingAs($user)->withSession(['whatsapp_chats_only' => 1])->post('/whatsapp-mai/inbox/group', [
+            'jid' => '120363000@g.us',
+            'body' => 'Hello group',
+            'send_token' => 'gtoken1',
+        ]);
+        $sent->assertOk()->assertJsonPath('ok', true);
+        $this->assertContains('POST /sessions/p250780000811/send', $this->calls);
+
+        if (! Schema::hasTable('roles')) {
+            Schema::create('roles', function (Blueprint $table) {
+                $table->increments('id');
+                $table->string('name');
+                $table->string('guard_name')->default('web');
+                $table->timestamps();
+            });
+            \Illuminate\Support\Facades\DB::table('roles')->insert([
+                'id' => 5,
+                'name' => 'Customer',
+                'guard_name' => 'web',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+        if (! Schema::hasTable('permissions')) {
+            Schema::create('permissions', function (Blueprint $table) {
+                $table->increments('id');
+                $table->string('name');
+                $table->string('guard_name')->default('web');
+                $table->timestamps();
+            });
+        }
+        if (! Schema::hasTable('role_has_permissions')) {
+            Schema::create('role_has_permissions', function (Blueprint $table) {
+                $table->unsignedInteger('permission_id');
+                $table->unsignedInteger('role_id');
+            });
+        }
+        if (! Schema::hasTable('letters')) {
+            Schema::create('letters', function (Blueprint $table) {
+                $table->increments('id');
+                $table->string('reference')->nullable();
+            });
+        }
+        if (! Schema::hasTable('wa_announcement_settings')) {
+        Schema::create('wa_announcement_settings', function (Blueprint $table) {
+            $table->increments('id');
+            $table->string('company_name')->nullable();
+            $table->string('default_header')->nullable();
+            $table->string('serial_prefix')->nullable();
+            $table->unsignedInteger('next_serial')->default(1);
+            $table->unsignedTinyInteger('serial_padding')->default(4);
+            $table->string('timezone')->nullable();
+            $table->string('timezone_offset', 10)->nullable();
+            $table->timestamps();
+        });
+        }
+        if (! Schema::hasTable('wa_announcements')) {
+        Schema::create('wa_announcements', function (Blueprint $table) {
+            $table->uuid('id')->primary();
+            $table->string('reference')->nullable();
+            $table->string('subject');
+            $table->string('header')->nullable();
+            $table->longText('body')->nullable();
+            $table->string('footer')->nullable();
+            $table->unsignedInteger('category_id')->nullable();
+            $table->string('status', 30)->default('draft');
+            $table->string('whatsapp_status', 30)->default('draft');
+            $table->boolean('send_whatsapp')->default(true);
+            $table->boolean('send_sms')->default(false);
+            $table->boolean('personalized')->default(false);
+            $table->boolean('broadcast')->default(false);
+            $table->boolean('is_scheduled')->default(false);
+            $table->dateTime('scheduled_for')->nullable();
+            $table->longText('schedules_json')->nullable();
+            $table->longText('recipients_json')->nullable();
+            $table->longText('cc_json')->nullable();
+            $table->longText('send_results_json')->nullable();
+            $table->unsignedInteger('sent_count')->default(0);
+            $table->unsignedInteger('cc_sent_count')->default(0);
+            $table->string('attachment_path')->nullable();
+            $table->string('attachment_name')->nullable();
+            $table->unsignedInteger('created_by')->nullable();
+            $table->uuid('cloned_from_id')->nullable();
+            $table->unsignedInteger('mai_session_id')->nullable();
+            $table->timestamps();
+        });
+        }
+
+        $when = now()->addDay()->format('Y-m-d\TH:i');
+        $saved = $this->actingAs($user)->post('/whatsapp-mai/announcements', [
+            'subject' => 'Morning note',
+            'body' => 'See you then',
+            'audience' => 'people',
+            'recipient_ids' => ['wa:250780000812'],
+            'send_whatsapp' => '1',
+            'send_mode' => 'schedule',
+            'schedule_at' => $when,
+        ]);
+        $saved->assertRedirect(route('whatsapp.mai.inbox', ['pane' => 'scheduled']));
+        $this->assertDatabaseHas('wa_announcements', [
+            'subject' => 'Morning note',
+            'status' => 'scheduled',
+        ]);
+        $this->actingAs($user)->get('/whatsapp-mai/inbox?pane=scheduled')->assertOk()->assertSee('Morning note');
+
+        $session = MaiSession::where('worker_session_id', 'p250780000811')->first();
+        $groupPost = new \App\WaAnnouncement();
+        $groupPost->subject = 'Group note';
+        $groupPost->body = 'Posted in the group';
+        $groupPost->status = 'draft';
+        $groupPost->send_whatsapp = true;
+        $groupPost->mai_session_id = $session->id;
+        $groupPost->recipients_json = json_encode([[
+            'id' => 'group',
+            'kind' => 'group',
+            'group_jid' => '120363000@g.us',
+            'name' => 'Family',
+            'phone' => '',
+        ]]);
+        $groupPost->save();
+        $this->calls = [];
+        app(\App\Services\AnnouncementNotificationService::class)->dispatchAnnouncement($groupPost->fresh());
+        $this->assertContains('POST /sessions/p250780000811/send', $this->calls);
+        $waiting = \App\WaAnnouncement::where('subject', 'Morning note')->first();
+        $this->actingAs($user)->post('/whatsapp-mai/announcements/'.$waiting->id.'/cancel')
+            ->assertRedirect(route('whatsapp.mai.inbox', ['pane' => 'scheduled']));
+        $this->assertSame('deleted', $waiting->fresh()->status);
     }
 
     protected function person($name, $phone)

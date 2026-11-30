@@ -43,7 +43,10 @@ class AnnouncementManagerController extends Controller
         }
         $route = (string) optional(request()->route())->getName();
 
-        return \App\Support\MaiHost::is(request()) || $route === 'whatsapp.mai.inbox';
+        return \App\Support\MaiHost::is(request())
+            || $route === 'whatsapp.mai.inbox'
+            || strpos($route, 'whatsapp.mai.inbox.') === 0
+            || strpos($route, 'whatsapp.mai.announcements') === 0;
     }
 
     protected function authorizeAnnouncements($permission = 'announcements.view')
@@ -246,13 +249,31 @@ class AnnouncementManagerController extends Controller
         return view('announcement_manager.compose', $this->composeState($request));
     }
 
-    protected function leaveAnnouncements($key, $message)
+    protected function leaveAnnouncements($key, $message, $pane = 'announcements')
     {
-        $to = \App\Support\MaiHost::is(request())
-            ? redirect()->route('whatsapp.chats', ['pane' => 'announcements'])
-            : redirect()->route('announcements.index');
+        if ($this->customerInbox()) {
+            return redirect()->route('whatsapp.mai.inbox', ['pane' => $pane])->with($key, $message);
+        }
 
-        return $to->with($key, $message);
+        return redirect()->route('announcements.index')->with($key, $message);
+    }
+
+    public function cancel($id)
+    {
+        if (! $this->customerInbox()) {
+            abort(404);
+        }
+        $row = WaAnnouncement::where('id', $id)
+            ->where('mai_session_id', $this->personalSessionId())
+            ->where('status', 'scheduled')
+            ->first();
+        if (! $row) {
+            return $this->leaveAnnouncements('not_permitted', 'That post is no longer waiting.', 'scheduled');
+        }
+        $row->status = 'deleted';
+        $row->save();
+
+        return $this->leaveAnnouncements('message', 'The scheduled post was cancelled.', 'scheduled');
     }
 
     public function previewRecipients(Request $request)
@@ -378,7 +399,9 @@ class AnnouncementManagerController extends Controller
         }
 
         if ($row->status === 'scheduled') {
-            return $this->leaveAnnouncements('message', 'Announcement scheduled (' . $row->reference . ').');
+            $when = $row->scheduled_for ? $row->scheduled_for->format('j M Y, H:i') : 'later';
+
+            return $this->leaveAnnouncements('message', 'Scheduled for '.$when.'.', 'scheduled');
         }
 
         $failures = [];

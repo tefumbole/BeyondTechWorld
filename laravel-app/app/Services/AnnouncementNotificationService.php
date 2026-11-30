@@ -360,20 +360,26 @@ class AnnouncementNotificationService extends Controller
             $ok = false;
             $error = 'Missing group';
             if ($announcement->send_whatsapp && $jid !== '') {
-                $posted = $wasender->sendGroupText($jid, $msg);
-                $ok = ! empty($posted['success']);
+                if (! empty($announcement->mai_session_id)) {
+                    $ok = $this->sendOnSession($announcement, $jid, $msg);
+                    $posted = ['success' => $ok, 'error' => $ok ? '' : 'Could not post in the group'];
+                } else {
+                    $posted = $wasender->sendGroupText($jid, $msg);
+                    $ok = ! empty($posted['success']);
+                }
                 $error = $ok ? '' : (isset($posted['error']) ? $posted['error'] : 'Could not post in the group');
             }
             if ($ok && ! empty($announcement->attachment_path)) {
                 $this->pauseBetweenRecipients($announcement);
                 $full = public_path($announcement->attachment_path);
                 if (is_file($full)) {
-                    $wasender->sendGroupDocument(
-                        $jid,
-                        $full,
-                        $announcement->attachment_name ?: basename($full),
-                        $announcement->subject ?: 'Announcement'
-                    );
+                    $fileName = $announcement->attachment_name ?: basename($full);
+                    $caption = $announcement->subject ?: 'Announcement';
+                    if (! empty($announcement->mai_session_id)) {
+                        $this->sendSessionFile($announcement, $jid, $full, $fileName, $caption);
+                    } else {
+                        $wasender->sendGroupDocument($jid, $full, $fileName, $caption);
+                    }
                 }
             }
             if ($announcement->send_sms && $jid !== '') {
@@ -817,8 +823,12 @@ class AnnouncementNotificationService extends Controller
         }
         $ok = false;
         if ($announcement->send_whatsapp) {
-            $posted = app(BeyondWasenderService::class)->sendGroupText($jid, $msg);
-            $ok = ! empty($posted['success']);
+            if (! empty($announcement->mai_session_id)) {
+                $ok = $this->sendOnSession($announcement, $jid, $msg);
+            } else {
+                $posted = app(BeyondWasenderService::class)->sendGroupText($jid, $msg);
+                $ok = ! empty($posted['success']);
+            }
         }
         if ($announcement->send_sms) {
             $smsSent = 0;

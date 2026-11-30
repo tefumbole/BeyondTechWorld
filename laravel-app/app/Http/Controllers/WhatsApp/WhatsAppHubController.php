@@ -461,7 +461,7 @@ class WhatsAppHubController extends Controller
         }
         $canReply = $personal ? true : $this->canAny(['whatsapp.reply', 'whatsapp.manage']);
         $pane = (string) $request->get('pane', 'chats');
-        if (! in_array($pane, ['chats', 'updates', 'calls', 'media', 'more', 'announcements', 'help', 'briefing', 'apps', 'speech'], true)) {
+        if (! in_array($pane, ['chats', 'updates', 'calls', 'media', 'more', 'announcements', 'schedule', 'scheduled', 'help', 'briefing', 'apps', 'speech'], true)) {
             $pane = 'chats';
         }
         $calls = collect();
@@ -544,9 +544,17 @@ class WhatsAppHubController extends Controller
         $syncStatus = ($personal && Schema::hasColumn('mai_sessions', 'history_ready'))
             ? app(\App\Services\Mai\MaiSync::class)->view($personal->fresh() ?: $personal)
             : null;
-        $announce = ($personal && $pane === 'announcements')
+        $announce = ($personal && in_array($pane, ['announcements', 'schedule'], true))
             ? app(\App\Http\Controllers\AnnouncementManagerController::class)->composeState($request)
             : null;
+        $scheduledPosts = collect();
+        if ($personal && $pane === 'scheduled' && Schema::hasTable('wa_announcements') && Schema::hasColumn('wa_announcements', 'mai_session_id')) {
+            $scheduledPosts = \App\WaAnnouncement::where('mai_session_id', $personal->id)
+                ->where('status', 'scheduled')
+                ->orderBy('scheduled_for')
+                ->limit(40)
+                ->get();
+        }
         $briefs = [];
         $maiAppLink = ['url' => '', 'token' => ''];
         try {
@@ -573,7 +581,7 @@ class WhatsAppHubController extends Controller
                 'conversations', 'groups', 'open', 'messages', 'hasEarlier', 'group', 'groupMessages', 'canReply',
                 'pane', 'calls', 'callChats', 'mediaItems', 'updates', 'openUpdate', 'phoneLink', 'listFilter', 'translatorOn', 'sessionPhone',
                 'translatorLanguages', 'destination', 'staffLanguage', 'defaultReply', 'enterSends', 'personalHub', 'announce', 'historyReady', 'historyProgress', 'syncStatus',
-                'briefs', 'maiAppLink', 'directory', 'hubRoute', 'hubDashboard'
+                'briefs', 'maiAppLink', 'directory', 'hubRoute', 'hubDashboard', 'scheduledPosts'
             ))
             ->header('Cache-Control', 'private, no-store, no-cache, must-revalidate');
     }
