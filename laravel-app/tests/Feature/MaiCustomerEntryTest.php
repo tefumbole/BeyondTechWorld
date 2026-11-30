@@ -397,6 +397,7 @@ class MaiCustomerEntryTest extends TestCase
 
         $page = $this->withHeader('User-Agent', $android)->get('/whatsapp-mai/inbox');
         $page->assertOk();
+        $page->assertSee('var chatPage = '.json_encode(route('whatsapp.mai.inbox')), false);
         $page->assertSee('Connected · Syncing contacts');
         $page->assertSee('Read old chats');
         $page->assertDontSee('Initial sync complete');

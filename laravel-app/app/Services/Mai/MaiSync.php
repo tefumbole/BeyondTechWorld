@@ -187,7 +187,11 @@ class MaiSync
 
         return [
             'state' => 'syncing',
-            'text' => $phase === 'today' ? "Syncing today's messages" : 'Connected · Syncing contacts',
+            'text' => $phase === 'today'
+                ? "Syncing today's messages"
+                : ($phase === 'day'
+                    ? 'Syncing '.(((string) Cache::get('mai.sync.day.'.$session->id)) !== '' ? (string) Cache::get('mai.sync.day.'.$session->id) : 'an older day')
+                    : 'Connected · Syncing contacts'),
             'detail' => $this->progressLine($counts),
             'percent' => $percent,
             'bar' => $percent,
@@ -206,6 +210,16 @@ class MaiSync
             Cache::put('mai.sync.phase.'.$session->id, 'today', now()->addDay());
 
             return;
+        }
+        if ($phase === 'day') {
+            if (! empty($event['day'])) {
+                Cache::put('mai.sync.day.'.$session->id, (string) $event['day'], now()->addDay());
+            }
+            if (empty($event['ready'])) {
+                Cache::put('mai.sync.phase.'.$session->id, 'day', now()->addDay());
+
+                return;
+            }
         }
         if ($phase === 'failed') {
             Cache::put('mai.sync.fail.'.$session->id, 1, now()->addDay());

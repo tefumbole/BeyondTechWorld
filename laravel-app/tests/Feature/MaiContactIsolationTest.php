@@ -1145,6 +1145,19 @@ class MaiContactIsolationTest extends TestCase
         $this->assertSame(40, $moving['bar']);
         $this->assertSame('12 contacts and 3 chats so far.', $moving['detail']);
         $this->assertSame(0, (int) $ada->fresh()->history_ready);
+        $sync->ingest($ada->fresh(), [[
+            'generation' => 1,
+            'seq' => 2,
+            'kind' => 'history',
+            'phase' => 'day',
+            'day' => '29 Nov',
+            'ready' => false,
+            'older' => 4,
+        ]], 1);
+        $day = $sync->view($ada->fresh());
+        $this->assertSame('syncing', $day['state']);
+        $this->assertSame('Syncing 29 Nov', $day['text']);
+        $this->assertSame(0, (int) $ada->fresh()->history_ready);
     }
 
     protected function historyMessage($seq, $id, $text, $at)

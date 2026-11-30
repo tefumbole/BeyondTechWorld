@@ -370,9 +370,20 @@ class WhatsAppHubController extends Controller
         }
         if ($request->get('poll')) {
             if ($personal = $this->personalHub()) {
+                $fresh = $personal->fresh() ?: $personal;
                 try {
-                    app(\App\Services\Mai\MaiSync::class)->pull($personal->fresh() ?: $personal);
+                    app(\App\Services\Mai\MaiSync::class)->pull($fresh);
                 } catch (\Throwable $e) {
+                }
+                $dayGate = 'mai.day.'.$fresh->id;
+                if (! \Illuminate\Support\Facades\Cache::has($dayGate)) {
+                    \Illuminate\Support\Facades\Cache::put($dayGate, 1, now()->addSeconds(12));
+                    app()->terminating(function () use ($fresh) {
+                        try {
+                            app(\App\Services\Cloud\MaiWhatsAppEngine::class)->syncDay($fresh->phone_number ?: $fresh->expected_phone);
+                        } catch (\Throwable $e) {
+                        }
+                    });
                 }
             }
             if ($request->get('names')) {

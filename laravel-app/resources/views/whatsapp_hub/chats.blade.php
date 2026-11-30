@@ -750,7 +750,7 @@ try {
                         $groupUnread = isset($row['unread']) ? (int) $row['unread'] : 0;
                         $groupLive = $groupAt || trim((string) (isset($row['preview']) ? $row['preview'] : '')) !== '';
                     @endphp
-                    <a class="chat-row {{ $group && $group['jid'] === $row['jid'] ? 'is-on' : '' }}" data-kind="group" data-jid="{{ $row['jid'] }}" data-live="{{ $groupLive ? '1' : '0' }}" data-read="{{ $groupUnread > 0 ? '0' : '1' }}" data-name="{{ strtolower($row['name'].' '.$groupPreview) }}" href="{{ route('whatsapp.chats', ['group' => $row['jid']]) }}">
+                    <a class="chat-row {{ $group && $group['jid'] === $row['jid'] ? 'is-on' : '' }}" data-kind="group" data-jid="{{ $row['jid'] }}" data-live="{{ $groupLive ? '1' : '0' }}" data-read="{{ $groupUnread > 0 ? '0' : '1' }}" data-name="{{ strtolower($row['name'].' '.$groupPreview) }}" href="{{ route($hubRoute, ['group' => $row['jid']]) }}">
                         <span class="chat-avatar is-group">G</span>
                         <span class="chat-main">
                             <span class="chat-top">
@@ -782,7 +782,7 @@ try {
                     $rowUnread = (int) $row->id === $openId ? 0 : (int) $row->unread_count;
                     $tone = sprintf('%u', crc32(strtolower($person))) % 8;
                 @endphp
-                <a class="chat-row {{ (int) $row->id === $openId ? 'is-on' : '' }}" data-id="{{ $row->id }}" data-kind="person" data-read="{{ $rowUnread > 0 ? '0' : '1' }}" data-name="{{ strtolower($person.' '.$rowPhone.' '.$rowAliases) }}" href="{{ route('whatsapp.chats', ['chat' => $row->id]) }}">
+                <a class="chat-row {{ (int) $row->id === $openId ? 'is-on' : '' }}" data-id="{{ $row->id }}" data-kind="person" data-read="{{ $rowUnread > 0 ? '0' : '1' }}" data-name="{{ strtolower($person.' '.$rowPhone.' '.$rowAliases) }}" href="{{ route($hubRoute, ['chat' => $row->id]) }}">
                     <span class="chat-avatar" data-tone="{{ $tone }}">{{ mb_strtoupper(mb_substr($person, 0, 1)) }}</span>
                     <span class="chat-main">
                         <span class="chat-top">
@@ -922,7 +922,7 @@ try {
             @endphp
             <header class="chats-head">
                 <div class="chats-head-person">
-                    <a class="chat-back" href="{{ route('whatsapp.chats', array_filter(['filter' => $listFilter !== 'all' ? $listFilter : null])) }}" aria-label="Back to chats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18 9 12l6-6"/></svg></a>
+                    <a class="chat-back" href="{{ route($hubRoute, array_filter(['filter' => $listFilter !== 'all' ? $listFilter : null])) }}" aria-label="Back to chats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18 9 12l6-6"/></svg></a>
                     <span class="chat-avatar" id="threadAvatar" data-tone="{{ sprintf('%u', crc32(strtolower($title))) % 8 }}">{{ mb_strtoupper(mb_substr($title, 0, 1)) }}</span>
                     <div>
                         <h2 id="threadName">{{ $title }}</h2>
@@ -1625,7 +1625,7 @@ window.addEventListener('pageshow', function (event) {
     var filter = @json($pane === 'chats' ? $listFilter : 'all');
     var savedListScroll = 0;
     var openId = {{ $openId }};
-    var listPage = @json(route('whatsapp.chats'));
+    var listPage = @json(route($hubRoute));
     function applyList() {
         if (!list) return;
         var q = search ? search.value.toLowerCase().trim() : '';
@@ -2014,7 +2014,7 @@ window.addEventListener('pageshow', function (event) {
             }
         });
     });
-    var chatPage = @json(route('whatsapp.chats'));
+    var chatPage = @json(route($hubRoute));
     var ownChats = {{ !empty($personalHub) ? 'true' : 'false' }};
     window.maiApp = @json(\App\Support\AppVersion::label());
     try {
@@ -2314,7 +2314,7 @@ window.addEventListener('pageshow', function (event) {
             html += bubbleHtml(message);
             if (message.id > seen) seen = message.id;
         });
-        if (!html) html = '<div class="chats-empty"><strong>No messages yet</strong>Send the first message below.</div>';
+        if (!html) html = '<div class="chats-empty"><strong>' + (ownChats ? 'No messages saved yet' : 'No messages yet') + '</strong>' + (ownChats ? 'Today comes in first. Older days follow one day at a time.' : 'Send the first message below.') + '</div>';
         stream.innerHTML = html;
         stream.scrollTop = stream.scrollHeight;
         var earlier = document.getElementById('loadEarlier');

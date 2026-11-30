@@ -838,6 +838,8 @@ function holdHistory(entry, msg) {
     entry.awaitToday = false
     clearTimeout(entry.todayTimer)
     syncToday(entry).catch(() => note(entry, { kind: 'history', phase: 'failed' }))
+  } else if (dayCursor(entry) && !entry.historyDraining && !entry.dayTimer) {
+    scheduleNextDay(entry)
   }
 }
 
@@ -1007,16 +1009,121 @@ async function keepToday(entry, payload) {
   await appendLater(entry, older)
 }
 
+function todayStamp() {
+  const offset = 60 * 60 * 1000
+  const local = new Date(Date.now() + offset)
+  return stampFromParts(local.getUTCFullYear(), local.getUTCMonth() + 1, local.getUTCDate())
+}
+
+function stampFromParts(year, month, day) {
+  return year + '-' + (month < 10 ? '0' : '') + month + '-' + (day < 10 ? '0' : '') + day
+}
+
+function previousDay(stamp) {
+  const parts = String(stamp || '').split('-')
+  const prev = new Date(Date.UTC(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2])) - 86400000)
+  return stampFromParts(prev.getUTCFullYear(), prev.getUTCMonth() + 1, prev.getUTCDate())
+}
+
+function messageDay(seconds) {
+  const offset = 60 * 60 * 1000
+  const local = new Date((Number(seconds) || 0) * 1000 + offset)
+  return stampFromParts(local.getUTCFullYear(), local.getUTCMonth() + 1, local.getUTCDate())
+}
+
+function dayLabel(stamp) {
+  const parts = String(stamp || '').split('-')
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+  const month = months[Number(parts[1]) - 1] || ''
+  return Number(parts[2] || 0) + (month ? ' ' + month : '')
+}
+
+function dayCursor(entry) {
+  if (!entry) return ''
+  if (entry.dayCursor) return entry.dayCursor
+  try { entry.dayCursor = fs.readFileSync(path.join(sessionDir(entry.id), 'history-day.txt'), 'utf8').trim() } catch (e) { entry.dayCursor = '' }
+  return entry.dayCursor
+}
+
+function setDayCursor(entry, stamp) {
+  entry.dayCursor = stamp
+  try { fs.writeFileSync(path.join(sessionDir(entry.id), 'history-day.txt'), stamp) } catch (e) {}
+}
+
+function scheduleNextDay(entry) {
+  if (!entry || entry.dayTimer) return
+  entry.dayTimer = setTimeout(() => {
+    entry.dayTimer = null
+    takeNextDay(entry).catch(() => note(entry, { kind: 'history', phase: 'failed' }))
+  }, 4000)
+  if (entry.dayTimer.unref) entry.dayTimer.unref()
+}
+
 function finishToday(entry) {
+  const older = olderWaiting(entry)
+  setDayCursor(entry, todayStamp())
   note(entry, {
     kind: 'history',
     phase: 'today',
-    ready: true,
-    progress: 100,
+    ready: older === 0,
+    progress: older === 0 ? 100 : 1,
     contacts: contactRows(entry).length,
     chats: chatRows(entry).length,
-    older: olderWaiting(entry),
+    older,
+    day: dayLabel(todayStamp()),
   })
+  if (older > 0) scheduleNextDay(entry)
+}
+
+async function takeNextDay(entry) {
+  if (!entry || entry.historyDraining || !dayCursor(entry)) return
+  entry.historyDraining = true
+  let again = false
+  try {
+    const target = previousDay(dayCursor(entry))
+    if (laterCount(entry) < 1 && entry.historyQueue && entry.historyQueue.length) {
+      const data = await downloadQueued(entry)
+      await appendLater(entry, data && data.messages ? data.messages : [])
+    }
+    let raw = ''
+    try { raw = fs.readFileSync(laterFile(entry), 'utf8') } catch (e) { raw = '' }
+    const lines = raw.split('\n').filter(Boolean)
+    const keep = []
+    const store = []
+    for (let i = 0; i < lines.length; i++) {
+      let row = null
+      try { row = JSON.parse(lines[i]) } catch (e) { row = null }
+      if (!row || messageDay(row.at) !== target) keep.push(lines[i])
+      else store.push(row)
+      if (i % 40 === 0) await pause()
+    }
+    try { fs.writeFileSync(laterFile(entry), keep.length ? keep.join('\n') + '\n' : '') } catch (e) {}
+    setLaterCount(entry, keep.length)
+    for (let i = 0; i < store.length; i++) {
+      rememberMessage(entry, unpackMessage(store[i]), false)
+      if (i % 20 === 0) await pause()
+    }
+    setDayCursor(entry, target)
+    const left = olderWaiting(entry)
+    again = left > 0
+    note(entry, {
+      kind: 'history',
+      phase: 'day',
+      ready: left === 0,
+      progress: left === 0 ? 100 : 1,
+      contacts: contactRows(entry).length,
+      chats: chatRows(entry).length,
+      older: left,
+      day: dayLabel(target),
+    })
+  } catch (error) {
+    const message = error && error.message ? String(error.message) : 'download failed'
+    console.error('mai day ' + message.slice(0, 140))
+    note(entry, { kind: 'history', phase: 'failed' })
+  } finally {
+    entry.historyDraining = false
+    if (again) scheduleNextDay(entry)
+  }
 }
 
 async function syncToday(entry) {
@@ -1199,8 +1306,10 @@ async function startSocketNow(id, expected) {
     try { fs.unlinkSync(path.join(dir, 'history-queue.json')) } catch (e) {}
     try { fs.unlinkSync(path.join(dir, 'history-later.jsonl')) } catch (e) {}
     try { fs.unlinkSync(path.join(dir, 'history-later.count')) } catch (e) {}
+    try { fs.unlinkSync(path.join(dir, 'history-day.txt')) } catch (e) {}
     entry.historyQueue = []
     entry.laterCount = 0
+    entry.dayCursor = ''
     entry.allowHistory = false
     entry.bookAsked = false
     entry.historyAsked = false
@@ -1989,6 +2098,16 @@ const server = http.createServer((req, res) => {
         return
       }
       takeOlder(entry).catch(() => note(entry, { kind: 'history', phase: 'failed' }))
+      send(res, 200, { ok: true, older: olderWaiting(entry) })
+      return
+    }
+    if (req.method === 'POST' && parts[2] === 'day') {
+      const entry = sessions.get(id)
+      if (!entry || entry.status !== 'CONNECTED' || !entry.sock || isProtectedPhone(entry.phone) || !dayCursor(entry) || entry.dayTimer || entry.historyDraining) {
+        send(res, 200, { ok: false })
+        return
+      }
+      takeNextDay(entry).catch(() => note(entry, { kind: 'history', phase: 'failed' }))
       send(res, 200, { ok: true, older: olderWaiting(entry) })
       return
     }

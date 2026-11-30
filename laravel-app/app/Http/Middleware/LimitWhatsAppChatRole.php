@@ -19,7 +19,13 @@ class LimitWhatsAppChatRole
         }
         $path = trim($request->path(), '/');
         if ((int) $user->role_id !== 1 && strpos($path, 'admin/whatsapp') === 0) {
-            return redirect()->away(\App\Support\MaiHost::url('/whatsapp-mai/inbox'));
+            $target = \App\Support\MaiHost::url('/whatsapp-mai/inbox');
+            $query = $request->getQueryString();
+            if ($query && $request->isMethod('get') && strpos($path, 'admin/whatsapp/chats') === 0) {
+                $target .= '?'.$query;
+            }
+
+            return redirect()->away($target);
         }
         if ($this->allowed($path)) {
             return $next($request);
