@@ -20,9 +20,14 @@
     .pair-form, .pair-help { width: 100%; text-align: left; }
     .pair-form label { display: block; font-weight: 700; margin: 0.7rem 0 0.25rem; }
     .pair-form input, .pair-form select { width: 100%; box-sizing: border-box; border-radius: 12px; border: 0; padding: 0.75rem 0.8rem; font-size: 18px; background: #fff; color: #10233f; caret-color: #072f6b; }
-    .phone-row { display: flex; gap: 8px; align-items: center; }
-    .phone-row select { width: 46%; }
-    .phone-row input { flex: 1; min-width: 0; }
+    .phone-row { display: flex; gap: 0; align-items: stretch; background: #fff; border-radius: 14px; overflow: hidden; }
+    .phone-row input { flex: 1; min-width: 0; border-radius: 0; }
+    .dial-open { border: 0; border-right: 1px solid #e2e8f0; background: #fff; color: #10233f; font-weight: 800; font-size: 16px; padding: 0 10px; white-space: nowrap; cursor: pointer; }
+    .dial-sheet { margin-top: 8px; background: #fff; border-radius: 14px; overflow: hidden; }
+    .dial-sheet input { width: 100%; border: 0; border-bottom: 1px solid #e2e8f0; border-radius: 0; color: #10233f; background: #fff; font-size: 16px; }
+    .dial-list { max-height: 220px; overflow: auto; }
+    .dial-list button { display: block; width: 100%; text-align: left; background: #fff; color: #10233f; border: 0; border-bottom: 1px solid #eef2f6; padding: 12px; font-size: 16px; font-weight: 700; cursor: pointer; }
+    .install-mini { display: inline-block; width: auto; margin: 0.35rem 0 0; padding: 0; background: transparent; color: #F5D76E; border: 0; font-size: 0.85rem; font-weight: 700; text-decoration: underline; cursor: pointer; }
     .pair-code { font-size: 2rem; letter-spacing: 0.12em; font-weight: 800; color: #072f6b; background: #fff; border-radius: 12px; padding: 0.7rem 0.4rem; margin: 0.4rem 0; }
     .pair-bar { height: 8px; border-radius: 999px; background: rgba(11, 63, 144, .14); overflow: hidden; margin: 0.4rem 0 0.2rem; }
     .pair-bar i { display: block; height: 100%; width: 35%; background: #0b3f90; border-radius: 999px; animation: pair-slide 1.1s ease-in-out infinite; }
@@ -59,7 +64,7 @@
                 <a class="mai-signin" href="{{ route('whatsapp.mai.home') }}">Close</a>
             </div>
             <h1>Link WhatsApp</h1>
-            <button type="button" class="gold" data-mai-install>Install on Android</button>
+            <button type="button" class="install-mini" data-mai-install>Install on Android</button>
             @php
                 $pairCode = isset($session['pairing_code']) ? (string) $session['pairing_code'] : '';
                 $pairAge = isset($session['pairing_age_ms']) ? (int) $session['pairing_age_ms'] : 0;
@@ -85,19 +90,34 @@
                 @php
                     $enteredPhone = preg_replace('/\D/', '', (string) $phone);
                     $selectedDial = '237';
+                    $countries = \App\Support\CountryDialCodes::picker();
+                    $selectedFlag = '';
+                    $national = $enteredPhone;
                     if (strlen($enteredPhone) >= 8) {
-                        $selectedDial = preg_replace('/\D/', '', \App\Support\CountryDialCodes::split('+'.$enteredPhone)[0]);
+                        $parts = \App\Support\CountryDialCodes::split('+'.$enteredPhone);
+                        $selectedDial = preg_replace('/\D/', '', $parts[0]);
+                        $national = $parts[1];
+                    }
+                    foreach ($countries as $country) {
+                        if (preg_replace('/\D/', '', $country['code']) === $selectedDial && $country['flag'] !== '') {
+                            $selectedFlag = $country['flag'];
+                            break;
+                        }
                     }
                 @endphp
                 <label for="link-phone">WhatsApp number</label>
                 <div class="phone-row">
-                    <select id="link-dial" aria-label="Country">
-                        @foreach(\App\Support\CountryDialCodes::all() as $label)
-                            @php $dialCode = preg_replace('/\D+/', '', $label); @endphp
-                            <option value="{{ $dialCode }}" {{ $dialCode === $selectedDial ? 'selected' : '' }}>{{ $label }}</option>
+                    <button type="button" class="dial-open" id="dial-open" aria-label="Country">{{ trim($selectedFlag.' +'.$selectedDial) }}</button>
+                    <input id="link-phone" inputmode="tel" autocomplete="tel" value="{{ $national }}" placeholder="6 75 32 17 39">
+                </div>
+                <input type="hidden" id="link-dial" value="{{ $selectedDial }}">
+                <div id="dial-sheet" class="dial-sheet is-off">
+                    <input id="dial-search" type="search" placeholder="Search a country" autocomplete="off" aria-label="Search a country">
+                    <div class="dial-list" id="dial-list">
+                        @foreach($countries as $country)
+                            <button type="button" class="dial-item" data-dial="{{ preg_replace('/\D+/', '', $country['code']) }}" data-flag="{{ $country['flag'] }}">{{ $country['flag'] }} {{ $country['name'] }} ({{ $country['code'] }})</button>
                         @endforeach
-                    </select>
-                    <input id="link-phone" inputmode="tel" autocomplete="tel" value="{{ $phone }}" placeholder="675321739">
+                    </div>
                 </div>
                 <button type="button" class="gold" id="pair-go">Get the code</button>
             </div>
@@ -157,6 +177,38 @@
     var refreshing = false;
     var statusBusy = false;
     var statusAgain = false;
+    var dialOpen = document.getElementById('dial-open');
+    var dialSheet = document.getElementById('dial-sheet');
+    var dialSearch = document.getElementById('dial-search');
+    var dialItems = document.querySelectorAll('.dial-item');
+    if (dialOpen && dialSheet) {
+        dialOpen.onclick = function () {
+            var open = dialSheet.classList.contains('is-off');
+            dialSheet.classList.toggle('is-off', !open);
+            if (open && dialSearch) dialSearch.focus();
+        };
+    }
+    if (dialSearch) {
+        dialSearch.oninput = function () {
+            var query = dialSearch.value.toLowerCase();
+            for (var i = 0; i < dialItems.length; i++) {
+                dialItems[i].classList.toggle('is-off', dialItems[i].textContent.toLowerCase().indexOf(query) === -1);
+            }
+        };
+    }
+    for (var d = 0; d < dialItems.length; d++) {
+        dialItems[d].onclick = function () {
+            var code = this.getAttribute('data-dial');
+            var flag = this.getAttribute('data-flag') || '';
+            document.getElementById('link-dial').value = code;
+            if (dialOpen) dialOpen.textContent = (flag ? flag + ' ' : '') + '+' + code;
+            if (dialSheet) dialSheet.classList.add('is-off');
+            if (dialSearch) dialSearch.value = '';
+            for (var i = 0; i < dialItems.length; i++) dialItems[i].classList.remove('is-off');
+            var phone = document.getElementById('link-phone');
+            if (phone) phone.focus();
+        };
+    }
     var phoneInput = document.getElementById('link-phone');
     if (phoneInput) {
         phoneInput.addEventListener('focus', function () {

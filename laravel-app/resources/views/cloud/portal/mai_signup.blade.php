@@ -33,6 +33,8 @@
         .gold { background: #D4AF37; color: #072f6b; border: 0; }
         .line { background: #fff; color: #072f6b; border: 1px solid #D4AF37; }
         .gold[disabled] { opacity: .55; }
+        .install-mini { display: block; width: auto; margin: 18px auto 0; padding: 0; background: transparent; border: 0; color: #0b3f90; font-size: 14px; font-weight: 700; text-decoration: underline; cursor: pointer; }
+        #dial-search { width: 100%; border: 0; border-bottom: 1px solid #e2e8f0; border-radius: 0; padding: 12px; color: #10233f; background: #fff; font-size: 16px; }
         .field { margin-top: 12px; }
         .field label { display: block; font-weight: 700; margin-bottom: 6px; }
         .field input { width: 100%; border: 1px solid #c5d0de; border-radius: 12px; padding: 14px; }
@@ -155,11 +157,12 @@
     </section>
 
     <div id="dial-list" class="dial-list" hidden>
+        <input id="dial-search" type="search" placeholder="Search a country" autocomplete="off" aria-label="Search a country">
         @foreach($countries as $country)
             <button type="button" class="dial-item" data-dial="{{ preg_replace('/\D+/', '', $country['code']) }}" data-flag="{{ $country['flag'] }}" data-code="{{ $country['code'] }}">{{ $country['flag'] }} {{ $country['name'] }} ({{ $country['code'] }})</button>
         @endforeach
     </div>
-    <button type="button" class="line" data-mai-install>Install on Android</button>
+    <button type="button" class="install-mini" data-mai-install>Install on Android</button>
 </main>
 <script>
 (function () {
@@ -219,7 +222,21 @@
     function toggleDial() {
         var list = document.getElementById('dial-list');
         list.hidden = !list.hidden;
-        if (!list.hidden) list.scrollIntoView({block: 'nearest'});
+        var search = document.getElementById('dial-search');
+        if (!list.hidden && search) {
+            search.focus();
+            list.scrollIntoView({block: 'nearest'});
+        }
+    }
+    var dialSearch = document.getElementById('dial-search');
+    if (dialSearch) {
+        dialSearch.oninput = function () {
+            var query = dialSearch.value.toLowerCase();
+            var items = document.querySelectorAll('.dial-item');
+            for (var i = 0; i < items.length; i++) {
+                items[i].hidden = items[i].textContent.toLowerCase().indexOf(query) === -1;
+            }
+        };
     }
     document.getElementById('dial-btn').onclick = toggleDial;
     document.getElementById('signin-dial-btn').onclick = toggleDial;
@@ -231,7 +248,12 @@
             paintDial(document.getElementById('dial-btn'), dial, this.getAttribute('data-flag'));
             paintDial(document.getElementById('signin-dial-btn'), dial, this.getAttribute('data-flag'));
             document.getElementById('dial-list').hidden = true;
-            document.getElementById('phone').focus();
+            if (dialSearch) {
+                dialSearch.value = '';
+                dialSearch.oninput();
+            }
+            var visiblePhone = document.getElementById('step-signin').hidden ? document.getElementById('phone') : document.getElementById('signin-phone');
+            if (visiblePhone) visiblePhone.focus();
         };
     }
     document.getElementById('phone-next').onclick = function () {

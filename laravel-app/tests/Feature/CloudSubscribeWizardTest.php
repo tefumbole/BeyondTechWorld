@@ -321,7 +321,9 @@ class CloudSubscribeWizardTest extends TestCase
             ->assertSee('Link WhatsApp')
             ->assertSee('QR code')
             ->assertDontSee('Link code')
-            ->assertSee('250794006160');
+            ->assertSee('794006160')
+            ->assertSee('Search a country')
+            ->assertSee('install-mini', false);
         $this->assertSame('GET', $seen[0][0]);
         $this->assertSame('/sessions/p250794006160', $seen[0][1]);
         $methods = [];

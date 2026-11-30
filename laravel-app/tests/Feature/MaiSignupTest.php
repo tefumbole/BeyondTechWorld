@@ -87,6 +87,8 @@ class MaiSignupTest extends TestCase
         $page->assertSee('SMS');
         $page->assertSee('There are no extra rules.');
         $page->assertSee('Linked devices');
+        $page->assertSee('Search a country');
+        $page->assertSee('install-mini', false);
         $page->assertSee('json.csrf');
         $page->assertDontSee('at least one digit');
 
