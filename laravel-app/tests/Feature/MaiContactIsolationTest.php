@@ -1116,10 +1116,7 @@ class MaiContactIsolationTest extends TestCase
         ]], 1);
         $done = $sync->view($ada->fresh());
         $this->assertSame(1, (int) $ada->fresh()->history_ready);
-        $this->assertSame('complete', $done['state']);
-        $this->assertSame('Initial sync complete', $done['text']);
-        $this->assertSame('2 contacts and 1 chat received.', $done['detail']);
-        $this->assertSame(100, $done['bar']);
+        $this->assertNull($done);
         $this->assertSame(0, $calls);
     }
 

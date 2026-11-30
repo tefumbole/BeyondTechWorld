@@ -100,7 +100,7 @@ class ConversationAiSwitchService
             if ($mode !== WhatsAppConversation::MODE_AI) {
                 continue;
             }
-            if ($conversation->channel === WhatsAppConversation::CHANNEL_WEBSITE) {
+            if ($conversation->mai_session_id || $conversation->channel === WhatsAppConversation::CHANNEL_WEBSITE) {
                 continue;
             }
             $conversation->mode = WhatsAppConversation::MODE_HUMAN;

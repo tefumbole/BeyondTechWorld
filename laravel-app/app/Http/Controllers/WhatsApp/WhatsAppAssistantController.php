@@ -217,8 +217,21 @@ class WhatsAppAssistantController extends Controller
 
     public function enableAi(Request $request, $id)
     {
-        $conversation = WhatsAppConversation::findOrFail($id);
+        $conversation = app(\App\Services\Cloud\CloudTenantContext::class)->withoutIsolation(function () use ($id) {
+            return WhatsAppConversation::find($id);
+        });
+        $json = $request->expectsJson() || $request->ajax();
+        if (! $conversation) {
+            if ($json) {
+                return response()->json(['ok' => false, 'error' => 'That chat is not open.'], 404);
+            }
+            abort(404);
+        }
         if (! $this->ownsPersonalChat($conversation) && ($deny = $this->denyUnless(['whatsapp.ai', 'whatsapp.takeover', 'whatsapp.manage']))) {
+            if ($json) {
+                return response()->json(['ok' => false, 'error' => 'AI could not be turned on for this chat.'], 403);
+            }
+
             return $deny;
         }
         $note = trim((string) $request->input('handoff_note', ''));

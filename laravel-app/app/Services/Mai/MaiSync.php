@@ -133,20 +133,8 @@ class MaiSync
             return null;
         }
         $ready = (bool) $session->history_ready;
-        $done = Cache::get('mai.sync.done.'.$session->id);
-        $older = (int) Cache::get('mai.sync.older.'.$session->id);
         if ($ready) {
-            $phase = is_array($done) && isset($done['phase']) ? (string) $done['phase'] : '';
-
-            return [
-                'state' => 'complete',
-                'text' => $phase === 'today' ? "Today's messages are in" : 'Initial sync complete',
-                'detail' => $older > 0 ? 'Older messages stay on the phone until you sync them.' : $this->receivedLine($done),
-                'percent' => null,
-                'bar' => 100,
-                'retry' => false,
-                'older' => $older,
-            ];
+            return null;
         }
         $touch = Cache::get('mai.sync.touch.'.$session->id);
         $connectedAt = $session->connected_at ? Carbon::parse($session->connected_at) : null;
