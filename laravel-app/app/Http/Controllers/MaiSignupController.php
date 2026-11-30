@@ -24,7 +24,8 @@ class MaiSignupController extends Controller
         return response()
             ->view('cloud.portal.mai_signup', [
                 'countries' => CountryDialCodes::picker(),
-                'start' => $request->filled('signup') ? 'phone' : 'signin',
+                'start' => $request->filled('signup') ? 'phone' : 'choose',
+                'lengths' => CountryDialCodes::bounds(),
             ])
             ->header('Cache-Control', 'no-store, no-cache, must-revalidate');
     }
@@ -42,6 +43,9 @@ class MaiSignupController extends Controller
         $existing = app(CloudOnboardingService::class)->accountForPhone($phone);
         if ($this->protectedAccount($existing)) {
             return $this->fail('This number uses the Beyond sign-in.');
+        }
+        if ((string) $request->input('purpose') === 'reset' && ! $existing) {
+            return response()->json(['message' => 'This number is not signed up yet.', 'signup' => true], 422);
         }
         try {
             $code = app(CloudSignupOtp::class)->sendPin($phone, $channel);
@@ -115,12 +119,43 @@ class MaiSignupController extends Controller
         $phone = $this->phone($request);
         $password = (string) $request->input('password');
         $user = app(CloudOnboardingService::class)->accountForPhone($phone);
-        if (! $user || $password === '' || ! Hash::check($password, (string) $user->password)) {
+        if (! $user) {
+            return response()->json(['message' => 'This number is not signed up yet.', 'signup' => true], 422);
+        }
+        if ($password === '' || ! Hash::check($password, (string) $user->password)) {
             return $this->fail('That phone and password do not match.');
         }
         if ($this->protectedAccount($user)) {
             return $this->fail('This number uses the Beyond sign-in.');
         }
+        $this->enter($request, $user, ! $this->maiPerson($user));
+        $kind = app(\App\Services\Mai\MaiEntry::class)->kind($user->fresh() ?: $user);
+
+        return response()->json([
+            'redirect' => ($kind === 'inbox' || $kind === 'reconnect')
+                ? route('whatsapp.mai.inbox')
+                : route('whatsapp.mai.home'),
+        ]);
+    }
+
+    public function reset(Request $request)
+    {
+        $phone = $this->phone($request);
+        if (! app(CloudSignupOtp::class)->matches($phone)) {
+            return $this->fail('Confirm the code sent to this phone first.');
+        }
+        $data = $request->validate([
+            'password' => 'required|string|max:191|confirmed',
+        ]);
+        $user = app(CloudOnboardingService::class)->accountForPhone($phone);
+        if (! $user) {
+            return response()->json(['message' => 'This number is not signed up yet.', 'signup' => true], 422);
+        }
+        if ($this->protectedAccount($user)) {
+            return $this->fail('This number uses the Beyond sign-in.');
+        }
+        $user->password = Hash::make($data['password']);
+        $user->save();
         $this->enter($request, $user, ! $this->maiPerson($user));
         $kind = app(\App\Services\Mai\MaiEntry::class)->kind($user->fresh() ?: $user);
 

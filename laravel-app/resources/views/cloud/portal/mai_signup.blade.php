@@ -44,7 +44,7 @@
         .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
         .choices .gold, .choices .line { margin-top: 0; }
         .pair { font-size: 2rem; letter-spacing: .18em; font-weight: 800; text-align: center; color: #072f6b; background: #fff; border-radius: 18px; padding: 18px 8px; margin-top: 16px; box-shadow: 0 10px 28px rgba(7, 47, 107, .08); }
-        .copy { display: block; width: auto; margin: 10px auto 0; padding: 8px 14px; background: transparent; border: 0; color: #0b3f90; font-weight: 800; font-size: 16px; cursor: pointer; }
+        .copy, .quiet { display: block; width: auto; margin: 10px auto 0; padding: 8px 14px; background: transparent; border: 0; color: #0b3f90; font-weight: 800; font-size: 16px; cursor: pointer; }
         .qr { display: block; width: 240px; height: 240px; margin: 16px auto; background: #fff; border-radius: 18px; padding: 10px; box-shadow: 0 10px 28px rgba(7, 47, 107, .08); }
         [hidden] { display: none !important; }
     </style>
@@ -59,7 +59,14 @@
         <button type="button" class="text-btn" id="show-signin">Sign in</button>
     </div>
 
-    <section id="step-phone" @if(($start ?? 'signin') === 'signin') hidden @endif>
+    <section id="step-choose" @if(($start ?? 'choose') !== 'choose') hidden @endif>
+        <h1>Whats MAI</h1>
+        <p class="hint">Sign in with your phone number, or sign up.</p>
+        <button type="button" class="gold" id="choose-signin">Sign in</button>
+        <button type="button" class="line" id="choose-signup">Sign up</button>
+    </section>
+
+    <section id="step-phone" @if(($start ?? 'choose') !== 'phone') hidden @endif>
         <h1>Verify phone number</h1>
         <p class="hint">Enter the WhatsApp number. We send a code there, then you type it below.</p>
         <div class="card">
@@ -127,7 +134,7 @@
         <p class="bad" id="link-error" hidden></p>
     </section>
 
-    <section id="step-signin" @if(($start ?? 'signin') !== 'signin') hidden @endif>
+    <section id="step-signin" @if(($start ?? 'choose') !== 'signin') hidden @endif>
         <h1>Sign in</h1>
         <p class="hint">Enter your phone number and password.</p>
         <div class="card">
@@ -141,9 +148,50 @@
                 <input id="signin-password" type="password" autocomplete="current-password">
             </div>
             <button type="button" class="gold" id="signin-go">Sign in</button>
-            <button type="button" class="line" id="show-signup">Signup</button>
+            <button type="button" class="quiet" id="show-reset">Forgot password</button>
+            <button type="button" class="line" id="show-signup">Sign up</button>
             <p class="bad" id="signin-error" hidden></p>
         </div>
+    </section>
+
+    <section id="step-reset" hidden>
+        <h1>Reset password</h1>
+        <p class="hint">We send a 4-digit code to this WhatsApp number. Then you choose a new password.</p>
+        <div class="card">
+            <label for="reset-phone">Phone number</label>
+            <div class="phone-row">
+                <button type="button" class="dial-btn" id="reset-dial-btn">🇨🇲 +237</button>
+                <input id="reset-phone" inputmode="tel" autocomplete="tel" placeholder="6 75 32 17 39" aria-label="Phone number">
+            </div>
+            <button type="button" class="gold" id="reset-send">Get OTP</button>
+            <div id="reset-otp-entry" hidden>
+                <p class="hint" id="reset-note">A code has been sent by WhatsApp. It expires in 10 minutes.</p>
+                <div class="otp" id="reset-otp">
+                    <input class="reset-box" inputmode="numeric" maxlength="1" autocomplete="one-time-code" aria-label="Reset digit 1">
+                    <input class="reset-box" inputmode="numeric" maxlength="1" aria-label="Reset digit 2">
+                    <input class="reset-box" inputmode="numeric" maxlength="1" aria-label="Reset digit 3">
+                    <input class="reset-box" inputmode="numeric" maxlength="1" aria-label="Reset digit 4">
+                </div>
+                <button type="button" class="gold" id="reset-check">Confirm code</button>
+            </div>
+            <button type="button" class="line" id="reset-to-signup" hidden>Sign up</button>
+            <p class="bad" id="reset-error" hidden></p>
+        </div>
+    </section>
+
+    <section id="step-reset-password" hidden>
+        <h1>New password</h1>
+        <p class="hint">Use any password you can remember.</p>
+        <div class="field">
+            <label for="reset-password">Password</label>
+            <input id="reset-password" type="text" autocomplete="new-password">
+        </div>
+        <div class="field">
+            <label for="reset-password-2">Confirm password</label>
+            <input id="reset-password-2" type="text" autocomplete="new-password">
+        </div>
+        <button type="button" class="gold" id="reset-save">Save password</button>
+        <p class="bad" id="reset-password-error" hidden></p>
     </section>
 
     <div id="dial-list" class="dial-list" hidden>
@@ -157,6 +205,7 @@
 <script>
 (function () {
     var dial = '237';
+    var lengths = @json($lengths ?? []);
     var channel = 'whatsapp';
     var csrf = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
     var linkTimer = null;
@@ -204,10 +253,50 @@
             .catch(function () { done(false, {message: 'Try again.'}); });
     }
     function localPhone(id) {
-        return (document.getElementById(id).value || '').replace(/\D+/g, '');
+        var node = document.getElementById(id);
+        return ((node && node.value) || '').replace(/\D+/g, '');
+    }
+    function nationalOk(code, length) {
+        var pair = lengths[code];
+        if (pair) return length >= pair[0] && length <= pair[1];
+        return length >= 7 && length <= 11;
+    }
+    function detectDial(digits) {
+        var codes = Object.keys(lengths).sort(function (a, b) { return b.length - a.length; });
+        for (var i = 0; i < codes.length; i++) {
+            if (digits.indexOf(codes[i]) === 0 && nationalOk(codes[i], digits.length - codes[i].length)) return codes[i];
+        }
+        return '';
     }
     function paintDial(button, code, flag) {
+        if (!button) return;
         button.textContent = (flag || '') + ' +' + code;
+    }
+    function dialFlag(code) {
+        var item = document.querySelector('.dial-item[data-dial="' + code + '"]');
+        return item ? item.getAttribute('data-flag') : '';
+    }
+    function applyDial(code) {
+        dial = code;
+        document.getElementById('dial').value = dial;
+        var flag = dialFlag(code);
+        paintDial(document.getElementById('dial-btn'), dial, flag);
+        paintDial(document.getElementById('signin-dial-btn'), dial, flag);
+        paintDial(document.getElementById('reset-dial-btn'), dial, flag);
+    }
+    function shapePhone(input) {
+        if (!input) return;
+        var raw = String(input.value || '');
+        var digits = raw.replace(/\D+/g, '');
+        var explicit = raw.trim().charAt(0) === '+' || digits.indexOf('00') === 0;
+        if (digits.indexOf('00') === 0) digits = digits.slice(2);
+        if (explicit) {
+            var found = detectDial(digits);
+            if (found) applyDial(found);
+        }
+        if (dial && digits.indexOf(dial) === 0 && nationalOk(dial, digits.length - dial.length)) digits = digits.slice(dial.length);
+        if (dial !== '237' && digits.indexOf('237') === 0 && nationalOk(dial, digits.length - 3)) digits = digits.slice(3);
+        if (input.value !== digits) input.value = digits;
     }
     function toggleDial() {
         var list = document.getElementById('dial-list');
@@ -230,32 +319,31 @@
     }
     document.getElementById('dial-btn').onclick = toggleDial;
     document.getElementById('signin-dial-btn').onclick = toggleDial;
+    document.getElementById('reset-dial-btn').onclick = toggleDial;
+    ['phone', 'signin-phone', 'reset-phone'].forEach(function (id) {
+        var input = document.getElementById(id);
+        if (!input) return;
+        input.addEventListener('input', function () { shapePhone(input); });
+        input.addEventListener('change', function () { shapePhone(input); });
+    });
     var items = document.querySelectorAll('.dial-item');
     for (var i = 0; i < items.length; i++) {
         items[i].onclick = function () {
-            dial = this.getAttribute('data-dial');
-            document.getElementById('dial').value = dial;
-            paintDial(document.getElementById('dial-btn'), dial, this.getAttribute('data-flag'));
-            paintDial(document.getElementById('signin-dial-btn'), dial, this.getAttribute('data-flag'));
-            ['phone', 'signin-phone'].forEach(function (id) {
-                var input = document.getElementById(id);
-                if (!input) return;
-                var digits = String(input.value || '').replace(/\D+/g, '');
-                if (digits.indexOf('00') === 0) digits = digits.slice(2);
-                if (dial && digits.indexOf(dial) === 0 && digits.length >= dial.length + 6) digits = digits.slice(dial.length);
-                if (dial !== '237' && digits.indexOf('237') === 0 && digits.length - 3 >= 7 && digits.length - 3 <= 10) digits = digits.slice(3);
-                input.value = digits;
-            });
+            applyDial(this.getAttribute('data-dial'));
+            ['phone', 'signin-phone', 'reset-phone'].forEach(function (id) { shapePhone(document.getElementById(id)); });
             document.getElementById('dial-list').hidden = true;
             if (dialSearch) {
                 dialSearch.value = '';
                 dialSearch.oninput();
             }
-            var visiblePhone = document.getElementById('step-signin').hidden ? document.getElementById('phone') : document.getElementById('signin-phone');
+            var visiblePhone = document.getElementById('phone');
+            if (!document.getElementById('step-signin').hidden) visiblePhone = document.getElementById('signin-phone');
+            else if (!document.getElementById('step-reset').hidden) visiblePhone = document.getElementById('reset-phone');
             if (visiblePhone) visiblePhone.focus();
         };
     }
     document.getElementById('phone-next').onclick = function () {
+        shapePhone(document.getElementById('phone'));
         if (localPhone('phone').length < 6) {
             fail('phone-error', 'Enter the phone number.');
             return;
@@ -283,7 +371,7 @@
         });
     }
     document.getElementById('resend-code').onclick = sendCode;
-    var boxes = document.querySelectorAll('.otp-box');
+    var boxes = document.querySelectorAll('#otp .otp-box');
     function otpValue() {
         var value = '';
         for (var b = 0; b < boxes.length; b++) value += (boxes[b].value || '').replace(/\D+/g, '');
@@ -499,6 +587,8 @@
         });
     };
     document.getElementById('show-signin').onclick = function () { show('step-signin'); };
+    document.getElementById('choose-signin').onclick = function () { show('step-signin'); document.getElementById('signin-phone').focus(); };
+    document.getElementById('choose-signup').onclick = function () { show('step-phone'); document.getElementById('phone').focus(); };
     var openSignup = document.getElementById('show-signup');
     if (openSignup) openSignup.onclick = function () { show('step-phone'); };
     var backs = document.querySelectorAll('[data-back]');
@@ -506,13 +596,120 @@
         backs[k].onclick = function () { show(this.getAttribute('data-back')); };
     }
     document.getElementById('signin-go').onclick = function () {
+        shapePhone(document.getElementById('signin-phone'));
         post('{{ route('whatsapp.mai.password') }}', {
             phone: localPhone('signin-phone'),
             dial: dial,
             password: document.getElementById('signin-password').value
         }, function (ok, json) {
             if (!ok) {
-                fail('signin-error', (json && json.message) || 'That phone and password do not match.');
+                fail('signin-error', (json && json.signup) ? (json.message || 'This number is not signed up yet.') : ((json && json.message) || 'That phone and password do not match.'));
+                return;
+            }
+            window.location = json.redirect || '{{ route('whatsapp.mai.home') }}';
+        });
+    };
+    document.getElementById('show-reset').onclick = function () {
+        document.getElementById('reset-phone').value = document.getElementById('signin-phone').value;
+        shapePhone(document.getElementById('reset-phone'));
+        document.getElementById('reset-otp-entry').hidden = true;
+        document.getElementById('reset-to-signup').hidden = true;
+        fail('reset-error', '');
+        show('step-reset');
+    };
+    var resetBoxes = document.querySelectorAll('.reset-box');
+    function resetCode() {
+        var value = '';
+        for (var b = 0; b < resetBoxes.length; b++) value += (resetBoxes[b].value || '').replace(/\D+/g, '');
+        return value;
+    }
+    function fillReset(digits) {
+        for (var i = 0; i < resetBoxes.length; i++) resetBoxes[i].value = digits.charAt(i) || '';
+        if (digits.length >= 4) document.getElementById('reset-check').click();
+        else if (resetBoxes[digits.length]) resetBoxes[digits.length].focus();
+    }
+    for (var r = 0; r < resetBoxes.length; r++) {
+        resetBoxes[r].addEventListener('paste', function (event) {
+            var clip = event.clipboardData || window.clipboardData;
+            var text = clip ? clip.getData('text') : '';
+            var digits = String(text || '').replace(/\D+/g, '').slice(0, 4);
+            if (!digits) return;
+            event.preventDefault();
+            fillReset(digits);
+        });
+        resetBoxes[r].addEventListener('input', function () {
+            var digits = (this.value || '').replace(/\D+/g, '');
+            if (digits.length > 1) {
+                fillReset(digits.slice(0, 4));
+                return;
+            }
+            this.value = digits;
+            if (this.value && this.nextElementSibling && this.nextElementSibling.className.indexOf('reset-box') !== -1) this.nextElementSibling.focus();
+            if (resetCode().length === 4) document.getElementById('reset-check').click();
+        });
+        resetBoxes[r].addEventListener('keydown', function (event) {
+            if (event.key === 'Backspace' && !this.value && this.previousElementSibling && this.previousElementSibling.className.indexOf('reset-box') !== -1) this.previousElementSibling.focus();
+        });
+    }
+    document.getElementById('reset-send').onclick = function () {
+        shapePhone(document.getElementById('reset-phone'));
+        if (localPhone('reset-phone').length < 6) {
+            fail('reset-error', 'Enter the phone number.');
+            return;
+        }
+        fail('reset-error', '');
+        document.getElementById('reset-to-signup').hidden = true;
+        post('{{ route('whatsapp.mai.signup.code') }}', {phone: localPhone('reset-phone'), dial: dial, channel: 'whatsapp', purpose: 'reset'}, function (ok, json) {
+            if (!ok) {
+                fail('reset-error', (json && json.message) || 'The code could not be sent.');
+                if (json && json.signup) document.getElementById('reset-to-signup').hidden = false;
+                return;
+            }
+            document.getElementById('reset-otp-entry').hidden = false;
+            document.querySelector('.reset-box').focus();
+        });
+    };
+    document.getElementById('reset-to-signup').onclick = function () {
+        document.getElementById('phone').value = document.getElementById('reset-phone').value;
+        shapePhone(document.getElementById('phone'));
+        show('step-phone');
+    };
+    document.getElementById('reset-check').onclick = function () {
+        if (resetCode().length !== 4) {
+            fail('reset-error', 'Enter the 4-digit code.');
+            return;
+        }
+        post('{{ route('whatsapp.mai.signup.verify') }}', {phone: localPhone('reset-phone'), dial: dial, code: resetCode()}, function (ok, json) {
+            if (!ok) {
+                fail('reset-error', (json && json.message) || 'That code does not match.');
+                return;
+            }
+            fail('reset-error', '');
+            show('step-reset-password');
+            document.getElementById('reset-password').focus();
+        });
+    };
+    document.getElementById('reset-save').onclick = function () {
+        var first = document.getElementById('reset-password').value;
+        var second = document.getElementById('reset-password-2').value;
+        if (first === '') {
+            fail('reset-password-error', 'Enter a password.');
+            return;
+        }
+        if (first !== second) {
+            fail('reset-password-error', 'Type the same password again.');
+            return;
+        }
+        fail('reset-password-error', '');
+        post('{{ route('whatsapp.mai.password.reset') }}', {
+            phone: localPhone('reset-phone'),
+            dial: dial,
+            password: first,
+            password_confirmation: second
+        }, function (ok, json) {
+            if (!ok) {
+                fail('reset-password-error', (json && json.message) || 'The password could not be saved.');
+                if (json && json.signup) document.getElementById('reset-to-signup').hidden = false;
                 return;
             }
             window.location = json.redirect || '{{ route('whatsapp.mai.home') }}';

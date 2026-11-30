@@ -210,9 +210,9 @@ class CountryDialCodes
         return false;
     }
 
-    protected static function nationalLengthOk($prefix, $rest)
+    public static function bounds()
     {
-        $known = [
+        return [
             '1' => [10, 10],
             '237' => [8, 9],
             '250' => [9, 9],
@@ -225,6 +225,11 @@ class CountryDialCodes
             '234' => [10, 10],
             '27' => [9, 9],
         ];
+    }
+
+    protected static function nationalLengthOk($prefix, $rest)
+    {
+        $known = self::bounds();
         if (isset($known[$prefix])) {
             return $rest >= $known[$prefix][0] && $rest <= $known[$prefix][1];
         }

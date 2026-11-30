@@ -210,4 +210,60 @@ class MaiSignupTest extends TestCase
         $this->assertTrue(Hash::check('keep-me', $fresh->password));
         $this->assertNull(session('whatsapp_chats_only'));
     }
+
+    public function test_sign_in_offers_signup_and_a_forgotten_password_can_be_reset()
+    {
+        $page = $this->get('/whatsapp-mai');
+        $page->assertOk()->assertSee('id="step-choose"', false)->assertSee('Forgot password')->assertSee('function shapePhone');
+
+        $this->postJson('/whatsapp-mai/login', [
+            'phone' => '670000999',
+            'dial' => '237',
+            'password' => 'missing',
+        ])->assertStatus(422)->assertJsonPath('signup', true);
+
+        $user = User::create([
+            'name' => 'Ada',
+            'email' => 'ada-mai@demo.test',
+            'password' => Hash::make('old-pass'),
+            'phone' => '237670000905',
+            'role_id' => 5,
+            'is_active' => 1,
+        ]);
+        $missing = $this->postJson('/whatsapp-mai/signup/code', [
+            'phone' => '670000998',
+            'dial' => '237',
+            'purpose' => 'reset',
+        ]);
+        $missing->assertStatus(422)->assertJsonPath('signup', true);
+
+        $sent = $this->postJson('/whatsapp-mai/signup/code', [
+            'phone' => '670000905',
+            'dial' => '237',
+            'purpose' => 'reset',
+        ]);
+        $sent->assertOk();
+        $this->assertSame(4, strlen($sent->json('testing_code')));
+        $this->postJson('/whatsapp-mai/password/reset', [
+            'phone' => '670000905',
+            'dial' => '237',
+            'password' => 'new-pass',
+            'password_confirmation' => 'new-pass',
+        ])->assertStatus(422);
+
+        $this->postJson('/whatsapp-mai/signup/verify', [
+            'phone' => '670000905',
+            'dial' => '237',
+            'code' => $sent->json('testing_code'),
+        ])->assertOk();
+        auth()->logout();
+        $this->postJson('/whatsapp-mai/password/reset', [
+            'phone' => '670000905',
+            'dial' => '237',
+            'password' => 'new-pass',
+            'password_confirmation' => 'new-pass',
+        ])->assertOk()->assertJsonPath('redirect', route('whatsapp.mai.home'));
+        $this->assertTrue(Hash::check('new-pass', $user->fresh()->password));
+        $this->assertSame(5, (int) $user->fresh()->role_id);
+    }
 }
