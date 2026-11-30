@@ -11,7 +11,9 @@
         --wa-grad: linear-gradient(135deg, #0b3d91 0%, #1565c0 45%, #12a4a4 100%);
         display: flex; flex-wrap: nowrap; align-items: stretch; height: calc(100vh - 220px); min-height: 640px; color: var(--wa-ink); overflow: hidden;
         background: #fff; border-radius: 18px; margin: 10px 14px 14px; box-shadow: 0 18px 48px rgba(15, 31, 61, .12), 0 2px 6px rgba(15, 31, 61, .06);
+        font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Helvetica, Arial, sans-serif;
         font-feature-settings: "tnum" 1;
+        -webkit-font-smoothing: antialiased;
     }
     .chat-rail { display: none; }
     .inbox-bar { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 14px 12px 2px; background: #fff; flex: none; }
@@ -607,11 +609,16 @@
     .chats-app:not(.is-web) .chats-search input { border-color: #e3eaf4; }
     .chats-app:not(.is-web) .chat-avatar { box-shadow: 0 0 0 1px rgba(15, 31, 61, .12); }
     .mai-dock { display: none; }
-    .status-board { display: flex; gap: 14px; overflow-x: auto; -webkit-overflow-scrolling: touch; padding: 16px 14px 8px; }
-    .status-mine { flex: none; width: 84px; text-align: center; text-decoration: none; color: var(--wa-ink); }
-    .status-ring { width: 64px; height: 64px; margin: 0 auto 6px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 800; color: #111b21; background: #d9fdd3 center/cover no-repeat; box-shadow: 0 0 0 2px #fff, 0 0 0 4px #25d366; }
-    .status-mine strong, .status-mine em { display: block; font-size: 12px; font-style: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .status-mine em { color: var(--wa-muted); font-weight: 600; }
+    .status-list { padding: 6px 0 16px; }
+    .status-label { margin: 14px 16px 4px; color: var(--wa-muted); font-size: 14px; font-weight: 700; }
+    .status-row { display: flex; align-items: center; gap: 14px; padding: 10px 16px; text-decoration: none; color: var(--wa-ink); }
+    .status-ring { width: 56px; height: 56px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 20px; color: #111b21; background: #d9fdd3 center/cover no-repeat; box-shadow: 0 0 0 2px #fff, 0 0 0 4px #25d366; flex: none; }
+    .status-copy { min-width: 0; }
+    .status-copy strong, .status-copy em { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .status-copy strong { font-size: 17px; font-weight: 500; }
+    .status-copy em { margin-top: 2px; color: var(--wa-muted); font-style: normal; font-size: 14px; }
+    .status-empty { margin: 8px 16px 0; color: var(--wa-muted); font-size: 15px; }
+    .chat-preview.is-missed { color: #ea0038; }
     .mai-choice { display: flex; flex-direction: column; gap: 14px; }
     .mai-choice h2 { margin: 4px 0 0; font-size: 18px; }
     .mai-choice p.mai-hint { margin: 0; color: #52627a; font-size: 14px; }
@@ -645,12 +652,32 @@
             white-space: nowrap;
         }
         .mai-dock a.is-on { background: #0b3f90; color: #fff; }
-        .chats-app.has-open .mai-dock { display: none; }
-        .chats-list { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+        .chats-app.has-chat .mai-dock { display: none; }
+        .chats-app.has-open:not(.has-chat) .chats-thread { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
+        .chats-list { padding-bottom: calc(92px + env(safe-area-inset-bottom)); }
     }
     .chats-app.theme-black { background: #000; }
+    .chats-app.theme-black .inbox-bar { display: grid; grid-template-columns: auto 1fr auto; grid-template-areas: "more . tools" "title title title"; align-items: center; }
+    .chats-app.theme-black .inbox-bar > .inbox-icon { grid-area: more; }
+    .chats-app.theme-black .inbox-tools { grid-area: tools; }
+    .chats-app.theme-black .inbox-brand { grid-area: title; padding: 2px 4px 8px; }
     .chats-app.theme-black .inbox-brand h1 { display: none; }
-    .chats-app.theme-black .inbox-screen { display: block; color: #fff; }
+    .chats-app.theme-black .inbox-screen { display: block; color: #fff; font-size: 34px; font-weight: 700; letter-spacing: -.03em; }
+    .inbox-who { display: none; }
+    .chats-app.theme-black .inbox-who { display: flex; flex-direction: column; align-items: flex-end; justify-content: center; min-width: 0; max-width: 42vw; line-height: 1.15; margin-right: 4px; }
+    .chats-app.theme-black .inbox-who strong { font-size: 15px; font-weight: 600; letter-spacing: -.02em; color: #e9edef; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .chats-app.theme-black .inbox-who span { display: flex; align-items: center; gap: 5px; margin-top: 2px; font-size: 12px; font-weight: 400; color: #8696a0; }
+    .chats-app.theme-black .inbox-who i { width: 7px; height: 7px; border-radius: 50%; background: #25d366; flex: none; }
+    .chats-app.theme-black .inbox-who.is-off i { background: #e5484d; }
+    .chats-app.theme-black .chat-name { font-size: 17px; font-weight: 600; letter-spacing: -.024em; }
+    .chats-app.theme-black .chat-row[data-read="0"] .chat-name,
+    .chats-app.theme-black .chats-side.is-personal .chat-row[data-read="0"] .chat-name { font-weight: 600; }
+    .chats-app.theme-black .chat-preview { font-size: 15px; font-weight: 400; line-height: 1.3; letter-spacing: -.011em; }
+    .chats-app.theme-black .chat-time { font-size: 12px; font-weight: 400; }
+    .chats-app.theme-black .chat-avatar { width: 52px; height: 52px; font-size: 18px; }
+    .chats-app.theme-black .chat-row { min-height: 76px; padding: 10px 16px; }
+    .chats-app.theme-black .chats-search input { font-size: 16px; min-height: 40px; }
+    .chats-app.theme-black .chat-filters button { font-size: 14px; min-height: 34px; }
     .chats-app.theme-black .inbox-camera { display: inline-flex; background: transparent; border-color: #3b4a54; color: #e9edef; }
     .chats-app.theme-black .icon-pen { display: none; }
     .chats-app.theme-black .icon-plus { display: block; }
@@ -738,7 +765,8 @@
             box-shadow: 0 8px 28px rgba(0,0,0,.35);
             padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
         }
-        .mai-dock a { flex: 1 1 0; flex-direction: column; gap: 2px; min-height: 52px; padding: 4px 2px; font-size: 11px; font-weight: 700; background: transparent; color: #d1d7db; }
+        .mai-dock { overflow-x: auto; justify-content: flex-start; scrollbar-width: none; }
+        .mai-dock a { flex: 0 0 76px; flex-direction: column; gap: 2px; min-height: 52px; padding: 4px 2px; font-size: 11px; font-weight: 600; background: transparent; color: #d1d7db; }
         .mai-dock svg { width: 22px; height: 22px; }
         .chats-app.theme-black .mai-dock { background: rgba(20, 20, 20, .92); }
         .chats-app.theme-black .mai-dock a.is-on { color: #fff; }
@@ -747,7 +775,7 @@
 @php
     $screen = $pane === 'calls' ? 'calls' : ($pane === 'chats' ? 'chats' : 'more');
 @endphp
-<div class="chats-app {{ ($open || $group || !empty($openUpdate) || in_array($pane, ['announcements', 'schedules', 'schedule', 'schedule-message', 'scheduled', 'help', 'briefing', 'apps', 'speech', 'you', 'appearance'], true)) ? 'has-open' : '' }} {{ $pane === 'updates' ? 'is-updates' : '' }} {{ !empty($openUpdate) ? 'has-update' : '' }} {{ (!empty($personalHub) && in_array($pane, ['announcements', 'schedules', 'schedule', 'schedule-message', 'scheduled'], true)) ? 'is-announce' : '' }}" id="chatsApp">
+<div class="chats-app {{ ($open || $group || !empty($openUpdate) || in_array($pane, ['announcements', 'schedules', 'schedule', 'schedule-message', 'scheduled', 'help', 'briefing', 'apps', 'speech', 'you', 'appearance'], true)) ? 'has-open' : '' }} {{ ($open || $group || !empty($openUpdate)) ? 'has-chat' : '' }} {{ $pane === 'updates' ? 'is-updates' : '' }} {{ !empty($openUpdate) ? 'has-update' : '' }} {{ (!empty($personalHub) && in_array($pane, ['announcements', 'schedules', 'schedule', 'schedule-message', 'scheduled'], true)) ? 'is-announce' : '' }}" id="chatsApp">
 <script>
 try {
     var themeChosen = localStorage.getItem('mai-theme-set') === '1';
@@ -801,6 +829,10 @@ try {
                 <p class="inbox-status {{ $statusOn ? 'is-on' : 'is-off' }}"><i></i> {{ $statusOn ? 'Connected' : 'Not linked' }} · {{ $statusPhone }}</p>
             </div>
             <div class="inbox-tools">
+                <div class="inbox-who {{ $statusOn ? 'is-on' : 'is-off' }}">
+                    <strong>{{ $ownerName !== '' ? $ownerName : 'Whats MAI' }}</strong>
+                    <span><i></i>{{ $statusPhone }}</span>
+                </div>
                 <a class="inbox-icon inbox-camera" href="{{ route($hubRoute, ['pane' => 'updates']) }}" aria-label="Status">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 8h3l2-2h6l2 2h3v11H4z"/><circle cx="12" cy="13" r="3.2"/></svg>
                 </a>
@@ -982,7 +1014,21 @@ try {
                 @endif
             @endforeach
             @elseif($pane === 'calls' && !empty($personalHub))
-                <div class="chats-empty"><strong>Calls are not available</strong>Whats MAI does not place calls. Status, Communities, and Channels are not in this app.</div>
+                <p class="status-label">Recent</p>
+                @forelse($callLog as $call)
+                    <a class="chat-row" data-name="{{ strtolower($call['name'].' '.$call['phone']) }}" @if($call['phone'] !== '') href="tel:+{{ $call['phone'] }}" @else href="{{ route($hubRoute, ['pane' => 'calls']) }}" @endif>
+                        <span class="chat-avatar">{{ mb_strtoupper(mb_substr($call['name'], 0, 1)) }}</span>
+                        <span class="chat-main">
+                            <span class="chat-top">
+                                <span class="chat-name">{{ $call['name'] }}</span>
+                                <span class="chat-time">{{ $call['when'] }}</span>
+                            </span>
+                            <span class="chat-bottom"><span class="chat-preview {{ !empty($call['missed']) ? 'is-missed' : '' }}">{{ $call['label'] }}</span></span>
+                        </span>
+                    </a>
+                @empty
+                    <div class="chats-empty"><strong>No recent calls</strong>Calls on this WhatsApp show here.</div>
+                @endforelse
             @elseif($pane === 'calls')
                 @forelse($calls as $call)
                     @php
@@ -1006,26 +1052,65 @@ try {
                     <div class="chats-empty"><strong>No calls yet</strong>When someone calls the WhatsApp line, it shows here.</div>
                 @endforelse
             @elseif($pane === 'updates' && !empty($personalHub))
-                <div class="status-board" aria-label="Statuses">
-                    <a class="status-mine" href="{{ route($hubRoute, ['pane' => 'schedules']) }}">
+                @php
+                    $myStatus = 'Tap to add a status';
+                    $recentStatuses = [];
+                    foreach ($liveStatuses as $status) {
+                        $caption = trim((string) (isset($status['text']) ? $status['text'] : ''));
+                        $stamp = isset($status['at']) && is_numeric($status['at']) ? (int) $status['at'] : 0;
+                        $when = '';
+                        if ($stamp > 0) {
+                            try {
+                                $at = \Carbon\Carbon::createFromTimestamp($stamp);
+                                $when = $at->format($at->isToday() ? 'H:i' : 'M j');
+                            } catch (\Throwable $e) {
+                                $when = '';
+                            }
+                        }
+                        if (! empty($status['from_me'])) {
+                            $myStatus = trim($when.($caption !== '' ? ' · '.$caption : ''));
+                            continue;
+                        }
+                        $recentStatuses[] = [
+                            'name' => isset($status['name']) && $status['name'] !== '' ? $status['name'] : 'Status',
+                            'text' => trim($when.($caption !== '' ? ' · '.$caption : '')),
+                            'phone' => isset($status['phone']) ? $status['phone'] : '',
+                        ];
+                    }
+                    foreach ($updates as $update) {
+                        $when = $update->scheduled_for ?: $update->created_at;
+                        $title = $update->subject ?: 'Status';
+                        $recentStatuses[] = [
+                            'name' => $title,
+                            'text' => $update->status === 'scheduled' ? 'Scheduled' : ($when ? $when->format($when->isToday() ? 'H:i' : 'M j') : 'Status'),
+                            'phone' => '',
+                            'href' => route($hubRoute, ['pane' => 'updates', 'update' => $update->id]),
+                        ];
+                    }
+                @endphp
+                <div class="status-list" aria-label="Statuses">
+                    <p class="status-label">Status</p>
+                    <a class="status-row" href="{{ route($hubRoute, ['pane' => 'schedules']) }}">
                         <span class="status-ring">+</span>
-                        <strong>My status</strong>
-                        <em>Add a photo</em>
+                        <span class="status-copy">
+                            <strong>My status</strong>
+                            <em>{{ $myStatus !== '' ? $myStatus : 'Tap to add a status' }}</em>
+                        </span>
                     </a>
-                    @forelse($updates as $update)
-                        @php
-                            $when = $update->scheduled_for ?: $update->created_at;
-                            $title = $update->subject ?: 'Status';
-                            $photo = $update->attachment_path ? asset($update->attachment_path) : '';
-                        @endphp
-                        <a class="status-mine" data-name="{{ strtolower($title.' '.strip_tags((string) $update->body)) }}" href="{{ route($hubRoute, ['pane' => 'updates', 'update' => $update->id]) }}">
-                            <span class="status-ring" @if($photo !== '') style="background-image:url('{{ $photo }}')" @endif>{{ $photo !== '' ? '' : mb_strtoupper(mb_substr($title, 0, 1)) }}</span>
-                            <strong>{{ $title }}</strong>
-                            <em>{{ $update->status === 'scheduled' ? 'Scheduled' : ($when ? $when->format($when->isToday() ? 'H:i' : 'M j') : '') }}</em>
-                        </a>
-                    @empty
-                        <div class="chats-empty"><strong>No status yet</strong>Add a photo in Schedule and it shows here.</div>
-                    @endforelse
+                    @if(count($recentStatuses))
+                        <p class="status-label">Recent</p>
+                        @foreach($recentStatuses as $status)
+                            <a class="status-row" href="{{ isset($status['href']) ? $status['href'] : route($hubRoute, ['pane' => 'updates']) }}">
+                                <span class="status-ring">{{ mb_strtoupper(mb_substr($status['name'], 0, 1)) }}</span>
+                                <span class="status-copy">
+                                    <strong>{{ $status['name'] }}</strong>
+                                    <em>{{ $status['text'] !== '' ? $status['text'] : 'Status' }}</em>
+                                </span>
+                            </a>
+                        @endforeach
+                    @else
+                        <p class="status-empty">No status in the last day.</p>
+                    @endif
                 </div>
             @elseif($pane === 'updates')
                 <div class="hub-label">Updates</div>
@@ -1254,9 +1339,9 @@ try {
                         <button type="button" class="call-btn" id="threadUnmask" data-chat="{{ (int) $open->id }}">Unmask</button>
                     @endif
                     <button type="button" class="chat-gear js-hub-settings" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9c.3.6.9 1 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
-                    <form method="POST" id="threadTranslate" action="{{ !empty($personalHub) ? route('whatsapp.mai.inbox.language', $open->id) : route('whatsapp.chats.language', $open->id) }}">
+                    <form method="POST" id="threadTranslate" action="{{ !empty($personalHub) ? route('whatsapp.mai.inbox.translator', $open->id) : route('whatsapp.chats.translator', $open->id) }}">
                         @csrf
-                        <button type="button" class="is-translate {{ !empty($destination['enabled']) ? 'is-on' : '' }}" title="Choose the language for this chat.">Translate</button>
+                        <button type="button" class="is-translate {{ !empty($destination['enabled']) ? 'is-on' : '' }}" title="Turn translation on or off for this chat.">Translate</button>
                     </form>
                     <form method="POST" id="threadAi" action="{{ !empty($personalHub) ? route('whatsapp.mai.inbox.ai', $open->id) : route('whatsapp.conversation.enable_ai', $open->id) }}">
                         @csrf
@@ -1853,10 +1938,64 @@ try {
     <nav class="mai-dock" aria-label="Whats MAI">
         <a class="{{ $pane === 'updates' ? 'is-on' : '' }}" href="{{ route($hubRoute, ['pane' => 'updates']) }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8"/><path d="M12 8v5l3 2"/></svg>Updates</a>
         <a class="{{ $pane === 'calls' ? 'is-on' : '' }}" href="{{ route($hubRoute, ['pane' => 'calls']) }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3h4l2 5-3 2a12 12 0 0 0 5 5l2-3 5 2v4c0 1-1 2-2 2A16 16 0 0 1 4 5c0-1 1-2 2-2z"/></svg>Calls</a>
-        <a href="{{ route($hubRoute, ['pane' => 'you']) }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="9" r="3"/><circle cx="16" cy="9" r="3"/><path d="M3 19c1-3 3-4 5-4s4 1 5 4M13 19c1-3 3-4 5-4s3 1 4 3"/></svg>Communities</a>
+        <a class="{{ in_array($pane, ['announcements', 'schedules', 'schedule', 'schedule-message', 'scheduled'], true) ? 'is-on' : '' }}" href="{{ route($hubRoute, ['pane' => 'announcements']) }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 10v4h3l6 4V6L7 10z"/><path d="M16 9a4 4 0 0 1 0 6"/></svg>Announcements</a>
         <a class="{{ ($pane === 'chats' || $pane === '') ? 'is-on' : '' }}" href="{{ route($hubRoute) }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 6h14v9H8l-3 3z"/></svg>Chats</a>
-        <a class="{{ in_array($pane, ['you', 'appearance'], true) ? 'is-on' : '' }}" href="{{ route($hubRoute, ['pane' => 'you']) }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="9" r="3.2"/><path d="M5 19c1.4-3 3.6-4.5 7-4.5S17.6 16 19 19"/></svg>You</a>
+        <a class="{{ in_array($pane, ['you', 'appearance', 'briefing'], true) ? 'is-on' : '' }}" href="{{ route($hubRoute, ['pane' => 'you']) }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l1.6 4.8L18 9.4l-4.4 1.6L12 16l-1.6-5L6 9.4l4.4-1.6z"/></svg>MAI</a>
+        <a href="{{ route($hubRoute, ['pane' => 'you']) }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="9" r="3"/><circle cx="16" cy="9" r="3"/><path d="M3 19c1-3 3-4 5-4s4 1 5 4M13 19c1-3 3-4 5-4s3 1 4 3"/></svg>Communities</a>
     </nav>
+    <script>
+    (function () {
+        var memory = {};
+        function key(url) { return String(url || '').split('#')[0]; }
+        function store(url, html) {
+            if (!html || html.indexOf('id="chatsApp"') === -1) return;
+            memory[key(url)] = { at: Date.now(), html: html };
+        }
+        function read(url) {
+            var hit = memory[key(url)];
+            if (!hit || Date.now() - hit.at > 120000) return '';
+            return hit.html;
+        }
+        function paint(html) {
+            document.open();
+            document.write(html);
+            document.close();
+        }
+        function pull(url) {
+            return fetch(url, { credentials: 'same-origin' }).then(function (response) {
+                return response.ok ? response.text() : '';
+            }).then(function (html) { store(url, html); return html; }).catch(function () { return ''; });
+        }
+        document.addEventListener('click', function (event) {
+            var link = event.target && event.target.closest ? event.target.closest('a') : null;
+            if (!link || !link.closest('.mai-dock, .chat-rail')) return;
+            if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button === 1) return;
+            var url = link.href;
+            if (!url) return;
+            event.preventDefault();
+            var cached = read(url);
+            if (cached) { paint(cached); pull(url); return; }
+            pull(url).then(function (html) {
+                if (!html) { window.location.href = url; return; }
+                paint(html);
+            });
+        }, true);
+        function warm() {
+            var here = key(window.location.href);
+            store(here, '<!DOCTYPE html>' + document.documentElement.outerHTML);
+            var links = document.querySelectorAll('.mai-dock a');
+            var index = 0;
+            function next() {
+                if (index >= links.length) return;
+                var href = links[index++].href;
+                if (!href || key(href) === here || read(href)) { next(); return; }
+                pull(href).then(next);
+            }
+            next();
+        }
+        window.addEventListener('load', warm);
+    })();
+    </script>
 </div>
 <template id="hubThreadShell">
     <header class="chats-head">
@@ -2398,7 +2537,7 @@ window.addEventListener('pageshow', function (event) {
         var form = event.target;
         if (!form || !form.classList || !form.classList.contains('chats-compose')) return;
         var action = form.getAttribute('action') || '';
-        if (!/\/chats\/\d+\/reply/.test(action) && action.indexOf('/chats/group') === -1) return;
+        if (!/\/(?:inbox|chats)\/(?:\d+\/reply|group(?:\/reply)?)/.test(action)) return;
         event.preventDefault();
         sendChat(form);
     });
@@ -2496,7 +2635,31 @@ window.addEventListener('pageshow', function (event) {
         var translate = event.target.closest && event.target.closest('#threadTranslate button');
         if (!translate) return;
         event.preventDefault();
-        openSheet('replyLang');
+        var form = document.getElementById('threadTranslate');
+        if (!form || !form.getAttribute('action')) return;
+        var turningOn = !translate.classList.contains('is-on');
+        translate.classList.toggle('is-on', turningOn);
+        var data = new FormData(form);
+        if (typeof data.set === 'function') data.set('_token', csrfToken());
+        fetch(form.getAttribute('action'), {
+            method: 'POST',
+            body: data,
+            credentials: 'same-origin',
+            headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': csrfToken() }
+        }).then(function (response) {
+            return response.json().then(function (payload) {
+                payload._ok = response.ok && payload.ok !== false;
+                return payload;
+            }).catch(function () { return { _ok: false }; });
+        }).then(function (payload) {
+            if (!payload || !payload._ok) {
+                translate.classList.toggle('is-on', !turningOn);
+                return;
+            }
+            translate.classList.toggle('is-on', !!payload.enabled);
+        }).catch(function () {
+            translate.classList.toggle('is-on', !turningOn);
+        });
     });
     document.addEventListener('submit', function (event) {
         var form = event.target;
@@ -3006,7 +3169,7 @@ window.addEventListener('pageshow', function (event) {
             forms.forEach(function (form) {
                 var action = form.getAttribute('action') || '';
                 if (action.indexOf('/reply') !== -1) form.setAttribute('action', chat.reply);
-                if (action.indexOf('/translator') !== -1) form.setAttribute('action', chat.translator);
+                if (action.indexOf('/translator') !== -1 || (action.indexOf('/translate') !== -1 && action.indexOf('/messages/') === -1)) form.setAttribute('action', chat.translator);
                 if (action.indexOf('/enable-ai') !== -1) form.setAttribute('action', chat.ai);
                 if (action.indexOf('/takeover') !== -1) form.setAttribute('action', chat.human);
                 if (action.indexOf('/language') !== -1 && action.indexOf('language-settings') === -1) form.setAttribute('action', chat.language);
@@ -3166,6 +3329,7 @@ window.addEventListener('pageshow', function (event) {
         if (picker) picker.value = '';
         showPicked(null);
         clearQuote();
+        clearDraft();
         postHub(form.getAttribute('action'), data, 0)
             .then(function (payload) {
                 if (String(openChat || '') !== sentChat) return;
@@ -3195,7 +3359,6 @@ window.addEventListener('pageshow', function (event) {
                         var tick = node.querySelector('.tick');
                         if (tick) { tick.className = 'tick failed'; tick.textContent = '! Not sent'; }
                     }
-                    if (field && typed) { field.value = typed; saveDraft(); }
                     return;
                 }
                 clearDraft();
@@ -3209,7 +3372,6 @@ window.addEventListener('pageshow', function (event) {
                     var tick = node.querySelector('.tick');
                     if (tick) { tick.className = 'tick failed'; tick.textContent = '! Not sent'; }
                 }
-                if (field && typed) { field.value = typed; saveDraft(); }
             })
             .then(function () {
                 form.removeAttribute('data-sending');

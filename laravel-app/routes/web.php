@@ -557,6 +557,7 @@ Route::post('/whatsapp-mai/session/delete', 'MaiWhatsAppController@deleteSession
 Route::get('/whatsapp-mai/inbox', 'MaiWhatsAppController@inbox')->name('whatsapp.mai.inbox');
 Route::post('/whatsapp-mai/inbox/{id}/ask', 'WhatsApp\WhatsAppHubController@askChat')->middleware('throttle:20,1')->name('whatsapp.mai.inbox.ask');
 Route::post('/whatsapp-mai/inbox/{id}/language', 'WhatsApp\WhatsAppHubController@setTranslatorLanguage')->name('whatsapp.mai.inbox.language');
+Route::post('/whatsapp-mai/inbox/{id}/translate', 'WhatsApp\WhatsAppHubController@toggleTranslator')->name('whatsapp.mai.inbox.translator');
 Route::post('/whatsapp-mai/inbox/{id}/messages/{message}/translate', 'WhatsApp\WhatsAppHubController@translateChatMessage')->name('whatsapp.mai.inbox.translate');
 Route::post('/whatsapp-mai/inbox/{id}/ai', 'WhatsApp\WhatsAppAssistantController@enableAi')->name('whatsapp.mai.inbox.ai');
 Route::post('/whatsapp-mai/inbox/{id}/human', 'WhatsApp\WhatsAppHubController@takeover')->name('whatsapp.mai.inbox.human');

@@ -489,12 +489,12 @@ class WhatsAppHubController extends Controller
                 $openUpdate = $updates->firstWhere('id', (int) $request->get('update'));
             }
         }
-        if ($pane === 'calls' && Schema::hasTable('whatsapp_calls')) {
+        $callLog = ($pane === 'calls' && $personal) ? $this->personalCallLog($personal) : [];
+        $liveStatuses = ($pane === 'updates' && $personal)
+            ? app(\App\Services\Cloud\MaiWhatsAppEngine::class)->statuses((string) $personal->phone_number)
+            : [];
+        if ($pane === 'calls' && ! $personal && Schema::hasTable('whatsapp_calls')) {
             $calls = WhatsAppCall::with('contact')->orderByDesc('called_at')->orderByDesc('id')->limit(80)->get();
-            if ($personal) {
-                $mine = WhatsAppConversation::where('mai_session_id', $personal->id)->pluck('contact_id')->all();
-                $calls = $calls->whereIn('contact_id', $mine)->values();
-            }
             $contactIds = $calls->pluck('contact_id')->filter()->unique()->values();
             if ($contactIds->count()) {
                 $callChats = WhatsAppConversation::whereIn('contact_id', $contactIds)
@@ -585,11 +585,11 @@ class WhatsAppHubController extends Controller
         return response()
             ->view('whatsapp_hub.chats', compact(
                 'conversations', 'groups', 'open', 'messages', 'hasEarlier', 'group', 'groupMessages', 'canReply',
-                'pane', 'calls', 'callChats', 'mediaItems', 'updates', 'openUpdate', 'phoneLink', 'listFilter', 'translatorOn', 'sessionPhone',
+                'pane', 'calls', 'callLog', 'liveStatuses', 'callChats', 'mediaItems', 'updates', 'openUpdate', 'phoneLink', 'listFilter', 'translatorOn', 'sessionPhone',
                 'translatorLanguages', 'destination', 'staffLanguage', 'defaultReply', 'enterSends', 'personalHub', 'announce', 'historyReady', 'historyProgress', 'syncStatus',
                 'briefs', 'maiAppLink', 'directory', 'hubRoute', 'hubDashboard', 'scheduledPosts'
             ))
-            ->header('Cache-Control', 'private, no-store, no-cache, must-revalidate');
+            ->header('Cache-Control', ($open || $group) ? 'private, no-store' : 'private, max-age=30');
     }
 
     protected function phoneLinkState()
@@ -664,7 +664,7 @@ class WhatsAppHubController extends Controller
                 'staff' => $staff,
                 'default_reply' => $defaultReply,
                 'reply' => route($this->personalHub() && \Illuminate\Support\Facades\Route::has('whatsapp.mai.inbox.reply') ? 'whatsapp.mai.inbox.reply' : 'whatsapp.chats.reply', $conversation->id),
-                'translator' => route($this->personalHub() ? 'whatsapp.mai.inbox.language' : 'whatsapp.chats.translator', $conversation->id),
+                'translator' => route($this->personalHub() ? 'whatsapp.mai.inbox.translator' : 'whatsapp.chats.translator', $conversation->id),
                 'language' => route($this->personalHub() ? 'whatsapp.mai.inbox.language' : 'whatsapp.chats.language', $conversation->id),
                 'ai' => route($this->personalHub() ? 'whatsapp.mai.inbox.ai' : 'whatsapp.conversation.enable_ai', $conversation->id),
                 'human' => route($this->personalHub() ? 'whatsapp.mai.inbox.human' : 'whatsapp.conversation.takeover', $conversation->id),
@@ -1006,6 +1006,12 @@ class WhatsAppHubController extends Controller
 
     protected function inboxSnapshot()
     {
+        $personal = $this->personalHub();
+        $cacheKey = 'mai.inbox.snapshot.'.($personal ? 'p'.$personal->id : 's'.(int) Auth::id());
+        $cached = \Illuminate\Support\Facades\Cache::get($cacheKey);
+        if (is_array($cached) && array_key_exists(0, $cached)) {
+            return $cached;
+        }
         $load = function () {
             $rows = WhatsAppConversation::with('contact');
             $personal = $this->personalHub();
@@ -1038,11 +1044,12 @@ class WhatsAppHubController extends Controller
             return [$rows, $stamp];
         };
         $loaded = $load();
-        if ($loaded[0]->isNotEmpty() || ! config('cloud.isolate_queries')) {
-            return $loaded;
+        if ($loaded[0]->isEmpty() && config('cloud.isolate_queries')) {
+            $loaded = app(\App\Services\Cloud\CloudTenantContext::class)->withoutIsolation($load);
         }
+        \Illuminate\Support\Facades\Cache::put($cacheKey, $loaded, 20);
 
-        return app(\App\Services\Cloud\CloudTenantContext::class)->withoutIsolation($load);
+        return $loaded;
     }
 
     protected function inboxConversation($id)
@@ -1323,17 +1330,30 @@ class WhatsAppHubController extends Controller
         if ($deny = $this->denyUnless(['whatsapp.reply', 'whatsapp.manage', 'whatsapp.conversations', 'whatsapp.view'])) {
             return $deny;
         }
+        $conversation = $this->inboxConversation($id);
+        if (! $conversation) {
+            if (request()->expectsJson() || request()->ajax()) {
+                return response()->json(['ok' => false, 'error' => 'That chat is not open.'], 404);
+            }
+
+            return redirect()->route($this->personalHub() ? 'whatsapp.mai.inbox' : 'whatsapp.chats');
+        }
+        $id = (int) $conversation->id;
         $translator = app(\App\Services\WhatsApp\WhatsAppTranslator::class);
         $turningOn = ! $translator->activeFor($id);
         $notice = $translator->setChat($id, $turningOn);
-        if ($turningOn) {
-            try {
-                $translator->backfillChat($id, 20);
-            } catch (\Throwable $e) {
-            }
+        if (request()->expectsJson() || request()->ajax()) {
+            return response()->json([
+                'ok' => true,
+                'enabled' => $turningOn,
+                'notice' => $notice,
+            ]);
         }
+        $back = $this->personalHub()
+            ? route('whatsapp.mai.inbox', ['chat' => $id])
+            : route('whatsapp.chats', ['chat' => $id]);
 
-        return redirect()->route('whatsapp.chats', ['chat' => $id])->with('message', $notice);
+        return redirect()->to($back)->with('message', $notice);
     }
 
     public function setTranslatorLanguage(Request $request, $id)
@@ -3849,6 +3869,84 @@ class WhatsAppHubController extends Controller
         return (bool) \App\Mai\MaiSession::where('user_id', $user->id)
             ->where('id', (int) $conversation->mai_session_id)
             ->first();
+    }
+
+    protected function personalCallLog($personal)
+    {
+        $rows = [];
+        $seen = [];
+        $live = app(\App\Services\Cloud\MaiWhatsAppEngine::class)->calls((string) $personal->phone_number);
+        foreach ($live as $row) {
+            if (! is_array($row)) {
+                continue;
+            }
+            $id = isset($row['id']) ? (string) $row['id'] : '';
+            if ($id !== '') {
+                $seen[$id] = true;
+            }
+            $rows[] = $this->callRow(
+                isset($row['name']) ? $row['name'] : '',
+                isset($row['phone']) ? $row['phone'] : '',
+                isset($row['at']) ? $row['at'] : '',
+                isset($row['status']) ? $row['status'] : '',
+                ! empty($row['from_me'])
+            );
+        }
+        if (Schema::hasTable('whatsapp_calls')) {
+            $mine = WhatsAppConversation::where('mai_session_id', $personal->id)->pluck('contact_id')->all();
+            $stored = $mine
+                ? WhatsAppCall::with('contact')->whereIn('contact_id', $mine)->orderByDesc('called_at')->limit(80)->get()
+                : collect();
+            foreach ($stored as $call) {
+                $id = (string) $call->provider_call_id;
+                if ($id !== '' && isset($seen[$id])) {
+                    continue;
+                }
+                $when = $call->called_at ?: $call->created_at;
+                $rows[] = $this->callRow(
+                    optional($call->contact)->displayName() ?: ($call->caller_phone ?: 'Call'),
+                    $call->caller_phone,
+                    $when ? $when->getTimestamp() : '',
+                    (string) $call->status,
+                    false
+                );
+            }
+        }
+        usort($rows, function ($left, $right) {
+            return (int) $right['stamp'] - (int) $left['stamp'];
+        });
+
+        return array_slice($rows, 0, 80);
+    }
+
+    protected function callRow($name, $phone, $stamp, $status, $fromMe)
+    {
+        $status = strtolower((string) $status);
+        $missed = in_array($status, ['timeout', 'reject', 'rejected', 'missed', 'missed_call'], true);
+        $unix = is_numeric($stamp) ? (int) $stamp : 0;
+        $when = '';
+        if ($unix > 0) {
+            try {
+                $at = \Carbon\Carbon::createFromTimestamp($unix);
+                $when = $at->format($at->isToday() ? 'H:i' : 'M j');
+            } catch (\Throwable $e) {
+                $when = '';
+            }
+        }
+        $phone = preg_replace('/\D/', '', (string) $phone);
+        $name = trim((string) $name);
+        if ($name === '') {
+            $name = $phone !== '' ? '+'.$phone : 'Call';
+        }
+
+        return [
+            'name' => $name,
+            'phone' => $phone,
+            'label' => $fromMe ? 'Outgoing' : ($missed ? 'Missed' : 'Incoming'),
+            'missed' => $missed && ! $fromMe,
+            'when' => $when,
+            'stamp' => $unix,
+        ];
     }
 
     protected function personalHub()

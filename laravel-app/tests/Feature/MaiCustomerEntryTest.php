@@ -105,7 +105,12 @@ class MaiCustomerEntryTest extends TestCase
         $inbox->assertSee('mai-boot');
         $inbox->assertSee('mai-icon-192.png');
         $inbox->assertSee('Calls');
-        $inbox->assertSee('You');
+        $inbox->assertSee('MAI');
+        $inbox->assertSee('Communities');
+        $dock = $inbox->getContent();
+        $this->assertLessThan(strpos($dock, 'Communities'), strpos($dock, 'Announcements'));
+        $this->get('/whatsapp-mai/inbox?pane=calls')->assertOk()->assertSee('Recent')->assertSee('No recent calls')->assertDontSee('Calls are not available');
+        $this->get('/whatsapp-mai/inbox?pane=updates')->assertOk()->assertSee('My status')->assertSee('Status');
         $this->get('/whatsapp-mai/inbox?pane=you')->assertOk()->assertSee('Subscriptions')->assertSee('Announcements')->assertSee('Schedule')->assertSee('MAI')->assertSee('Appearance');
         $this->get('/whatsapp-mai/inbox?pane=appearance')->assertOk()->assertSee('Chat theme')->assertSee('Featured')->assertSee('Nature')->assertSee('Live');
         $this->assertStringContainsString('<h1>Ada</h1>', $inbox->getContent());

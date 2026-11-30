@@ -107,6 +107,36 @@ class MaiWhatsAppEngine
         return $this->shape($payload);
     }
 
+    public function statuses($phone)
+    {
+        return $this->sessionRows($phone, 'statuses', 'statuses');
+    }
+
+    public function calls($phone)
+    {
+        return $this->sessionRows($phone, 'calls', 'calls');
+    }
+
+    protected function sessionRows($phone, $path, $key)
+    {
+        $id = $this->id($phone);
+        if ($id === '') {
+            return [];
+        }
+        $payload = $this->request('GET', '/sessions/'.$id.'/'.$path, null, 8);
+        if (! is_array($payload) || empty($payload[$key]) || ! is_array($payload[$key])) {
+            return [];
+        }
+        $rows = [];
+        foreach ($payload[$key] as $row) {
+            if (is_array($row)) {
+                $rows[] = $row;
+            }
+        }
+
+        return $rows;
+    }
+
     public function chats($phone)
     {
         $id = $this->id($phone);

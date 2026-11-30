@@ -176,6 +176,8 @@ function scheduleSave(entry) {
         inbox: (entry.inbox || []).slice(-500),
         lids: entry.lids || {},
         book: entry.book || {},
+        statuses: (entry.statuses || []).slice(0, 40),
+        calls: (entry.calls || []).slice(0, 80),
         generation: entry.generation || 1,
         keys: entry.keys || {},
       }))
@@ -194,6 +196,8 @@ function loadSavedChats(entry) {
       if (entry.lids[lid]) entry.phoneLids[entry.lids[lid]] = lid
     })
     entry.book = saved && saved.book ? saved.book : {}
+    entry.statuses = saved && Array.isArray(saved.statuses) ? saved.statuses : []
+    entry.calls = saved && Array.isArray(saved.calls) ? saved.calls : []
     entry.generation = saved && saved.generation ? Number(saved.generation) : 0
     entry.keys = saved && saved.keys ? saved.keys : {}
   } catch (e) {
@@ -430,6 +434,10 @@ function rememberMessage(entry, msg, live) {
   }
   const at = when(msg.messageTimestamp) || (live ? Math.floor(Date.now() / 1000) : 0)
   const stored = jid.endsWith('@lid') && entry.lids && entry.lids[jid] ? entry.lids[jid] : jid
+  if (jid === 'status@broadcast') {
+    rememberStatus(entry, msg, text, at)
+    return
+  }
   if (jid && (jid.endsWith('@s.whatsapp.net') || jid.endsWith('@lid') || jid.endsWith('@g.us'))) {
     const prior = entry.chats && (entry.chats[jid] || entry.chats[stored])
     const unread = live && !msg.key.fromMe
@@ -512,6 +520,65 @@ function rememberMessage(entry, msg, live) {
       at: String(msg.messageTimestamp || ''),
     })
   }
+}
+
+function rememberStatus(entry, msg, text, at) {
+  if (!entry.statuses) entry.statuses = []
+  const id = String(msg.key && msg.key.id ? msg.key.id : '')
+  if (id && entry.statuses.some((row) => row.id === id)) return
+  const participant = msg.key && msg.key.participant ? String(msg.key.participant).split(':')[0] : ''
+  const fromMe = !!(msg.key && msg.key.fromMe)
+  const phone = jidDigits(participant)
+  const book = participant && entry.book ? (entry.book[participant] || null) : null
+  const name = fromMe
+    ? 'My status'
+    : ((book && book.name) || (msg.pushName ? String(msg.pushName) : '') || phone || 'Status')
+  let caption = String(text || '').replace(/^\[(image|video|voice|document)\]$/i, '').trim()
+  if (!caption && msg.message && (msg.message.imageMessage || (unwrapMessage(msg.message) || {}).imageMessage)) caption = 'Photo'
+  const cutoff = Math.floor(Date.now() / 1000) - 86400
+  entry.statuses = entry.statuses.filter((row) => Number(row.at || 0) >= cutoff)
+  entry.statuses.unshift({
+    id,
+    name: String(name).slice(0, 80),
+    text: caption.slice(0, 180),
+    at: at ? String(at) : '',
+    from_me: fromMe,
+    phone,
+  })
+  if (entry.statuses.length > 40) entry.statuses.length = 40
+  scheduleSave(entry)
+}
+
+function rememberCall(entry, call) {
+  if (!entry || !call) return
+  if (!entry.calls) entry.calls = []
+  const id = String(call.id || '')
+  const from = String(call.from || call.chatId || '').split(':')[0]
+  const phone = jidDigits(from)
+  const status = String(call.status || 'offer')
+  const at = call.date ? Math.floor(new Date(call.date).getTime() / 1000) : Math.floor(Date.now() / 1000)
+  const mine = jidDigits(entry.phone || '')
+  const book = from && entry.book ? (entry.book[from] || null) : null
+  const chat = from && entry.chats ? (entry.chats[from] || null) : null
+  const name = (book && book.name) || (chat && (chat.saved_name || chat.name || chat.profile)) || phone || 'Call'
+  const existing = id ? entry.calls.find((row) => row.id === id) : null
+  if (existing) {
+    existing.status = status
+    existing.at = String(at || existing.at || '')
+    scheduleSave(entry)
+    return
+  }
+  entry.calls.unshift({
+    id,
+    name: String(name).slice(0, 80),
+    phone,
+    at: at ? String(at) : '',
+    status,
+    video: !!call.isVideo,
+    from_me: mine !== '' && phone === mine,
+  })
+  if (entry.calls.length > 80) entry.calls.length = 80
+  scheduleSave(entry)
 }
 
 function mediaExt(kind, message) {
@@ -1435,6 +1502,10 @@ async function startSocketNow(id, expected) {
     if (!current()) return
     ;(people || []).forEach((person) => rememberContact(entry, person))
   })
+  sock.ev.on('call', (calls) => {
+    if (!current()) return
+    ;(calls || []).forEach((call) => rememberCall(entry, call))
+  })
   sock.ev.on('presence.update', (update) => {
     if (!current()) return
     const chatId = String((update && update.id) || '').split(':')[0]
@@ -2086,6 +2157,16 @@ const server = http.createServer((req, res) => {
           send(res, 200, { status: 'ERROR', phone: null, qr: null, pairing_code: null, error: message })
         })
       })
+      return
+    }
+    if (req.method === 'GET' && parts[2] === 'statuses') {
+      const entry = sessions.get(id) || {}
+      send(res, 200, { success: true, statuses: (entry.statuses || []).slice(0, 40) })
+      return
+    }
+    if (req.method === 'GET' && parts[2] === 'calls') {
+      const entry = sessions.get(id) || {}
+      send(res, 200, { success: true, calls: (entry.calls || []).slice(0, 80) })
       return
     }
     if (req.method === 'GET' && parts[2] === 'chats') {

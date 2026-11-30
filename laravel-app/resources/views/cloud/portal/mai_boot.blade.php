@@ -31,12 +31,22 @@
         var wait = 700 - (Date.now() - started);
         setTimeout(function () {
             boot.classList.add('is-done');
+            document.documentElement.style.backgroundImage = 'none';
             setTimeout(function () {
                 if (boot.parentNode) boot.parentNode.removeChild(boot);
             }, 300);
         }, wait > 0 ? wait : 0);
     }
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', hide);
-    else hide();
+    function ready() {
+        var app = document.getElementById('chatsApp');
+        if (app) return app.offsetHeight > 40;
+        return document.readyState === 'complete';
+    }
+    function wait() {
+        if (Date.now() - started > 8000 || ready()) hide();
+        else setTimeout(wait, 80);
+    }
+    if (document.readyState === 'complete') wait();
+    else window.addEventListener('load', wait);
 })();
 </script>
