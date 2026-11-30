@@ -781,7 +781,6 @@ function pullAddressBook(entry, sock, dir) {
       })
       if (entry.wantToday) {
         entry.wantToday = false
-        syncToday(entry).catch(() => note(entry, { kind: 'history', phase: 'failed' }))
       }
     })
     .catch(() => { entry.bookAsked = false })
@@ -834,12 +833,10 @@ function holdHistory(entry, msg) {
   try {
     fs.writeFileSync(path.join(sessionDir(entry.id), 'history-queue.json'), JSON.stringify(entry.historyQueue))
   } catch (e) {}
-  if (entry.awaitToday && !entry.historyDraining) {
+  if (entry.awaitToday && !entry.historyDraining && !entry.manualOnly) {
     entry.awaitToday = false
     clearTimeout(entry.todayTimer)
     syncToday(entry).catch(() => note(entry, { kind: 'history', phase: 'failed' }))
-  } else if (dayCursor(entry) && !entry.historyDraining && !entry.dayTimer) {
-    scheduleNextDay(entry)
   }
 }
 
@@ -1051,7 +1048,7 @@ function setDayCursor(entry, stamp) {
 }
 
 function scheduleNextDay(entry) {
-  if (!entry || entry.dayTimer) return
+  if (!entry || entry.manualOnly || entry.dayTimer) return
   entry.dayTimer = setTimeout(() => {
     entry.dayTimer = null
     takeNextDay(entry).catch(() => note(entry, { kind: 'history', phase: 'failed' }))
@@ -1072,11 +1069,10 @@ function finishToday(entry) {
     older,
     day: dayLabel(todayStamp()),
   })
-  if (older > 0) scheduleNextDay(entry)
 }
 
 async function takeNextDay(entry) {
-  if (!entry || entry.historyDraining || !dayCursor(entry)) return
+  if (!entry || entry.manualOnly || entry.historyDraining || !dayCursor(entry)) return
   entry.historyDraining = true
   let again = false
   try {
@@ -1127,7 +1123,7 @@ async function takeNextDay(entry) {
 }
 
 async function syncToday(entry) {
-  if (!entry || entry.historyDraining) return
+  if (!entry || entry.manualOnly || entry.historyDraining) return
   entry.historyDraining = true
   entry.awaitToday = false
   clearTimeout(entry.todayTimer)
@@ -1177,7 +1173,7 @@ async function takeLaterBatch(entry) {
 }
 
 async function takeOlder(entry) {
-  if (!entry || entry.historyDraining) return
+  if (!entry || entry.manualOnly || entry.historyDraining) return
   entry.historyDraining = true
   try {
     if (laterCount(entry) < 1 && entry.historyQueue && entry.historyQueue.length) {
@@ -1316,6 +1312,12 @@ async function startSocketNow(id, expected) {
     entry.syncNoted = false
   }
   entry.allowHistory = false
+  entry.manualOnly = true
+  clearTimeout(entry.dayTimer)
+  clearTimeout(entry.todayTimer)
+  entry.dayTimer = null
+  entry.todayTimer = null
+  entry.awaitToday = false
   if (!entry.historyQueue) {
     try { entry.historyQueue = JSON.parse(fs.readFileSync(path.join(dir, 'history-queue.json'), 'utf8')) } catch (e) { entry.historyQueue = [] }
   }
@@ -1485,7 +1487,15 @@ async function startSocketNow(id, expected) {
       }
       if (!historyIsComplete(dir) && !entry.syncNoted) {
         entry.syncNoted = true
-        note(entry, { kind: 'history', phase: entry.allowHistory ? 'started' : 'waiting' })
+        note(entry, {
+          kind: 'history',
+          phase: 'contacts',
+          ready: true,
+          progress: 100,
+          contacts: contactRows(entry).length,
+          chats: chatRows(entry).length,
+          older: olderWaiting(entry),
+        })
       }
       keepAddressBookFresh(entry, sock, dir)
       watchRecentTyping(entry)

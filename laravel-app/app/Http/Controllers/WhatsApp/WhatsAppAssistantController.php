@@ -238,6 +238,10 @@ class WhatsAppAssistantController extends Controller
             }
         }
 
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json(['ok' => true, 'mode' => 'AI']);
+        }
+
         return back()->with('message', 'AI is on for this chat. It answers from your briefing and the messages already here.');
     }
 

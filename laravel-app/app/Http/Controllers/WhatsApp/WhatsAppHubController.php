@@ -371,20 +371,12 @@ class WhatsAppHubController extends Controller
         if ($request->get('poll')) {
             if ($personal = $this->personalHub()) {
                 $fresh = $personal->fresh() ?: $personal;
-                try {
-                    app(\App\Services\Mai\MaiSync::class)->pull($fresh);
-                } catch (\Throwable $e) {
-                }
-                $dayGate = 'mai.day.'.$fresh->id;
-                if (! \Illuminate\Support\Facades\Cache::has($dayGate)) {
-                    \Illuminate\Support\Facades\Cache::put($dayGate, 1, now()->addSeconds(12));
-                    app()->terminating(function () use ($fresh) {
-                        try {
-                            app(\App\Services\Cloud\MaiWhatsAppEngine::class)->syncDay($fresh->phone_number ?: $fresh->expected_phone);
-                        } catch (\Throwable $e) {
-                        }
-                    });
-                }
+                app()->terminating(function () use ($fresh) {
+                    try {
+                        app(\App\Services\Mai\MaiSync::class)->pull($fresh);
+                    } catch (\Throwable $e) {
+                    }
+                });
             }
             if ($request->get('names')) {
                 $named = $this->inboxConversations();
@@ -660,8 +652,8 @@ class WhatsAppHubController extends Controller
                 'reply' => route('whatsapp.chats.reply', $conversation->id),
                 'translator' => route($this->personalHub() ? 'whatsapp.mai.inbox.language' : 'whatsapp.chats.translator', $conversation->id),
                 'language' => route($this->personalHub() ? 'whatsapp.mai.inbox.language' : 'whatsapp.chats.language', $conversation->id),
-                'ai' => route('whatsapp.conversation.enable_ai', $conversation->id),
-                'human' => route('whatsapp.conversation.takeover', $conversation->id),
+                'ai' => route($this->personalHub() ? 'whatsapp.mai.inbox.ai' : 'whatsapp.conversation.enable_ai', $conversation->id),
+                'human' => route($this->personalHub() ? 'whatsapp.mai.inbox.human' : 'whatsapp.conversation.takeover', $conversation->id),
             ],
             'messages' => $messages->map(function ($message) {
                 return $this->chatFeedMessage($message);
@@ -3376,6 +3368,9 @@ class WhatsAppHubController extends Controller
             return $deny;
         }
         $this->conversations->takeover($conversation, Auth::id());
+        if (request()->expectsJson() || request()->ajax()) {
+            return response()->json(['ok' => true, 'mode' => 'HUMAN']);
+        }
 
         return back()->with('message', 'You took this conversation. AI will stay quiet here until you hand it back.');
     }
@@ -3816,7 +3811,8 @@ class WhatsAppHubController extends Controller
         if (! $user || ! $conversation->mai_session_id || \App\Services\Mai\MaiBusinessLine::is($user->phone)) {
             return false;
         }
-        if (! \App\Support\MaiHost::is(request()) && (string) optional(request()->route())->getName() !== 'whatsapp.mai.inbox') {
+        $routeName = (string) optional(request()->route())->getName();
+        if (! \App\Support\MaiHost::is(request()) && $routeName !== 'whatsapp.mai.inbox' && strpos($routeName, 'whatsapp.mai.inbox.') !== 0) {
             return false;
         }
 

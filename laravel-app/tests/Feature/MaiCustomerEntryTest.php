@@ -401,7 +401,7 @@ class MaiCustomerEntryTest extends TestCase
         $page->assertOk();
         $page->assertSee('var chatPage = '.json_encode(route('whatsapp.mai.inbox')), false);
         $page->assertSee('Connected · Syncing contacts');
-        $page->assertSee('Read old chats');
+        $page->assertSee('Load old chats');
         $page->assertDontSee('Initial sync complete');
         $this->assertNotContains('GET /sessions/p237670000511/chats', $this->calls);
         $this->assertContains('GET /sessions/p237670000511/events?after=0', $this->calls);

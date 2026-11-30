@@ -701,10 +701,7 @@ try {
                     </form>
                 @endif
                 @if(!empty($syncStatus['older']))
-                    <form method="POST" action="{{ route('whatsapp.mai.sync.older') }}">
-                        @csrf
-                        <button type="submit">Sync old messages</button>
-                    </form>
+                    <span>Open a chat and tap Load old chats.</span>
                 @endif
             </div>
         @endif
@@ -956,11 +953,11 @@ try {
                         @csrf
                         <button type="button" class="is-translate {{ !empty($destination['enabled']) ? 'is-on' : '' }}" title="Choose the language for this chat.">Translate</button>
                     </form>
-                    <form method="POST" id="threadAi" action="{{ route('whatsapp.conversation.enable_ai', $open->id) }}">
+                    <form method="POST" id="threadAi" action="{{ !empty($personalHub) ? route('whatsapp.mai.inbox.ai', $open->id) : route('whatsapp.conversation.enable_ai', $open->id) }}">
                         @csrf
                         <button type="submit" class="{{ $open->mode === 'AI' ? 'is-on' : '' }}">AI</button>
                     </form>
-                    <form method="POST" id="threadHuman" action="{{ route('whatsapp.conversation.takeover', $open->id) }}">
+                    <form method="POST" id="threadHuman" action="{{ !empty($personalHub) ? route('whatsapp.mai.inbox.human', $open->id) : route('whatsapp.conversation.takeover', $open->id) }}">
                         @csrf
                         <button type="submit" class="{{ $open->mode !== 'AI' ? 'is-on' : '' }}">Human</button>
                     </form>
@@ -981,7 +978,7 @@ try {
             <div class="chat-live" id="chatLive">Could not refresh. <button type="button" id="chatRetry">Retry</button></div>
             <div class="chats-stream" id="chatStream">
                 @if(!empty($personalHub) || (!empty($hasEarlier) && $messages->first()))
-                    <button type="button" class="load-earlier" id="loadEarlier" data-before="{{ $messages->first() ? $messages->first()->id : 0 }}">{{ !empty($personalHub) ? 'Read old chats' : 'Earlier messages' }}</button>
+                    <button type="button" class="load-earlier" id="loadEarlier" data-before="{{ $messages->first() ? $messages->first()->id : 0 }}">{{ !empty($personalHub) ? 'Load old chats' : 'Earlier messages' }}</button>
                 @endif
                 @php $prevDay = null; @endphp
                 @forelse($messages as $message)
@@ -1024,7 +1021,7 @@ try {
                         'canDrop' => $message->canDeleteForEveryone(),
                     ])
                 @empty
-                    <div class="chats-empty"><strong>No messages yet</strong>Send the first message below.</div>
+                    <div class="chats-empty"><strong>{{ !empty($personalHub) ? 'No messages saved yet' : 'No messages yet' }}</strong>{{ !empty($personalHub) ? 'Messages already here stay visible. Load old chats for earlier ones.' : 'Send the first message below.' }}</div>
                 @endforelse
             </div>
             <div class="typing-line" id="typingLine" hidden></div>
@@ -2021,6 +2018,37 @@ window.addEventListener('pageshow', function (event) {
         event.preventDefault();
         openSheet('replyLang');
     });
+    document.addEventListener('submit', function (event) {
+        var form = event.target;
+        if (!form || (form.id !== 'threadAi' && form.id !== 'threadHuman')) return;
+        event.preventDefault();
+        var data = new FormData(form);
+        fetch(form.getAttribute('action'), {
+            method: 'POST',
+            body: data,
+            credentials: 'same-origin',
+            headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': csrfToken() }
+        }).then(function (response) {
+            return response.json().then(function (payload) { payload._ok = response.ok; return payload; }).catch(function () { return { _ok: false }; });
+        }).then(function (payload) {
+            if (!payload || !payload._ok) {
+                window.alert((payload && payload.error) || 'That mode could not be changed.');
+                return;
+            }
+            var aiOn = payload.mode === 'AI';
+            var ai = document.querySelector('#threadAi button');
+            var human = document.querySelector('#threadHuman button');
+            var pill = document.querySelector('#threadPhone .mode-pill');
+            if (ai) ai.classList.toggle('is-on', aiOn);
+            if (human) human.classList.toggle('is-on', !aiOn);
+            if (pill) {
+                pill.textContent = aiOn ? 'AI' : 'Human';
+                pill.classList.toggle('is-human', !aiOn);
+            }
+        }).catch(function () {
+            window.alert('That mode could not be changed.');
+        });
+    });
     var replyMore = document.getElementById('replyMore');
     if (replyMore) replyMore.addEventListener('click', function () {
         var list = document.getElementById('replyList');
@@ -2389,7 +2417,7 @@ window.addEventListener('pageshow', function (event) {
         var html = '';
         if (ownChats || (data.has_earlier && data.messages && data.messages.length)) {
             var beforeId = (data.messages && data.messages.length) ? data.messages[0].id : 0;
-            html += '<button type="button" class="load-earlier" id="loadEarlier" data-before="' + beforeId + '">' + (ownChats ? 'Read old chats' : 'Earlier messages') + '</button>';
+            html += '<button type="button" class="load-earlier" id="loadEarlier" data-before="' + beforeId + '">' + (ownChats ? 'Load old chats' : 'Earlier messages') + '</button>';
         }
         var previous = '';
         (data.messages || []).forEach(function (message) {
@@ -2400,7 +2428,7 @@ window.addEventListener('pageshow', function (event) {
             html += bubbleHtml(message);
             if (message.id > seen) seen = message.id;
         });
-        if (!html) html = '<div class="chats-empty"><strong>' + (ownChats ? 'No messages saved yet' : 'No messages yet') + '</strong>' + (ownChats ? 'Today comes in first. Older days follow one day at a time.' : 'Send the first message below.') + '</div>';
+        if (!html) html = '<div class="chats-empty"><strong>' + (ownChats ? 'No messages saved yet' : 'No messages yet') + '</strong>' + (ownChats ? 'Messages already here stay visible. Load old chats for earlier ones.' : 'Send the first message below.') + '</div>';
         stream.innerHTML = html;
         stream.scrollTop = stream.scrollHeight;
         var earlier = document.getElementById('loadEarlier');
@@ -2792,19 +2820,9 @@ window.addEventListener('pageshow', function (event) {
             node.appendChild(form);
         }
         if (sync.older) {
-            var olderForm = document.createElement('form');
-            olderForm.method = 'POST';
-            olderForm.action = @json(route('whatsapp.mai.sync.older'));
-            var olderToken = document.createElement('input');
-            olderToken.type = 'hidden';
-            olderToken.name = '_token';
-            olderToken.value = csrfToken();
-            var olderButton = document.createElement('button');
-            olderButton.type = 'submit';
-            olderButton.textContent = 'Sync old messages';
-            olderForm.appendChild(olderToken);
-            olderForm.appendChild(olderButton);
-            node.appendChild(olderForm);
+            var olderNote = document.createElement('span');
+            olderNote.textContent = 'Open a chat and tap Load old chats.';
+            node.appendChild(olderNote);
         }
     }
     function paintDirectory(people) {
@@ -2849,7 +2867,7 @@ window.addEventListener('pageshow', function (event) {
                             button.disabled = true;
                             setTimeout(function () {
                                 button.disabled = false;
-                                button.textContent = ownChats ? 'Read old chats' : 'Earlier messages';
+                                button.textContent = ownChats ? 'Load old chats' : 'Earlier messages';
                                 poll(olderQuery(button));
                             }, 2000);
                         } else if (data.history === 'failed') {
