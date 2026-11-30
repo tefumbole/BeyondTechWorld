@@ -34,7 +34,7 @@ class MaiSignupController extends Controller
         if (! preg_match('/^[1-9][0-9]{7,14}$/', $phone)) {
             return $this->fail('Enter the full phone number.');
         }
-        $channel = $request->input('channel') === 'sms' ? 'sms' : 'whatsapp';
+        $channel = 'whatsapp';
         if (MaiBusinessLine::is($phone)) {
             return $this->fail('Use your personal WhatsApp number.');
         }

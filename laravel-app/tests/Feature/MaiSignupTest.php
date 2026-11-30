@@ -84,7 +84,8 @@ class MaiSignupTest extends TestCase
         $page->assertOk();
         $page->assertSee('phone-row', false);
         $page->assertSee('WhatsApp');
-        $page->assertSee('SMS');
+        $page->assertDontSee('SMS');
+        $page->assertDontSee('How should we send the code?');
         $page->assertSee('There are no extra rules.');
         $page->assertSee('Linked devices');
         $page->assertSee('Search a country');
@@ -104,7 +105,7 @@ class MaiSignupTest extends TestCase
             'dial' => '237',
             'channel' => 'sms',
         ]);
-        $sms->assertOk()->assertJsonPath('channel', 'sms');
+        $sms->assertOk()->assertJsonPath('channel', 'whatsapp');
         $this->assertSame(4, strlen($sms->json('testing_code')));
 
         $this->postJson('/whatsapp-mai/signup/verify', [
@@ -170,7 +171,7 @@ class MaiSignupTest extends TestCase
         $this->assertGuest();
     }
 
-    public function test_an_existing_beyond_number_receives_sms_without_losing_its_role()
+    public function test_an_existing_beyond_number_receives_whatsapp_without_losing_its_role()
     {
         $user = User::create([
             'name' => 'Manager',
@@ -193,7 +194,7 @@ class MaiSignupTest extends TestCase
             'dial' => '237',
             'channel' => 'sms',
         ]);
-        $sent->assertOk()->assertJsonPath('channel', 'sms')->assertJsonPath('exists', true);
+        $sent->assertOk()->assertJsonPath('channel', 'whatsapp')->assertJsonPath('exists', true);
 
         $this->postJson('/whatsapp-mai/signup/verify', [
             'phone' => '670778788',

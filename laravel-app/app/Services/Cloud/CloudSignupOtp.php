@@ -17,14 +17,12 @@ class CloudSignupOtp
     }
 
     /**
-     * Four-digit signup code. $channel is whatsapp or sms.
+     * Four-digit signup code. It is sent on WhatsApp only.
      * A skipped gateway is not treated as delivered.
      */
     public function sendPin($phone, $channel = 'whatsapp')
     {
-        $channel = $channel === 'sms' ? 'sms' : 'whatsapp';
-
-        return $this->issue($phone, $channel, \App\Support\MemorableOtp::pin(), true);
+        return $this->issue($phone, 'whatsapp', \App\Support\MemorableOtp::pin(), true);
     }
 
     protected function issue($phone, $channel, $code, $requireDelivery)

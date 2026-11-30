@@ -70,17 +70,8 @@
         </div>
     </section>
 
-    <section id="step-channel" hidden>
-        <button type="button" class="text-btn" data-back="step-phone">Back</button>
-        <h1>How should we send the code?</h1>
-        <p class="hint">Choose WhatsApp or SMS. The code is 4 digits and easy to remember.</p>
-        <button type="button" class="gold" id="use-whatsapp">WhatsApp</button>
-        <button type="button" class="line" id="use-sms">SMS</button>
-        <p class="bad" id="channel-error" hidden></p>
-    </section>
-
     <section id="step-code" hidden>
-        <button type="button" class="text-btn" data-back="step-channel">Back</button>
+        <button type="button" class="text-btn" data-back="step-phone">Back</button>
         <h1>Enter the code</h1>
         <p class="hint" id="code-note">A code has been sent by WhatsApp. It expires in 10 minutes.</p>
         <div class="otp" id="otp">
@@ -262,30 +253,27 @@
             return;
         }
         fail('phone-error', '');
-        show('step-channel');
+        sendCode();
     };
     function sendCode() {
         if (sending) return;
         sending = true;
-        fail('channel-error', '');
+        channel = 'whatsapp';
+        fail('phone-error', '');
         fail('code-error', '');
-        post('{{ route('whatsapp.mai.signup.code') }}', {phone: localPhone('phone'), dial: dial, channel: channel}, function (ok, json) {
+        post('{{ route('whatsapp.mai.signup.code') }}', {phone: localPhone('phone'), dial: dial, channel: 'whatsapp'}, function (ok, json) {
             sending = false;
             if (!ok) {
-                fail(document.getElementById('step-code').hidden ? 'channel-error' : 'code-error', (json && json.message) || 'The code could not be sent.');
+                fail(document.getElementById('step-code').hidden ? 'phone-error' : 'code-error', (json && json.message) || 'The code could not be sent.');
                 return;
             }
-            document.getElementById('code-note').textContent = channel === 'sms'
-                ? 'A code has been sent by SMS. It expires in 10 minutes.'
-                : 'A code has been sent by WhatsApp. It expires in 10 minutes.';
+            document.getElementById('code-note').textContent = 'A code has been sent by WhatsApp. It expires in 10 minutes.';
             var title = document.querySelector('#step-password h1');
             if (title) title.textContent = json && json.exists ? 'Set a new password' : 'Create a password';
             show('step-code');
             document.querySelector('.otp-box').focus();
         });
     }
-    document.getElementById('use-whatsapp').onclick = function () { channel = 'whatsapp'; sendCode(); };
-    document.getElementById('use-sms').onclick = function () { channel = 'sms'; sendCode(); };
     document.getElementById('resend-code').onclick = sendCode;
     var boxes = document.querySelectorAll('.otp-box');
     function otpValue() {
