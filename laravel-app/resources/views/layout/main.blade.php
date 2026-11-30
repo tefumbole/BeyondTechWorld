@@ -401,6 +401,9 @@
                                     @if(in_array('booking_signed_contracts', $all_permission))
                                         <li id="booking-signed-menu"><a href="{{route('booking.signed-contracts')}}">Signed Contracts</a></li>
                                     @endif
+                                    @if(in_array('booking_index', $all_permission) || in_array('booking_goods_received', $all_permission))
+                                        <li id="booking-goods-received-menu"><a href="{{route('booking.goods-received')}}">Goods Received</a></li>
+                                    @endif
                                     @if($booking_report_active)
                                         <li id="booking-report-menu">
                                             <a href="{{url('report/daily_booking/'.date('Y').'/'.date('m'))}}">Booking Calender</a>
@@ -1186,7 +1189,7 @@
                         $asset_transfer_active = $assetPerm('asset-transfer');
                         $asset_disppose_active = $assetPerm('asset-disppose');
                         ?>
-                        @if($index_permission_active || in_array((int) Auth::user()->role_id, [1, 2, 7, 17, 19], true))
+                        @if($index_permission_active || in_array((int) Auth::user()->role_id, [1, 2, 7, 17], true))
                             <li data-nav-key="assets"><a href="#assets" data-nav-key="assets" aria-expanded="false" data-toggle="collapse"> <i class="dripicons-archive"></i><span>{{trans('file.Fixed Assets')}}</span></a>
                                 <ul id="assets" class="collapse list-unstyled ">
                                     @if($asset_index_active)<li id="assets-dashboard-menu"><a href="{{route('asset.dashboard')}}">{{trans('file.Assets Dashboard')}}</a></li>@endif
