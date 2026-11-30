@@ -17,6 +17,9 @@ class MaiWhatsAppController extends Controller
         if (! $user) {
             return redirect()->route('whatsapp.mai.open');
         }
+        if ($this->accountPhone($user) === '') {
+            return redirect()->route('whatsapp.mai.open', ['signup' => 1]);
+        }
         $phone = $this->accountPhone($user);
         $session = ['status' => 'NOT_CONNECTED', 'qr' => null, 'pairing_code' => null, 'error' => null];
         $kind = app(\App\Services\Mai\MaiEntry::class)->kind($user);
@@ -42,6 +45,9 @@ class MaiWhatsAppController extends Controller
         $user = $this->person();
         if (! $user) {
             return $this->signedOut();
+        }
+        if ($this->accountPhone($user) === '') {
+            return $this->accountFirst();
         }
         $typed = preg_replace('/\D/', '', (string) app(\App\Services\Cloud\CloudMbolePrice::class)->e164($request->input('phone'), $request->input('dial')));
         $phone = preg_match('/^[1-9][0-9]{7,14}$/', $typed) ? $typed : $this->requestedPhone($user);
@@ -222,6 +228,9 @@ class MaiWhatsAppController extends Controller
         if (! $user) {
             return $this->signedOut();
         }
+        if ($this->accountPhone($user) === '') {
+            return $this->accountFirst();
+        }
         $phone = \App\Support\CountryDialCodes::whatsappDigits($request->input('phone'), $request->input('dial'));
         if (! preg_match('/^[1-9][0-9]{7,14}$/', $phone)) {
             return response()->json(['status' => 'ERROR', 'error' => 'Enter the WhatsApp number with the country code.']);
@@ -297,6 +306,15 @@ class MaiWhatsAppController extends Controller
             'status' => 'NOT_CONNECTED',
             'signin' => route('whatsapp.mai.open'),
         ], 401);
+    }
+
+    protected function accountFirst()
+    {
+        return response()->json([
+            'status' => 'ERROR',
+            'error' => 'Create your account before linking.',
+            'signup' => route('whatsapp.mai.open', ['signup' => 1]),
+        ]);
     }
 
     protected function person()

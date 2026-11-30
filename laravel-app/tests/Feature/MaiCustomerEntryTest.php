@@ -314,6 +314,23 @@ class MaiCustomerEntryTest extends TestCase
         $this->assertNotContains('GET /sessions/p237670000507/chats', $this->calls);
     }
 
+    public function test_the_linking_code_stays_hidden_until_the_account_exists()
+    {
+        $user = $this->person('Noa', '237670000599');
+        $user->phone = null;
+        $user->save();
+        $this->script(['status' => 'AWAITING_QR', 'pairing_code' => 'ABCD-1234']);
+        $this->actingAs($user);
+
+        $this->get('/whatsapp-mai/open')->assertRedirect('/whatsapp-mai/open?signup=1');
+        $this->get('/whatsapp-mai/link')->assertRedirect('/whatsapp-mai/open?signup=1');
+        $this->postJson('/whatsapp-mai/link/pair', ['phone' => '3410060960', 'dial' => '92'])
+            ->assertOk()
+            ->assertJsonPath('error', 'Create your account before linking.');
+        $this->assertSame([], $this->posted());
+        $this->get('/whatsapp-mai/open?signup=1')->assertOk()->assertDontSee('Get the code');
+    }
+
     public function test_a_signed_out_visitor_is_sent_to_mai_sign_in_once()
     {
         $this->get('/whatsapp-mai/inbox')->assertRedirect('/whatsapp-mai/open');

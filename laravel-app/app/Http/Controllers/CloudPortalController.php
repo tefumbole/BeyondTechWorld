@@ -742,7 +742,12 @@ class CloudPortalController extends Controller
 
     protected function maiEntry()
     {
-        $kind = app(\App\Services\Mai\MaiEntry::class)->kind(Auth::user());
+        $user = Auth::user();
+        $saved = preg_replace('/\D/', '', (string) ($user ? $user->phone : ''));
+        if ($user && ! preg_match('/^[1-9][0-9]{7,14}$/', $saved)) {
+            return redirect()->route('whatsapp.mai.open', ['signup' => 1]);
+        }
+        $kind = app(\App\Services\Mai\MaiEntry::class)->kind($user);
         if ($kind === 'staff') {
             if (\App\Support\MaiHost::is()) {
                 return redirect()->away(\App\Support\MaiHost::staffInboxUrl());

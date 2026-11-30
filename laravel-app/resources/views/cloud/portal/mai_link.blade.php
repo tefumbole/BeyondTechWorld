@@ -327,6 +327,10 @@
     }
 
     function finish(data) {
+        if (data && data.signup) {
+            window.location = data.signup;
+            return true;
+        }
         if (data && data.signin) {
             window.location = data.signin;
             return true;
