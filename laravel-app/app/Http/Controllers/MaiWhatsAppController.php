@@ -122,6 +122,28 @@ class MaiWhatsAppController extends Controller
         return redirect()->route('whatsapp.mai.inbox');
     }
 
+    public function syncOlder(Request $request)
+    {
+        $user = $this->person();
+        if (! $user) {
+            return redirect()->route('whatsapp.mai.open');
+        }
+        if (\App\Services\Mai\MaiBusinessLine::is($user->phone)) {
+            return redirect()->route('whatsapp.chats');
+        }
+        $session = app(\App\Services\Mai\PersonalHub::class)->ensure($user);
+        if (! $session) {
+            return redirect()->route('whatsapp.mai.link');
+        }
+        app(\App\Services\Cloud\MaiWhatsAppEngine::class)->syncOlder($session->phone_number ?: $session->expected_phone);
+        \Illuminate\Support\Facades\Cache::put('mai.sync.touch.'.$session->id, time(), now()->addMinutes(10));
+        if ($request->wantsJson()) {
+            return response()->json(['ok' => true])->header('Cache-Control', 'no-store');
+        }
+
+        return redirect()->route('whatsapp.mai.inbox');
+    }
+
     public function inbox(Request $request)
     {
         $user = $this->person();

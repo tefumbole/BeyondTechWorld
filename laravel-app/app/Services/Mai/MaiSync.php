@@ -134,14 +134,18 @@ class MaiSync
         }
         $ready = (bool) $session->history_ready;
         $done = Cache::get('mai.sync.done.'.$session->id);
+        $older = (int) Cache::get('mai.sync.older.'.$session->id);
         if ($ready) {
+            $phase = is_array($done) && isset($done['phase']) ? (string) $done['phase'] : '';
+
             return [
                 'state' => 'complete',
-                'text' => 'Initial sync complete',
-                'detail' => $this->receivedLine($done),
+                'text' => $phase === 'today' ? "Today's messages are in" : 'Initial sync complete',
+                'detail' => $older > 0 ? 'Older messages stay on the phone until you sync them.' : $this->receivedLine($done),
                 'percent' => null,
                 'bar' => 100,
                 'retry' => false,
+                'older' => $older,
             ];
         }
         $touch = Cache::get('mai.sync.touch.'.$session->id);
@@ -179,10 +183,11 @@ class MaiSync
         }
 
         $counts = Cache::get('mai.sync.counts.'.$session->id);
+        $phase = (string) Cache::get('mai.sync.phase.'.$session->id);
 
         return [
             'state' => 'syncing',
-            'text' => 'Connected · Syncing contacts',
+            'text' => $phase === 'today' ? "Syncing today's messages" : 'Connected · Syncing contacts',
             'detail' => $this->progressLine($counts),
             'percent' => $percent,
             'bar' => $percent,
@@ -194,6 +199,14 @@ class MaiSync
     {
         $phase = isset($event['phase']) ? (string) $event['phase'] : '';
         Cache::put('mai.sync.touch.'.$session->id, time(), now()->addDay());
+        if (array_key_exists('older', $event)) {
+            Cache::put('mai.sync.older.'.$session->id, max(0, (int) $event['older']), now()->addDays(30));
+        }
+        if ($phase === 'today' && empty($event['ready'])) {
+            Cache::put('mai.sync.phase.'.$session->id, 'today', now()->addDay());
+
+            return;
+        }
         if ($phase === 'failed') {
             Cache::put('mai.sync.fail.'.$session->id, 1, now()->addDay());
 
@@ -219,12 +232,17 @@ class MaiSync
         }
         $session->history_ready = 1;
         Cache::forget('mai.sync.fail.'.$session->id);
+        Cache::forget('mai.sync.phase.'.$session->id);
+        $previous = Cache::get('mai.sync.done.'.$session->id);
+        $done = is_array($previous) ? $previous : [];
         if (array_key_exists('contacts', $event) && array_key_exists('chats', $event)) {
-            Cache::put('mai.sync.done.'.$session->id, [
-                'contacts' => (int) $event['contacts'],
-                'chats' => (int) $event['chats'],
-            ], now()->addDays(30));
+            $done['contacts'] = (int) $event['contacts'];
+            $done['chats'] = (int) $event['chats'];
         }
+        if ($phase === 'today') {
+            $done['phase'] = 'today';
+        }
+        Cache::put('mai.sync.done.'.$session->id, $done, now()->addDays(30));
     }
 
     protected function progressLine($done)

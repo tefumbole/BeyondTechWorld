@@ -685,6 +685,12 @@ try {
                         <button type="submit">Retry</button>
                     </form>
                 @endif
+                @if(!empty($syncStatus['older']))
+                    <form method="POST" action="{{ route('whatsapp.mai.sync.older') }}">
+                        @csrf
+                        <button type="submit">Sync old messages</button>
+                    </form>
+                @endif
             </div>
         @endif
         @php
@@ -2698,6 +2704,21 @@ window.addEventListener('pageshow', function (event) {
             form.appendChild(token);
             form.appendChild(button);
             node.appendChild(form);
+        }
+        if (sync.older) {
+            var olderForm = document.createElement('form');
+            olderForm.method = 'POST';
+            olderForm.action = @json(route('whatsapp.mai.sync.older'));
+            var olderToken = document.createElement('input');
+            olderToken.type = 'hidden';
+            olderToken.name = '_token';
+            olderToken.value = csrfToken();
+            var olderButton = document.createElement('button');
+            olderButton.type = 'submit';
+            olderButton.textContent = 'Sync old messages';
+            olderForm.appendChild(olderToken);
+            olderForm.appendChild(olderButton);
+            node.appendChild(olderForm);
         }
     }
     function paintDirectory(people) {

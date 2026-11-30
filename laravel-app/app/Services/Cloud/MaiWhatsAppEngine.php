@@ -308,6 +308,17 @@ class MaiWhatsAppEngine
         return is_array($payload) ? $payload : ['ok' => false];
     }
 
+    public function syncOlder($phone)
+    {
+        $id = $this->id($phone);
+        if ($id === '' || \App\Services\Mai\MaiBusinessLine::is($phone)) {
+            return ['ok' => false];
+        }
+        $payload = $this->request('POST', '/sessions/'.$id.'/older', [], 3);
+
+        return is_array($payload) ? $payload : ['ok' => false];
+    }
+
     public function olderHistory($phone, $jid, array $oldest)
     {
         $id = $this->id($phone);

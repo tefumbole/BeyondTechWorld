@@ -776,11 +776,13 @@ function pullAddressBook(entry, sock, dir) {
       note(entry, {
         kind: 'history',
         phase: 'contacts',
-        ready: true,
-        progress: 100,
         contacts: contactRows(entry).length,
         chats: chatRows(entry).length,
       })
+      if (entry.wantToday) {
+        entry.wantToday = false
+        syncToday(entry).catch(() => note(entry, { kind: 'history', phase: 'failed' }))
+      }
     })
     .catch(() => { entry.bookAsked = false })
 }
@@ -832,6 +834,11 @@ function holdHistory(entry, msg) {
   try {
     fs.writeFileSync(path.join(sessionDir(entry.id), 'history-queue.json'), JSON.stringify(entry.historyQueue))
   } catch (e) {}
+  if (entry.awaitToday && !entry.historyDraining) {
+    entry.awaitToday = false
+    clearTimeout(entry.todayTimer)
+    syncToday(entry).catch(() => note(entry, { kind: 'history', phase: 'failed' }))
+  }
 }
 
 function applyHistory(entry, payload) {
@@ -868,6 +875,226 @@ function applyHistory(entry, payload) {
   if (decision.complete) {
     try { fs.writeFileSync(path.join(sessionDir(entry.id), 'history.ready'), '100') } catch (e) {}
     entry.historyReady = true
+  }
+}
+
+const LATER_BATCH = 80
+
+function startOfTodaySeconds() {
+  const offset = 60 * 60 * 1000
+  const local = new Date(Date.now() + offset)
+  local.setUTCHours(0, 0, 0, 0)
+  return Math.floor((local.getTime() - offset) / 1000)
+}
+
+function laterFile(entry) {
+  return path.join(sessionDir(entry.id), 'history-later.jsonl')
+}
+
+function laterCount(entry) {
+  if (typeof entry.laterCount === 'number') return entry.laterCount
+  try {
+    entry.laterCount = parseInt(fs.readFileSync(path.join(sessionDir(entry.id), 'history-later.count'), 'utf8'), 10) || 0
+  } catch (e) {
+    entry.laterCount = 0
+  }
+  return entry.laterCount
+}
+
+function setLaterCount(entry, count) {
+  entry.laterCount = Math.max(0, count)
+  try { fs.writeFileSync(path.join(sessionDir(entry.id), 'history-later.count'), String(entry.laterCount)) } catch (e) {}
+}
+
+function olderWaiting(entry) {
+  return laterCount(entry) + ((entry.historyQueue && entry.historyQueue.length) || 0)
+}
+
+function packMessage(msg) {
+  if (!msg || !msg.key) return null
+  const text = messageText(msg.message).trim().slice(0, 1000)
+  const kind = mediaKind(unwrapMessage(msg.message))
+  const id = String(msg.key.id || '')
+  const jid = String(msg.key.remoteJid || '').split(':')[0]
+  if (!id || !jid) return null
+  return {
+    id,
+    jid,
+    from_me: !!msg.key.fromMe,
+    at: when(msg.messageTimestamp) || 0,
+    text,
+    push: msg.pushName ? String(msg.pushName).slice(0, 80) : '',
+    type: kind || 'TEXT',
+  }
+}
+
+function unpackMessage(row) {
+  const text = row.text || (row.type && row.type !== 'TEXT' ? row.type : '')
+  return {
+    key: { remoteJid: row.jid, fromMe: !!row.from_me, id: row.id },
+    messageTimestamp: row.at || 0,
+    pushName: row.push || '',
+    message: { conversation: text },
+  }
+}
+
+function pause() {
+  return new Promise((resolve) => setImmediate(resolve))
+}
+
+async function appendLater(entry, messages) {
+  let added = 0
+  const lines = []
+  const flush = () => {
+    if (!lines.length) return
+    fs.appendFileSync(laterFile(entry), lines.join('\n') + '\n')
+    added += lines.length
+    lines.length = 0
+  }
+  for (let i = 0; i < messages.length; i++) {
+    const packed = packMessage(messages[i])
+    if (!packed) continue
+    lines.push(JSON.stringify(packed))
+    if (lines.length >= 200) {
+      flush()
+      await pause()
+    }
+  }
+  flush()
+  setLaterCount(entry, laterCount(entry) + added)
+}
+
+function saveQueue(entry) {
+  try {
+    fs.writeFileSync(path.join(sessionDir(entry.id), 'history-queue.json'), JSON.stringify(entry.historyQueue || []))
+  } catch (e) {}
+}
+
+async function downloadQueued(entry) {
+  if (!entry.historyQueue || !entry.historyQueue.length) return null
+  const row = entry.historyQueue.shift()
+  saveQueue(entry)
+  return downloadAndProcessHistorySyncNotification({
+    directPath: row.directPath,
+    url: row.url || undefined,
+    mediaKey: Buffer.from(row.mediaKey, 'base64'),
+  }, {})
+}
+
+async function keepToday(entry, payload) {
+  const chats = payload && payload.chats ? payload.chats : []
+  const contacts = payload && payload.contacts ? payload.contacts : []
+  const messages = payload && payload.messages ? payload.messages : []
+  chats.forEach((chat) => touchChat(entry, chat.id, {
+    name: chat.name || '',
+    trusted: !!(chat.name && !looksLikeNumber(chat.name)),
+    at: Number(chat.conversationTimestamp) || 0,
+    unread: Number(chat.unreadCount) || 0,
+    historical: true,
+    archived: !!chat.archived,
+    messaged: !!(Number(chat.conversationTimestamp) || chat.unreadCount),
+  }))
+  contacts.forEach((person) => rememberContact(entry, person))
+  const since = startOfTodaySeconds()
+  const older = []
+  for (let i = 0; i < messages.length; i++) {
+    const msg = messages[i]
+    const at = when(msg && msg.messageTimestamp) || 0
+    if (!at || at < since) older.push(msg)
+    else rememberMessage(entry, msg, false)
+    if (i % 20 === 0) await pause()
+  }
+  await appendLater(entry, older)
+}
+
+function finishToday(entry) {
+  note(entry, {
+    kind: 'history',
+    phase: 'today',
+    ready: true,
+    progress: 100,
+    contacts: contactRows(entry).length,
+    chats: chatRows(entry).length,
+    older: olderWaiting(entry),
+  })
+}
+
+async function syncToday(entry) {
+  if (!entry || entry.historyDraining) return
+  entry.historyDraining = true
+  entry.awaitToday = false
+  clearTimeout(entry.todayTimer)
+  try {
+    note(entry, { kind: 'history', phase: 'today' })
+    if (entry.historyQueue && entry.historyQueue.length) {
+      const data = await downloadQueued(entry)
+      if (data) await keepToday(entry, data)
+      finishToday(entry)
+    } else {
+      entry.awaitToday = true
+      entry.todayTimer = setTimeout(() => {
+        entry.awaitToday = false
+        finishToday(entry)
+      }, 20000)
+      if (entry.todayTimer.unref) entry.todayTimer.unref()
+    }
+  } catch (error) {
+    const message = error && error.message ? String(error.message) : 'download failed'
+    console.error('mai today ' + message.slice(0, 140))
+    note(entry, { kind: 'history', phase: 'failed' })
+  } finally {
+    entry.historyDraining = false
+    if (entry.awaitToday && entry.historyQueue && entry.historyQueue.length) {
+      entry.awaitToday = false
+      clearTimeout(entry.todayTimer)
+      syncToday(entry).catch(() => note(entry, { kind: 'history', phase: 'failed' }))
+    }
+  }
+}
+
+async function takeLaterBatch(entry) {
+  let raw = ''
+  try { raw = fs.readFileSync(laterFile(entry), 'utf8') } catch (e) { raw = '' }
+  const lines = raw.split('\n').filter(Boolean)
+  const batch = lines.slice(0, LATER_BATCH)
+  const rest = lines.slice(LATER_BATCH)
+  try {
+    fs.writeFileSync(laterFile(entry), rest.length ? rest.join('\n') + '\n' : '')
+  } catch (e) {}
+  setLaterCount(entry, rest.length)
+  for (let i = 0; i < batch.length; i++) {
+    try { rememberMessage(entry, unpackMessage(JSON.parse(batch[i])), false) } catch (e) {}
+    if (i % 20 === 0) await pause()
+  }
+  return batch.length
+}
+
+async function takeOlder(entry) {
+  if (!entry || entry.historyDraining) return
+  entry.historyDraining = true
+  try {
+    if (laterCount(entry) < 1 && entry.historyQueue && entry.historyQueue.length) {
+      const data = await downloadQueued(entry)
+      const messages = data && data.messages ? data.messages : []
+      await appendLater(entry, messages)
+    }
+    await takeLaterBatch(entry)
+    const left = olderWaiting(entry)
+    note(entry, {
+      kind: 'history',
+      phase: 'older',
+      ready: left === 0,
+      progress: left === 0 ? 100 : 1,
+      contacts: contactRows(entry).length,
+      chats: chatRows(entry).length,
+      older: left,
+    })
+  } catch (error) {
+    const message = error && error.message ? String(error.message) : 'download failed'
+    console.error('mai older ' + message.slice(0, 140))
+    note(entry, { kind: 'history', phase: 'failed' })
+  } finally {
+    entry.historyDraining = false
   }
 }
 
@@ -970,7 +1197,10 @@ async function startSocketNow(id, expected) {
     try { fs.unlinkSync(path.join(dir, 'address-book.v5')) } catch (e) {}
     try { fs.unlinkSync(path.join(dir, 'history.go')) } catch (e) {}
     try { fs.unlinkSync(path.join(dir, 'history-queue.json')) } catch (e) {}
+    try { fs.unlinkSync(path.join(dir, 'history-later.jsonl')) } catch (e) {}
+    try { fs.unlinkSync(path.join(dir, 'history-later.count')) } catch (e) {}
     entry.historyQueue = []
+    entry.laterCount = 0
     entry.allowHistory = false
     entry.bookAsked = false
     entry.historyAsked = false
@@ -1732,9 +1962,20 @@ const server = http.createServer((req, res) => {
       entry.allowHistory = false
       entry.bookAsked = false
       try { fs.unlinkSync(path.join(sessionDir(id), 'address-book.v5')) } catch (e) {}
+      entry.wantToday = true
       note(entry, { kind: 'history', phase: 'started' })
       pullAddressBook(entry, entry.sock, sessionDir(id))
       send(res, 200, { ok: true, scope: 'contacts' })
+      return
+    }
+    if (req.method === 'POST' && parts[2] === 'older') {
+      const entry = sessions.get(id)
+      if (!entry || entry.status !== 'CONNECTED' || !entry.sock || isProtectedPhone(entry.phone)) {
+        send(res, 200, { ok: false, older: 0 })
+        return
+      }
+      takeOlder(entry).catch(() => note(entry, { kind: 'history', phase: 'failed' }))
+      send(res, 200, { ok: true, older: olderWaiting(entry) })
       return
     }
     if (req.method === 'POST' && parts[2] === 'history') {
