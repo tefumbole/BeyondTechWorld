@@ -1052,7 +1052,7 @@ try {
                     @csrf
                     <input type="hidden" name="language" id="replyLangValue" value="{{ $replyCode }}">
                 </form>
-                <form class="chats-compose" id="chatCompose" method="POST" action="{{ route('whatsapp.chats.reply', $open->id) }}" enctype="multipart/form-data">
+                <form class="chats-compose" id="chatCompose" method="POST" action="{{ !empty($personalHub) ? route('whatsapp.mai.inbox.reply', $open->id) : route('whatsapp.chats.reply', $open->id) }}" enctype="multipart/form-data">
                     @csrf
                     <div class="compose-line">
                         <textarea name="body" id="chatBody" rows="3" autocomplete="off" aria-label="Message" placeholder=""></textarea>
@@ -2660,7 +2660,7 @@ window.addEventListener('pageshow', function (event) {
         var token = 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
         var pendingId = 'pending-' + token;
         var sentChat = String(openChat || '');
-        var actionMatch = (form.getAttribute('action') || '').match(/chats\/(\d+)\/reply/);
+        var actionMatch = (form.getAttribute('action') || '').match(/\/(\d+)\/reply/);
         if (actionMatch) sentChat = actionMatch[1];
         var data = new FormData(form);
         if (!picked && held) data.append('file', held, held.name || 'pasted-file');

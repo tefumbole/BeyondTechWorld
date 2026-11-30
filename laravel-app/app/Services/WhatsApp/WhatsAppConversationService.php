@@ -1150,20 +1150,24 @@ class WhatsAppConversationService
             return ['success' => false, 'error' => 'Contact is blocked or missing.'];
         }
 
+        $usesMai = app(\App\Services\Mai\MaiProviderRouter::class)->usesMai($conversation);
         $heard = app(WhatsAppVoiceTranscriber::class)->transcribePath($localPath, $mime);
-        if ($heard === '') {
+        if ($heard === '' && ! $usesMai) {
             return ['success' => false, 'error' => 'Could not hear that voice note. Try again, or type the message.'];
         }
         $translator = app(WhatsAppTranslator::class);
         $sendBody = $heard;
-        $translation = $translator->forClient($conversation, $heard);
+        $translation = $heard !== '' ? $translator->forClient($conversation, $heard) : null;
         if (is_array($translation) && ! empty($translation['failed'])) {
-            $name = ! empty($translation['language_name']) ? $translation['language_name'] : 'the client’s language';
+            if (! $usesMai) {
+                $name = ! empty($translation['language_name']) ? $translation['language_name'] : 'the client’s language';
 
-            return [
-                'success' => false,
-                'error' => 'Not sent. This chat stays in '.$name.', and the translation did not finish.',
-            ];
+                return [
+                    'success' => false,
+                    'error' => 'Not sent. This chat stays in '.$name.', and the translation did not finish.',
+                ];
+            }
+            $translation = null;
         }
         if (is_array($translation) && ! empty($translation['text'])) {
             $sendBody = $translation['text'];
@@ -1182,7 +1186,7 @@ class WhatsAppConversationService
             'contact_id' => $contact->id,
             'direction' => WhatsAppMessage::DIR_OUT,
             'type' => 'AUDIO',
-            'body' => $sendBody,
+            'body' => $heard !== '' ? $sendBody : 'Voice note',
             'media_json' => json_encode(array_filter([
                 'url' => $storedPath,
                 'file_name' => (string) $originalName,
@@ -1209,11 +1213,14 @@ class WhatsAppConversationService
         if ($conversation->isWebsite()) {
             $message->provider_message_id = 'webmsg:'.uniqid('', true);
             $textResult = ['success' => true];
-        } elseif (app(\App\Services\Mai\MaiProviderRouter::class)->usesMai($conversation)) {
+        } elseif ($usesMai) {
             $audioPath = $playable ?: $localPath;
-            $audioResult = $this->sendMaiFile($conversation, $contact->normalized_phone, $audioPath, 'audio', $mime, $originalName, '');
-            if ($translation || empty($audioResult['success'])) {
+            $audioMime = $playable ? 'audio/ogg; codecs=opus' : (string) $mime;
+            $audioResult = $this->sendMaiFile($conversation, $contact->normalized_phone, $audioPath, 'audio', $audioMime, $originalName, '');
+            if ($heard !== '' && ($translation || empty($audioResult['success']))) {
                 $textResult = app(\App\Services\Mai\MaiOutboundService::class)->deliver($conversation, $sendBody, 'hub-voice-'.$message->id, $message);
+            } elseif (! empty($audioResult['success'])) {
+                $textResult = ['success' => true];
             }
         } else {
             if ($playable) {

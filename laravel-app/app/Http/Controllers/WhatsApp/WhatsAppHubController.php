@@ -649,7 +649,7 @@ class WhatsAppHubController extends Controller
                 'destination' => $destination,
                 'staff' => $staff,
                 'default_reply' => $defaultReply,
-                'reply' => route('whatsapp.chats.reply', $conversation->id),
+                'reply' => route($this->personalHub() ? 'whatsapp.mai.inbox.reply' : 'whatsapp.chats.reply', $conversation->id),
                 'translator' => route($this->personalHub() ? 'whatsapp.mai.inbox.language' : 'whatsapp.chats.translator', $conversation->id),
                 'language' => route($this->personalHub() ? 'whatsapp.mai.inbox.language' : 'whatsapp.chats.language', $conversation->id),
                 'ai' => route($this->personalHub() ? 'whatsapp.mai.inbox.ai' : 'whatsapp.conversation.enable_ai', $conversation->id),

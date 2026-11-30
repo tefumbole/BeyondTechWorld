@@ -474,6 +474,71 @@ class MaiCustomerEntryTest extends TestCase
         ])->assertOk()->assertJsonPath('label', 'French')->assertJsonPath('enabled', true);
     }
 
+    public function test_a_linked_reply_leaves_through_the_phone()
+    {
+        $user = $this->person('Nia', '250780000711');
+        $this->script(['status' => 'CONNECTED', 'phone' => '250780000711']);
+        $this->actingAs($user);
+        $this->get('/whatsapp-mai/inbox')->assertOk();
+        $session = MaiSession::where('user_id', $user->id)->first();
+        $this->assertNotNull($session);
+        $session->status = 'CONNECTED';
+        $session->save();
+        $contact = new WhatsAppContact();
+        $contact->normalized_phone = '250788000111';
+        $contact->display_phone = '+250 788 000 111';
+        $contact->wa_name = 'Client';
+        $contact->save();
+        $chat = new WhatsAppConversation();
+        $chat->contact_id = $contact->id;
+        $chat->mai_session_id = $session->id;
+        $chat->mode = 'HUMAN';
+        $chat->status = 'OPEN';
+        $chat->save();
+        Schema::table('whatsapp_messages', function (Blueprint $table) {
+            $table->text('media_json')->nullable();
+            $table->string('sender_type', 32)->nullable();
+            $table->unsignedInteger('sender_user_id')->nullable();
+            $table->string('provider_message_id', 128)->nullable();
+            $table->string('error', 500)->nullable();
+            $table->timestamp('queued_at')->nullable();
+            $table->timestamp('sent_at')->nullable();
+            $table->timestamp('failed_at')->nullable();
+            $table->timestamp('read_at')->nullable();
+        });
+        Schema::table('whatsapp_conversations', function (Blueprint $table) {
+            $table->string('first_message', 191)->nullable();
+            $table->timestamp('last_outgoing_at')->nullable();
+        });
+        Schema::create('whatsapp_webhook_events', function (Blueprint $table) {
+            $table->bigIncrements('id');
+            $table->string('provider_event_id')->nullable();
+            $table->timestamps();
+        });
+
+        $blocked = $this->actingAs($user)->withSession(['whatsapp_chats_only' => 1])
+            ->post('/admin/whatsapp/chats/'.$chat->id.'/reply', [
+                'body' => 'Hello from MAI',
+                'send_token' => 'blockedtoken1',
+            ]);
+        $blocked->assertRedirect('https://mai.beyondtechworld.com/whatsapp-mai/inbox');
+
+        config(['cloud.mai_customer.transport' => function ($method, $path, $body = null) {
+            $this->calls[] = $method.' '.$path;
+
+            return ['success' => true, 'id' => 'out-1'];
+        }]);
+        $sent = $this->actingAs($user)->withSession(['whatsapp_chats_only' => 1])
+            ->post('/whatsapp-mai/inbox/'.$chat->id.'/reply', [
+                'body' => 'Hello from MAI',
+                'send_token' => 'sendtoken1',
+            ]);
+        $sent->assertOk()->assertJsonPath('ok', true);
+        $this->assertContains('POST /sessions/p250780000711/send', $this->calls);
+        $page = $this->actingAs($user)->get('/whatsapp-mai/inbox?chat='.$chat->id);
+        $page->assertOk()->assertSee('/whatsapp-mai/inbox/'.$chat->id.'/reply', false);
+    }
+
     protected function person($name, $phone)
     {
         $user = new \App\User();

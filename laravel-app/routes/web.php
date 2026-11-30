@@ -559,6 +559,7 @@ Route::post('/whatsapp-mai/inbox/{id}/language', 'WhatsApp\WhatsAppHubController
 Route::post('/whatsapp-mai/inbox/{id}/messages/{message}/translate', 'WhatsApp\WhatsAppHubController@translateChatMessage')->name('whatsapp.mai.inbox.translate');
 Route::post('/whatsapp-mai/inbox/{id}/ai', 'WhatsApp\WhatsAppAssistantController@enableAi')->name('whatsapp.mai.inbox.ai');
 Route::post('/whatsapp-mai/inbox/{id}/human', 'WhatsApp\WhatsAppHubController@takeover')->name('whatsapp.mai.inbox.human');
+Route::post('/whatsapp-mai/inbox/{id}/reply', 'WhatsApp\WhatsAppHubController@chatsReply')->name('whatsapp.mai.inbox.reply');
 Route::get('/whatsapp-mai/dashboard', 'MaiWhatsAppController@account')->name('whatsapp.mai.account');
 Route::get('/whatsapp-mai/sw.js', 'CloudPortalController@whatsappMaiWorker')->name('whatsapp.mai.worker');
 Route::get('/whatsapp-mai/release', 'CloudPortalController@whatsappMaiRelease')->name('whatsapp.mai.release');
