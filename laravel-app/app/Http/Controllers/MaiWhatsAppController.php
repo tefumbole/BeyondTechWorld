@@ -33,7 +33,7 @@ class MaiWhatsAppController extends Controller
         return response()->view('cloud.portal.mai_link', [
             'phone' => $phone,
             'session' => $session,
-            'codeOnly' => \App\Support\MaiPhone::is(request()),
+            'codeOnly' => false,
         ])->header('Cache-Control', 'no-store, no-cache, must-revalidate');
     }
 

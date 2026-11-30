@@ -97,6 +97,12 @@ function emit(entry, event) {
   appendOutbox(path.join(root, 'outbox'), Object.assign({ session_id: entry.id }, event))
 }
 
+function presentPairCode(code) {
+  const raw = String(code || '').replace(/[^A-Za-z0-9]/g, '')
+  if (raw.length !== 8) return code || null
+  return raw.slice(0, 4) + '-' + raw.slice(4)
+}
+
 function samePhone(expected, reported) {
   const left = String(expected || '').replace(/\D/g, '')
   const right = String(reported || '').replace(/\D/g, '')
@@ -109,7 +115,7 @@ function samePhone(expected, reported) {
 function publicState(entry, withQr) {
   const qr = withQr && entry.status !== 'CONNECTED' && !entry.pairing ? (entry.qr || null) : null
   const age = qr && entry.qrAt ? Math.max(0, Date.now() - entry.qrAt) : 0
-  let code = entry.pairing || null
+  let code = presentPairCode(entry.pairing)
   let pairAge = code && entry.pairingAt ? Math.max(0, Date.now() - entry.pairingAt) : 0
   let error = entry.error || null
   if (code && pairAge >= 60000 && entry.status !== 'CONNECTED') {

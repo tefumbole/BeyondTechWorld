@@ -273,11 +273,11 @@ class MaiCustomerEntryTest extends TestCase
         $this->withHeader('User-Agent', $android)->get('/whatsapp-mai/link')
             ->assertOk()
             ->assertSee('Get the code')
-            ->assertDontSee('Scan QR');
+            ->assertSee('Scan QR');
         $iphone = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1';
         $this->withHeader('User-Agent', $iphone)->get('/whatsapp-mai/link')
             ->assertOk()
-            ->assertDontSee('Scan QR');
+            ->assertSee('Scan QR');
     }
 
     public function test_an_android_inbox_opens_without_waiting_for_a_full_sync()

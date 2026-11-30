@@ -8,15 +8,15 @@
     @include('cloud.portal.mai_install_head')
     <style>
         * { box-sizing: border-box; }
-        html, body { margin: 0; background: #f4f7fb; color: #10233f; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
-        body { min-height: 100vh; padding: 16px 16px calc(24px + env(safe-area-inset-bottom)); }
+        html, body { margin: 0; background: #eef3fb; color: #10233f; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+        body { min-height: 100vh; padding: 20px 16px calc(28px + env(safe-area-inset-bottom)); background: radial-gradient(1200px 480px at 50% -80px, #fff 0%, #e7eef8 55%, #f6f3ea 100%); }
         main { max-width: 440px; margin: 0 auto; }
-        .top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
-        .brand { display: inline-flex; align-items: center; gap: 8px; font-weight: 800; color: #072f6b; text-decoration: none; }
+        .top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 22px; }
+        .brand { display: inline-flex; align-items: center; gap: 8px; font-weight: 800; color: #072f6b; text-decoration: none; letter-spacing: -0.02em; }
         .text-btn { background: transparent; border: 0; color: #0b3f90; font-weight: 800; font-size: 16px; padding: 8px; cursor: pointer; }
-        h1 { margin: 0 0 6px; font-size: 1.6rem; color: #072f6b; }
-        p.hint { margin: 0 0 14px; color: #3d4d63; line-height: 1.4; }
-        .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 16px; }
+        h1 { margin: 0 0 8px; font-size: 2rem; letter-spacing: -0.04em; color: #072f6b; }
+        p.hint { margin: 0 0 16px; color: #4b5c73; line-height: 1.45; }
+        .card { background: #fff; border: 0; border-radius: 24px; padding: 18px; box-shadow: 0 16px 40px rgba(7, 47, 107, .08); }
         .phone-row { display: flex; align-items: stretch; gap: 8px; background: #fff; border: 1px solid #c5d0de; border-radius: 14px; padding: 4px; }
         .dial-btn, .phone-row input, .field input {
             color: #10233f; background: #fff; caret-color: #0b3f90; font-size: 18px;
@@ -41,8 +41,10 @@
         .otp { display: flex; gap: 10px; justify-content: space-between; margin-top: 8px; }
         .otp input { width: 64px; height: 64px; text-align: center; font-size: 28px; font-weight: 800; color: #10233f; background: #fff; border: 1px solid #c5d0de; border-radius: 12px; caret-color: #0b3f90; }
         .bad { background: #fdecec; color: #7f1d1d; border-radius: 12px; padding: 10px 12px; margin-top: 12px; }
-        .pair { font-size: 2rem; letter-spacing: .14em; font-weight: 800; text-align: center; color: #072f6b; background: #f4f7fb; border-radius: 12px; padding: 12px; margin-top: 12px; }
-        .qr { display: block; width: 220px; height: 220px; margin: 12px auto; background: #fff; }
+        .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .choices .gold, .choices .line { margin-top: 0; }
+        .pair { font-size: 2rem; letter-spacing: .18em; font-weight: 800; text-align: center; color: #072f6b; background: #fff; border-radius: 18px; padding: 18px 8px; margin-top: 16px; box-shadow: 0 10px 28px rgba(7, 47, 107, .08); }
+        .qr { display: block; width: 240px; height: 240px; margin: 16px auto; background: #fff; border-radius: 18px; padding: 10px; box-shadow: 0 10px 28px rgba(7, 47, 107, .08); }
         [hidden] { display: none !important; }
     </style>
 </head>
@@ -113,8 +115,7 @@
 
     <section id="step-link" hidden>
         <h1>Link WhatsApp</h1>
-        <button type="button" class="gold" id="link-open">Link WhatsApp</button>
-        <div id="link-choices" hidden>
+        <div class="choices" id="link-choices">
             <button type="button" class="gold" id="link-code">Code</button>
             <button type="button" class="line" id="link-qr">QR code</button>
         </div>
@@ -371,9 +372,6 @@
             if (json && json.csrf) csrf = json.csrf;
             show('step-link');
         });
-    };
-    document.getElementById('link-open').onclick = function () {
-        document.getElementById('link-choices').hidden = false;
     };
     function watchLink() {
         if (linkTimer) clearInterval(linkTimer);

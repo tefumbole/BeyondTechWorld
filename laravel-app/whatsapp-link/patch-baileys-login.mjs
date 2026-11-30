@@ -2,7 +2,8 @@ import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
 
-const file = path.join(path.dirname(fileURLToPath(import.meta.url)), 'node_modules/@whiskeysockets/baileys/lib/Socket/chats.js')
+const root = path.dirname(fileURLToPath(import.meta.url))
+const file = path.join(root, 'node_modules/@whiskeysockets/baileys/lib/Socket/chats.js')
 if (!fs.existsSync(file)) {
   process.exit(0)
 }
@@ -21,11 +22,25 @@ const deferred = `logger.info('session accepted; chat sync waits for the inbox')
                 if (needToFlushWithAppStateSync) {
                     ev.flush();
                 }`
-if (source.includes(deferred)) {
-  process.exit(0)
-}
-if (!source.includes(original)) {
+if (source.includes(original)) {
+  fs.writeFileSync(file, source.replace(original, deferred))
+} else if (!source.includes(deferred)) {
   console.error('baileys login patch did not match')
   process.exit(1)
 }
-fs.writeFileSync(file, source.replace(original, deferred))
+
+const socketFile = path.join(root, 'node_modules/@whiskeysockets/baileys/lib/Socket/socket.js')
+if (!fs.existsSync(socketFile)) process.exit(0)
+const socket = fs.readFileSync(socketFile, 'utf8')
+const nonce = `tag: 'link_code_pairing_nonce',
+                            attrs: {},
+                            content: '0'`
+const nonceFixed = `tag: 'link_code_pairing_nonce',
+                            attrs: {},
+                            content: (0, crypto_1.randomBytes)(32)`
+if (socket.includes(nonceFixed)) process.exit(0)
+if (!socket.includes(nonce)) {
+  console.error('baileys pairing nonce patch did not match')
+  process.exit(1)
+}
+fs.writeFileSync(socketFile, socket.replace(nonce, nonceFixed))
