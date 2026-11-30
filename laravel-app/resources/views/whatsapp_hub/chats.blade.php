@@ -601,6 +601,92 @@
     .mai-card p { margin: 0; color: #52627a; }
     .mai-card form { margin-top: 10px; }
     .mai-card button { min-height: 40px; border: 0; border-radius: 999px; padding: 0 14px; background: #f3f6fb; font-weight: 800; }
+    .inbox-screen { display: none; margin: 0; font-size: 32px; line-height: 1.05; font-weight: 800; letter-spacing: -.03em; }
+    .inbox-camera, .icon-plus { display: none; }
+    .chats-app:not(.is-web) .chat-row { border: 1px solid #e3eaf4; border-radius: 16px; margin: 6px 10px; width: auto; }
+    .chats-app:not(.is-web) .chats-search input { border-color: #e3eaf4; }
+    .chats-app:not(.is-web) .chat-avatar { box-shadow: 0 0 0 1px rgba(15, 31, 61, .12); }
+    .mai-dock { display: none; }
+    .status-board { display: flex; gap: 14px; overflow-x: auto; -webkit-overflow-scrolling: touch; padding: 16px 14px 8px; }
+    .status-mine { flex: none; width: 84px; text-align: center; text-decoration: none; color: var(--wa-ink); }
+    .status-ring { width: 64px; height: 64px; margin: 0 auto 6px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 800; color: #111b21; background: #d9fdd3 center/cover no-repeat; box-shadow: 0 0 0 2px #fff, 0 0 0 4px #25d366; }
+    .status-mine strong, .status-mine em { display: block; font-size: 12px; font-style: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .status-mine em { color: var(--wa-muted); font-weight: 600; }
+    .mai-choice { display: flex; flex-direction: column; gap: 14px; }
+    .mai-choice h2 { margin: 4px 0 0; font-size: 18px; }
+    .mai-choice p.mai-hint { margin: 0; color: #52627a; font-size: 14px; }
+    @media (max-width: 800px) {
+        .chat-rail { display: none; }
+        .mai-dock {
+            display: flex;
+            position: fixed;
+            left: 0; right: 0; bottom: 0;
+            z-index: 30;
+            gap: 8px;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+            scrollbar-width: none;
+            background: #fff;
+            border-top: 1px solid #e3eaf4;
+            padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
+        }
+        .mai-dock::-webkit-scrollbar { display: none; }
+        .mai-dock a {
+            flex: none;
+            min-height: 44px;
+            display: inline-flex;
+            align-items: center;
+            padding: 0 16px;
+            border-radius: 999px;
+            background: #f3f6fb;
+            color: #1b2742;
+            font-weight: 800;
+            text-decoration: none;
+            white-space: nowrap;
+        }
+        .mai-dock a.is-on { background: #0b3f90; color: #fff; }
+        .chats-app.has-open .mai-dock { display: none; }
+        .chats-list { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+    }
+    .chats-app.theme-black { background: #000; }
+    .chats-app.theme-black .inbox-brand h1 { display: none; }
+    .chats-app.theme-black .inbox-screen { display: block; color: #fff; }
+    .chats-app.theme-black .inbox-camera { display: inline-flex; background: transparent; border-color: #3b4a54; color: #e9edef; }
+    .chats-app.theme-black .icon-pen { display: none; }
+    .chats-app.theme-black .icon-plus { display: block; }
+    .chats-app.theme-black .inbox-plus { background: #25d366; border-color: #25d366; color: #111b21; }
+    .chats-app.theme-black .chats-side,
+    .chats-app.theme-black .inbox-bar,
+    .chats-app.theme-black .chats-search,
+    .chats-app.theme-black .chat-filters { background: #000; }
+    .chats-app.theme-black .chats-search input { background: #1f2c34; border-color: transparent; color: #e9edef; border-radius: 999px; }
+    .chats-app.theme-black .chat-filters { border-bottom: 0; overflow-x: auto; }
+    .chats-app.theme-black .chat-filters button { flex: none; background: #1f2c34; color: #d1d7db; padding: 0 14px; }
+    .chats-app.theme-black .chat-filters button.is-on { background: #25d366; color: #111b21; }
+    .chats-app.theme-black .chat-filters button span { display: inline; margin-left: 4px; }
+    .chats-app.theme-black .chat-row { border: 0; border-radius: 0; margin: 0; width: 100%; border-bottom: 1px solid #1f2c34; background: transparent; box-shadow: none; }
+    .chats-app.theme-black .chat-row[data-read="0"],
+    .chats-app.theme-black .chats-side.is-personal .chat-row[data-read="0"] { background: transparent; box-shadow: none; }
+    .chats-app.theme-black .chat-row[data-read="0"] .chat-name,
+    .chats-app.theme-black .chat-row[data-read="0"] .chat-preview,
+    .chats-app.theme-black .chats-side.is-personal .chat-row[data-read="0"] .chat-name,
+    .chats-app.theme-black .chats-side.is-personal .chat-row[data-read="0"] .chat-preview { color: #e9edef; }
+    .chats-app.theme-black .chat-time,
+    .chats-app.theme-black .chat-row[data-read="0"] .chat-time,
+    .chats-app.theme-black .chats-side.is-personal .chat-row[data-read="0"] .chat-time { color: #25d366; }
+    .chats-app.theme-black .chat-badge,
+    .chats-app.theme-black .chats-side.is-personal .chat-badge { background: #25d366; color: #111b21; }
+    .chats-app.theme-black .chat-avatar { box-shadow: 0 0 0 2px #000, 0 0 0 4px #25d366; }
+    .chats-app.theme-black .mai-dock { background: #000; border-top-color: #1f2c34; }
+    .chats-app.theme-black .mai-dock a { background: transparent; color: #aebac1; }
+    .chats-app.theme-black .mai-dock a.is-on { background: transparent; color: #25d366; }
+    .chats-app.theme-black .status-ring { box-shadow: 0 0 0 2px #000, 0 0 0 4px #25d366; }
+    .chats-app.theme-black .mai-post input,
+    .chats-app.theme-black .mai-post textarea,
+    .chats-app.theme-black .mai-card,
+    .chats-app.theme-black .mai-menu a { background: #1f2c34; color: #e9edef; border-color: #2a3942; }
+    .chats-app.theme-black .mai-choice p.mai-hint,
+    .chats-app.theme-black .mai-card p { color: #8696a0; }
 </style>
 @php
     $screen = $pane === 'calls' ? 'calls' : ($pane === 'chats' ? 'chats' : 'more');
@@ -612,6 +698,7 @@ try {
     var savedTheme = themeChosen ? localStorage.getItem('mai-theme') : 'light';
     var themeApp = document.getElementById('chatsApp');
     if (savedTheme === 'black' || savedTheme === 'navy') themeApp.classList.add('is-web');
+    if (savedTheme === 'black') themeApp.classList.add('theme-black');
     if (savedTheme === 'navy') themeApp.classList.add('theme-navy');
 } catch (e) {}
 </script>
@@ -651,12 +738,17 @@ try {
         <header class="inbox-bar">
             <div class="inbox-brand">
                 <h1>{{ $pane === 'updates' ? 'Updates' : ((!empty($personalHub) && $ownerName !== '') ? $ownerName : 'Whats MAI') }}</h1>
+                <p class="inbox-screen">{{ $pane === 'updates' ? 'Updates' : ($pane === 'calls' ? 'Calls' : (in_array($pane, ['schedules', 'schedule', 'schedule-message', 'scheduled'], true) ? 'Schedule' : ($pane === 'announcements' ? 'Announcements' : 'Chats'))) }}</p>
                 <p class="inbox-status {{ $statusOn ? 'is-on' : 'is-off' }}"><i></i> {{ $statusOn ? 'Connected' : 'Not linked' }} · {{ $statusPhone }}</p>
             </div>
             <div class="inbox-tools">
+                <a class="inbox-icon inbox-camera" href="{{ route($hubRoute, ['pane' => 'updates']) }}" aria-label="Status">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 8h3l2-2h6l2 2h3v11H4z"/><circle cx="12" cy="13" r="3.2"/></svg>
+                </a>
                 @if($pane !== 'updates')
-                <button type="button" class="inbox-icon" id="newChatOpen" aria-label="New chat">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4 11.5-11.5z"/></svg>
+                <button type="button" class="inbox-icon inbox-plus" id="newChatOpen" aria-label="New chat">
+                    <svg class="icon-pen" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4 11.5-11.5z"/></svg>
+                    <svg class="icon-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
                 </button>
                 @endif
                 <button type="button" class="inbox-icon" id="moreOpen" aria-label="More" aria-expanded="false" aria-controls="moreMenu">
@@ -727,12 +819,12 @@ try {
             $openId = $open ? (int) $open->id : 0;
         @endphp
         <div class="chats-search">
-            <input type="search" id="chatSearch" placeholder="{{ $pane === 'updates' ? 'Search updates' : ($pane === 'chats' ? 'Search chats' : 'Search this list') }}" autocomplete="off">
+            <input type="search" id="chatSearch" placeholder="{{ $pane === 'chats' ? 'Ask Mai' : ($pane === 'updates' ? 'Ask Mai' : 'Search this list') }}" autocomplete="off">
         </div>
         @if($pane === 'chats')
         <div class="chat-filters" id="chatFilters">
             <button type="button" class="is-on" data-filter="all">All</button>
-            <button type="button" data-filter="unread">Unread</button>
+            <button type="button" data-filter="unread">Unread <span></span></button>
             <button type="button" data-filter="read">Read</button>
             <button type="button" data-filter="groups">Groups</button>
         </div>
@@ -857,6 +949,28 @@ try {
                 @empty
                     <div class="chats-empty"><strong>No calls yet</strong>When someone calls the WhatsApp line, it shows here.</div>
                 @endforelse
+            @elseif($pane === 'updates' && !empty($personalHub))
+                <div class="status-board" aria-label="Statuses">
+                    <a class="status-mine" href="{{ route($hubRoute, ['pane' => 'schedules']) }}">
+                        <span class="status-ring">+</span>
+                        <strong>My status</strong>
+                        <em>Add a photo</em>
+                    </a>
+                    @forelse($updates as $update)
+                        @php
+                            $when = $update->scheduled_for ?: $update->created_at;
+                            $title = $update->subject ?: 'Status';
+                            $photo = $update->attachment_path ? asset($update->attachment_path) : '';
+                        @endphp
+                        <a class="status-mine" data-name="{{ strtolower($title.' '.strip_tags((string) $update->body)) }}" href="{{ route($hubRoute, ['pane' => 'updates', 'update' => $update->id]) }}">
+                            <span class="status-ring" @if($photo !== '') style="background-image:url('{{ $photo }}')" @endif>{{ $photo !== '' ? '' : mb_strtoupper(mb_substr($title, 0, 1)) }}</span>
+                            <strong>{{ $title }}</strong>
+                            <em>{{ $update->status === 'scheduled' ? 'Scheduled' : ($when ? $when->format($when->isToday() ? 'H:i' : 'M j') : '') }}</em>
+                        </a>
+                    @empty
+                        <div class="chats-empty"><strong>No status yet</strong>Add a photo in Schedule and it shows here.</div>
+                    @endforelse
+                </div>
             @elseif($pane === 'updates')
                 <div class="hub-label">Updates</div>
                 @forelse($updates as $update)
@@ -1319,6 +1433,9 @@ try {
                 <article class="update-letter">
                     <h2>{{ $openUpdate->subject ?: 'Update' }}</h2>
                     <span class="update-when">{{ $openUpdate->created_at ? $openUpdate->created_at->format('M j, Y \\a\\t H:i') : '' }}</span>
+                    @if(!empty($openUpdate->attachment_path))
+                        <img src="{{ asset($openUpdate->attachment_path) }}" alt="" style="width:100%;border-radius:16px;margin:12px 0;">
+                    @endif
                     <p class="update-body">{!! nl2br(e(trim(strip_tags((string) $openUpdate->body)))) !!}</p>
                 </article>
             </div>
@@ -1365,6 +1482,92 @@ try {
                 <a class="{{ $pane === 'schedule' ? 'is-on' : '' }}" href="{{ route($hubRoute, ['pane' => 'schedule']) }}">Schedule a post</a>
                 <a class="{{ $pane === 'scheduled' ? 'is-on' : '' }}" href="{{ route($hubRoute, ['pane' => 'scheduled']) }}">Multiple schedules</a>
             </nav>
+            @if($pane === 'schedules')
+                <div class="mai-choice">
+                    <form class="mai-post" method="POST" action="{{ route('whatsapp.mai.announcements.store') }}">
+                        @csrf
+                        <h2>Schedule a message</h2>
+                        <p class="mai-hint">Write it now. It goes out at the time you pick. You can keep more than one.</p>
+                        <input type="hidden" name="send_mode" value="schedule">
+                        <input type="hidden" name="send_whatsapp" value="1">
+                        <input type="hidden" name="audience" id="sched-audience" value="people">
+                        <label for="sched-body">Message</label>
+                        <textarea id="sched-body" name="body" required placeholder="Write the message"></textarea>
+                        <label>Who it goes to</label>
+                        <div class="letter-row">
+                            <button type="button" class="is-on" data-sched-audience="people">People</button>
+                            <button type="button" data-sched-audience="group">One group</button>
+                        </div>
+                        <div id="sched-people">
+                            @forelse(($announce['users'] ?? []) as $person)
+                                <label style="font-weight:600;"><input type="checkbox" name="recipient_ids[]" value="{{ $person['id'] ?? '' }}"> {{ $person['name'] ?? 'Person' }}</label>
+                            @empty
+                                <p class="mai-hint">No saved contacts yet. Open a chat, or send to a group.</p>
+                            @endforelse
+                        </div>
+                        <div id="sched-groups" hidden>
+                            @forelse(($announce['waGroups'] ?? []) as $oneGroup)
+                                <label style="font-weight:600;"><input type="checkbox" name="group_jids[]" value="{{ $oneGroup['jid'] ?? '' }}"> {{ $oneGroup['name'] ?? 'Group' }}</label>
+                            @empty
+                                <p class="mai-hint">No groups on this phone yet.</p>
+                            @endforelse
+                        </div>
+                        <label for="sched-when">When to send</label>
+                        <input id="sched-when" type="datetime-local" name="schedule_at" required>
+                        <button type="submit">Schedule</button>
+                    </form>
+                    <form class="mai-post" method="POST" action="{{ route('whatsapp.mai.announcements.store') }}" enctype="multipart/form-data">
+                        @csrf
+                        <h2>Schedule a post</h2>
+                        <p class="mai-hint">Add a photo. It becomes your status at the time you pick.</p>
+                        <input type="hidden" name="send_mode" value="schedule">
+                        <input type="hidden" name="send_whatsapp" value="1">
+                        <input type="hidden" name="audience" value="status">
+                        <input type="hidden" name="subject" value="Status">
+                        <label for="sched-photo">Photo</label>
+                        <input id="sched-photo" type="file" name="attachment" accept="image/*" required>
+                        <label for="sched-caption">Caption</label>
+                        <textarea id="sched-caption" name="body" placeholder="Write a caption"></textarea>
+                        <label for="sched-status-when">When to post</label>
+                        <input id="sched-status-when" type="datetime-local" name="schedule_at" required>
+                        <button type="submit">Schedule status</button>
+                    </form>
+                    <div class="mai-post">
+                        <h2>Multiple schedules</h2>
+                        <p class="mai-hint">Everything still waiting. Cancel one, or add another above.</p>
+                        @forelse(($scheduledPosts ?? []) as $post)
+                            <article class="mai-card">
+                                <h3>{{ ($post->header === 'status' ? 'Status' : 'Message') }} · {{ $post->subject ?: 'Post' }}</h3>
+                                <p>{{ \Illuminate\Support\Str::limit(trim(strip_tags((string) $post->body)), 120) }}</p>
+                                <p>{{ $post->scheduled_for ? $post->scheduled_for->format('j M Y, H:i') : 'Waiting' }}</p>
+                                <form method="POST" action="{{ route('whatsapp.mai.announcements.cancel', $post->id) }}">
+                                    @csrf
+                                    <button type="submit">Cancel</button>
+                                </form>
+                            </article>
+                        @empty
+                            <div class="chats-empty"><strong>Nothing waiting</strong>Schedule a message or a status. Each one stays here until it goes out.</div>
+                        @endforelse
+                    </div>
+                </div>
+                <script>
+                (function () {
+                    var audience = document.getElementById('sched-audience');
+                    var people = document.getElementById('sched-people');
+                    var groups = document.getElementById('sched-groups');
+                    document.querySelectorAll('[data-sched-audience]').forEach(function (button) {
+                        button.addEventListener('click', function () {
+                            document.querySelectorAll('[data-sched-audience]').forEach(function (item) { item.classList.remove('is-on'); });
+                            button.classList.add('is-on');
+                            var mode = button.getAttribute('data-sched-audience');
+                            if (audience) audience.value = mode;
+                            if (people) people.hidden = mode !== 'people';
+                            if (groups) groups.hidden = mode !== 'group';
+                        });
+                    });
+                })();
+                </script>
+            @endif
             @if($pane === 'announcements')
                 <nav class="mai-seg" aria-label="Announcement screens">
                     <a class="is-on" href="{{ route($hubRoute, ['pane' => 'announcements']) }}">Write</a>
@@ -1521,6 +1724,12 @@ try {
             </div>
         @endif
     </section>
+    <nav class="mai-dock" aria-label="Whats MAI">
+        <a class="{{ $pane === 'announcements' ? 'is-on' : '' }}" href="{{ route($hubRoute, ['pane' => 'announcements']) }}">Announcements</a>
+        <a class="{{ in_array($pane, ['schedules', 'schedule', 'schedule-message', 'scheduled'], true) ? 'is-on' : '' }}" href="{{ route($hubRoute, ['pane' => 'schedules']) }}">Schedule</a>
+        <a class="{{ $pane === 'updates' ? 'is-on' : '' }}" href="{{ route($hubRoute, ['pane' => 'updates']) }}">Updates</a>
+        <a class="{{ $pane === 'calls' ? 'is-on' : '' }}" href="{{ route($hubRoute, ['pane' => 'calls']) }}">Call</a>
+    </nav>
 </div>
 <template id="hubThreadShell">
     <header class="chats-head">

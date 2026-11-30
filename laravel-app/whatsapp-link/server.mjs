@@ -1853,6 +1853,33 @@ async function showPresence(id, to, state) {
   return { success: true }
 }
 
+async function sendStatus(id, payload) {
+  const entry = sessions.get(id)
+  if (!entry || !entry.sock || entry.status !== 'CONNECTED') {
+    return { success: false, error: 'WhatsApp is not linked for this phone yet.' }
+  }
+  const list = []
+  Object.keys(entry.chats || {}).forEach((jid) => {
+    if (/@s\.whatsapp\.net$/.test(jid) && list.length < 200) list.push(jid)
+  })
+  const options = { backgroundColor: '#111b21', statusJidList: list }
+  let content
+  if (payload.data) {
+    const data = Buffer.from(String(payload.data || ''), 'base64')
+    if (!data.length || mediaTooLarge(data.length)) {
+      return { success: false, error: 'Send a photo up to ' + Math.max(1, Math.round(mediaMaxBytes() / (1024 * 1024))) + ' MB.' }
+    }
+    content = { image: data, caption: String(payload.caption || payload.text || '').slice(0, 1000) }
+  } else {
+    const text = String(payload.text || '').trim()
+    if (!text) return { success: false, error: 'Write a status.' }
+    content = { text }
+  }
+  const sent = await entry.sock.sendMessage('status@broadcast', content, options)
+  const messageId = sent && sent.key ? sent.key.id : null
+  return { success: true, id: messageId, msg_id: messageId }
+}
+
 async function sendText(id, to, text, quote) {
   const entry = sessions.get(id)
   if (!entry || !entry.sock || entry.status !== 'CONNECTED') {
@@ -2177,6 +2204,18 @@ const server = http.createServer((req, res) => {
         }
         changeMessage(id, body.to, body.id, { delete: parts[2] === 'delete', text: body.text }).then((payload) => send(res, 200, payload)).catch(() => {
           send(res, 200, { success: false, unsupported: true, error: 'WhatsApp did not change that message.' })
+        })
+      })
+      return
+    }
+    if (req.method === 'POST' && parts[2] === 'status') {
+      readBody(req, Math.max(12000000, mediaMaxBytes() * 2), (body) => {
+        if (!body) {
+          send(res, 422, { success: false, error: 'invalid' })
+          return
+        }
+        sendStatus(id, body).then((payload) => send(res, 200, payload)).catch(() => {
+          send(res, 200, { success: false, error: 'The status was not posted.' })
         })
       })
       return

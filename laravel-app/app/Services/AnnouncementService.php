@@ -258,7 +258,16 @@ class AnnouncementService
         if ($audience === 'group' && empty($data['personalized'])) {
             $broadcast = true;
         }
-        if ($audience === 'group') {
+        if ($audience === 'status') {
+            $recipients = [[
+                'id' => 'status',
+                'kind' => 'status',
+                'name' => 'Status',
+                'phone' => '',
+            ]];
+            $ccs = [];
+            $broadcast = false;
+        } elseif ($audience === 'group') {
             $jids = isset($data['group_jids']) ? (array) $data['group_jids'] : [];
             if (! empty($data['group_jid'])) {
                 $jids[] = $data['group_jid'];

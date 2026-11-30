@@ -471,7 +471,13 @@ class WhatsAppHubController extends Controller
         $openUpdate = null;
         if ($pane === 'more' || $pane === 'updates' || $pane === 'media') {
             if (Schema::hasTable('wa_announcements')) {
-                $updates = \App\WaAnnouncement::orderByDesc('id')->limit(40)->get();
+                $updates = \App\WaAnnouncement::orderByDesc('id')->limit(40);
+                if ($personal && Schema::hasColumn('wa_announcements', 'mai_session_id') && Schema::hasColumn('wa_announcements', 'header')) {
+                    $updates->where('mai_session_id', $personal->id)->where('header', 'status')->where(function ($query) {
+                        $query->where('status', 'scheduled')->orWhere('created_at', '>=', now()->subHours(24));
+                    });
+                }
+                $updates = $updates->get();
             }
             $mediaQuery = WhatsAppMessage::with('contact')
                 ->whereIn('type', ['IMAGE', 'VIDEO', 'AUDIO', 'DOCUMENT']);
@@ -544,11 +550,11 @@ class WhatsAppHubController extends Controller
         $syncStatus = ($personal && Schema::hasColumn('mai_sessions', 'history_ready'))
             ? app(\App\Services\Mai\MaiSync::class)->view($personal->fresh() ?: $personal)
             : null;
-        $announce = ($personal && in_array($pane, ['announcements', 'schedule', 'schedule-message'], true))
+        $announce = ($personal && in_array($pane, ['announcements', 'schedules', 'schedule', 'schedule-message'], true))
             ? app(\App\Http\Controllers\AnnouncementManagerController::class)->composeState($request)
             : null;
         $scheduledPosts = collect();
-        if ($personal && $pane === 'scheduled' && Schema::hasTable('wa_announcements') && Schema::hasColumn('wa_announcements', 'mai_session_id')) {
+        if ($personal && in_array($pane, ['scheduled', 'schedules'], true) && Schema::hasTable('wa_announcements') && Schema::hasColumn('wa_announcements', 'mai_session_id')) {
             $scheduledPosts = \App\WaAnnouncement::where('mai_session_id', $personal->id)
                 ->where('status', 'scheduled')
                 ->orderBy('scheduled_for')

@@ -426,6 +426,32 @@ class MaiWhatsAppEngine
         return ['success' => true];
     }
 
+    public function sendStatus($phone, $text, $path = null)
+    {
+        $id = $this->id($phone);
+        if ($id === '') {
+            return ['success' => false, 'error' => 'Enter a phone number.'];
+        }
+        $caption = function_exists('mb_substr') ? mb_substr(trim((string) $text), 0, 1000) : substr(trim((string) $text), 0, 1000);
+        $payload = ['text' => $caption, 'caption' => $caption];
+        if ($path && is_file($path)) {
+            $raw = file_get_contents($path);
+            if ($raw === false || \App\Services\Mai\MaiMediaLimit::tooLarge(strlen($raw))) {
+                return ['success' => false, 'error' => 'Send a photo up to '.\App\Services\Mai\MaiMediaLimit::label().'.'];
+            }
+            $payload['data'] = base64_encode($raw);
+            $payload['kind'] = 'image';
+        }
+        $result = $this->request('POST', '/sessions/'.$id.'/status', $payload, 40);
+        if (! is_array($result) || empty($result['success'])) {
+            $error = is_array($result) && isset($result['error']) ? (string) $result['error'] : 'The status was not posted.';
+
+            return ['success' => false, 'error' => $error];
+        }
+
+        return ['success' => true];
+    }
+
     public function send($phone, $to, $text)
     {
         $id = $this->id($phone);

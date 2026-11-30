@@ -275,6 +275,11 @@ class AnnouncementNotificationService extends Controller
     {
         $this->sending = $announcement;
         $recipients = $announcement->recipients();
+        foreach ($recipients as $person) {
+            if (isset($person['kind']) && $person['kind'] === 'status') {
+                return $this->dispatchStatus($announcement);
+            }
+        }
         $onlyGroups = count($recipients) > 0;
         foreach ($recipients as $person) {
             if (! isset($person['kind']) || $person['kind'] !== 'group') {
@@ -316,6 +321,31 @@ class AnnouncementNotificationService extends Controller
         $sentNow = $this->deliverPeople($announcement, $batch, [], false, $existing);
 
         return count($pending) - count($batch);
+    }
+
+    protected function dispatchStatus(WaAnnouncement $announcement)
+    {
+        $session = \App\Mai\MaiSession::find((int) $announcement->mai_session_id);
+        $phone = $session ? ($session->phone_number ?: $session->expected_phone) : '';
+        $caption = trim((string) $announcement->body);
+        $ok = false;
+        if ($phone !== '') {
+            try {
+                $path = $announcement->attachment_path ? public_path($announcement->attachment_path) : null;
+                $result = app(\App\Services\Cloud\MaiWhatsAppEngine::class)->sendStatus($phone, $caption, $path);
+                $ok = ! empty($result['success']);
+            } catch (\Exception $e) {
+                Log::warning('Status on linked phone failed: '.$e->getMessage());
+            }
+        }
+        $announcement->sent_count = $ok ? 1 : 0;
+        $announcement->status = 'sent';
+        $announcement->whatsapp_status = $ok ? 'sent' : 'pending';
+        $announcement->is_scheduled = false;
+        $announcement->send_results_json = json_encode([['type' => 'status', 'ok' => $ok]]);
+        $announcement->save();
+
+        return ['sent' => $ok ? 1 : 0, 'cc' => 0, 'whatsapp_status' => $announcement->whatsapp_status];
     }
 
     protected function dispatchGroups(WaAnnouncement $announcement, array $groups)

@@ -351,6 +351,15 @@ class AnnouncementManagerController extends Controller
         if (! $request->has('send_whatsapp') && ! $request->has('send_sms')) {
             return back()->withInput()->with('not_permitted', 'Choose WhatsApp or SMS.');
         }
+        if ((string) $request->input('audience') === 'status') {
+            if (! $request->hasFile('attachment')) {
+                return back()->withInput()->with('not_permitted', 'Add a photo for the status.');
+            }
+            $request->merge([
+                'header' => 'status',
+                'subject' => trim((string) $request->input('subject')) !== '' ? $request->input('subject') : 'Status',
+            ]);
+        }
         if ($this->personalSessionId() && trim((string) $request->input('subject')) === '') {
             $snippet = trim(preg_replace('/\s+/', ' ', (string) $request->input('body')));
             $request->merge(['subject' => $snippet !== '' ? mb_substr($snippet, 0, 80) : 'Message']);
