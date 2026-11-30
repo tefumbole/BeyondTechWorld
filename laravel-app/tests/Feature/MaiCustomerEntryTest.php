@@ -102,6 +102,8 @@ class MaiCustomerEntryTest extends TestCase
         $inbox->assertOk();
         $inbox->assertSee('Announcements');
         $inbox->assertSee('Ask Mai');
+        $inbox->assertSee('mai-boot');
+        $inbox->assertSee('mai-icon-192.png');
         $inbox->assertSee('Calls');
         $inbox->assertSee('You');
         $this->get('/whatsapp-mai/inbox?pane=you')->assertOk()->assertSee('Subscriptions')->assertSee('Announcements')->assertSee('Schedule')->assertSee('MAI')->assertSee('Appearance');

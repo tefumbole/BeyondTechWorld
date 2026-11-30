@@ -50,6 +50,7 @@
     </style>
 </head>
 <body>
+@include('cloud.portal.mai_boot')
 <main>
     <div class="top">
         <a class="brand" href="{{ route('whatsapp.mai') }}">
