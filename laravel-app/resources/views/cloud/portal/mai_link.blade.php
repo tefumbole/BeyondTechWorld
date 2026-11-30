@@ -56,31 +56,22 @@
 <section class="py-10" style="background:#041833;">
     <div class="max-w-5xl mx-auto px-4">
         <div class="mai-link">
-            <div class="mai-top">
-                <a class="mai-brand" href="{{ route('whatsapp.mai.home') }}">
-                    <img src="{{ asset('branding/mbole-ai.png') }}" alt="" width="36" height="40" style="width:36px;height:40px;object-fit:contain">
-                    Whats MAI
-                </a>
-                <a class="mai-signin" href="{{ route('whatsapp.mai.home') }}">Close</a>
-            </div>
-            <h1>Link WhatsApp</h1>
-            <button type="button" class="install-mini" data-mai-install>Install on Android</button>
             @php
                 $pairCode = isset($session['pairing_code']) ? (string) $session['pairing_code'] : '';
                 $pairAge = isset($session['pairing_age_ms']) ? (int) $session['pairing_age_ms'] : 0;
                 $pairExpired = $pairCode !== '' && $pairAge >= 60000;
                 $pairWaiting = $pairCode !== '' && ! $pairExpired;
                 $pairFailed = ($session['status'] ?? '') === 'ERROR';
+                $showForm = $pairCode !== '';
             @endphp
+            <div id="signup-gate" class="{{ $showForm ? 'is-off' : '' }}">
+                <h1>Signup</h1>
+                <button type="button" class="gold" id="show-signup">Signup</button>
+            </div>
+            <div id="link-panel" class="{{ $showForm ? '' : 'is-off' }}">
             @if(session('message'))<p class="note">{{ session('message') }}</p>@endif
             @if(session('not_permitted'))<p class="bad">{{ session('not_permitted') }}</p>@endif
             <p class="bad is-off" id="link-error">@if(!empty($session['error'])){{ $session['error'] }}@endif</p>
-            @if(empty($codeOnly))
-            <div class="link-choices">
-                <button type="button" class="gold" id="choose-code" aria-pressed="true">Link by code</button>
-                <button type="button" class="ghost" id="choose-qr" aria-pressed="false">Scan QR</button>
-            </div>
-            @endif
             <div class="pair-form" id="pair-form">
                 @php
                     $enteredPhone = preg_replace('/\D/', '', (string) $phone);
@@ -124,16 +115,8 @@
                 <p id="qr-timer"></p>
                 <button type="button" class="ghost {{ $pairExpired ? '' : 'is-off' }}" id="pair-fresh">Create a new code</button>
             </div>
-            @if(empty($codeOnly))
-            <div class="qr-card is-off" id="qr-card">
-                <img id="link-qr" alt="WhatsApp QR code" class="is-off">
-                <div id="qr-wait" class="qr-wait">Preparing the QR code</div>
-                <strong>Scan with WhatsApp</strong>
-            </div>
-            <button type="button" class="ghost is-off" id="qr-refresh">Refresh QR code</button>
-            @endif
             <p id="link-ready" class="note {{ ($session['status'] ?? '') === 'CONNECTED' ? '' : 'is-off' }}">WhatsApp is linked for this phone.</p>
-            <a class="gold" id="open-mai" href="{{ route('whatsapp.mai.home') }}">Open Whats MAI</a>
+            </div>
         </div>
     </div>
 </section>
@@ -181,6 +164,36 @@
             if (dialSheet) dialSheet.classList.add('is-off');
             if (dialSearch) dialSearch.value = '';
             for (var i = 0; i < dialItems.length; i++) dialItems[i].classList.remove('is-off');
+            applyNational();
+            var phone = document.getElementById('link-phone');
+            if (phone) phone.focus();
+        };
+    }
+    function nationalDigits(value, dialCode) {
+        var digits = String(value || '').replace(/\D+/g, '');
+        if (digits.indexOf('00') === 0) digits = digits.slice(2);
+        if (dialCode && digits.indexOf(dialCode) === 0 && digits.length >= dialCode.length + 6) {
+            digits = digits.slice(dialCode.length);
+        }
+        if (dialCode !== '237' && digits.indexOf('237') === 0 && digits.length - 3 >= 7 && digits.length - 3 <= 10) {
+            digits = digits.slice(3);
+        }
+        return digits;
+    }
+    function applyNational() {
+        var phone = document.getElementById('link-phone');
+        var dial = document.getElementById('link-dial');
+        if (!phone || !dial) return;
+        phone.value = nationalDigits(phone.value, String(dial.value || ''));
+    }
+    var showSignup = document.getElementById('show-signup');
+    if (showSignup) {
+        showSignup.onclick = function () {
+            var gate = document.getElementById('signup-gate');
+            var panel = document.getElementById('link-panel');
+            if (gate) gate.classList.add('is-off');
+            if (panel) panel.classList.remove('is-off');
+            applyNational();
             var phone = document.getElementById('link-phone');
             if (phone) phone.focus();
         };
@@ -253,16 +266,13 @@
     }
 
     function fields() {
-        var phone = document.getElementById('link-phone');
         var dial = document.getElementById('link-dial');
-        var raw = phone ? String(phone.value || '').trim() : '';
-        var digits = raw.replace(/\D+/g, '');
         var selected = dial ? String(dial.value || '') : '';
-        var international = raw.charAt(0) === '+' || digits.indexOf('00') === 0;
-        var already = selected !== '' && digits.indexOf(selected) === 0 && digits.length >= selected.length + 6;
+        applyNational();
+        var phone = document.getElementById('link-phone');
         return {
-            phone: raw,
-            dial: (international || already) ? '' : selected
+            phone: phone ? nationalDigits(phone.value, selected) : '',
+            dial: selected
         };
     }
 

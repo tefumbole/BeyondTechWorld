@@ -138,7 +138,7 @@ class MaiCustomerEntryTest extends TestCase
         $this->actingAs($user);
 
         $this->get('/whatsapp-mai/open')->assertRedirect('/whatsapp-mai/link');
-        $this->get('/whatsapp-mai/link')->assertOk()->assertSee('Link by code')->assertSee('Scan QR')->assertDontSee('link/otp');
+        $this->get('/whatsapp-mai/link')->assertOk()->assertSee('Signup')->assertSee('Get the code')->assertDontSee('Link by code')->assertDontSee('Scan QR')->assertDontSee('Open Whats MAI')->assertDontSee('link/otp');
         $this->post('/whatsapp-mai/link/otp')->assertRedirect('/whatsapp-mai/link');
         $this->post('/whatsapp-mai/link/otp/verify', ['code' => '123456'])->assertRedirect('/whatsapp-mai/link');
         $this->assertNotContains('POST /sessions/p237670000502/pair', $this->posted());
@@ -272,12 +272,15 @@ class MaiCustomerEntryTest extends TestCase
         $this->actingAs($user);
         $this->withHeader('User-Agent', $android)->get('/whatsapp-mai/link')
             ->assertOk()
+            ->assertSee('Signup')
             ->assertSee('Get the code')
-            ->assertSee('Scan QR');
+            ->assertDontSee('Scan QR')
+            ->assertDontSee('Link by code');
         $iphone = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1';
         $this->withHeader('User-Agent', $iphone)->get('/whatsapp-mai/link')
             ->assertOk()
-            ->assertSee('Scan QR');
+            ->assertSee('Signup')
+            ->assertDontSee('Scan QR');
     }
 
     public function test_an_android_inbox_opens_without_waiting_for_a_full_sync()

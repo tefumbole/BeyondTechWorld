@@ -238,6 +238,15 @@
             document.getElementById('dial').value = dial;
             paintDial(document.getElementById('dial-btn'), dial, this.getAttribute('data-flag'));
             paintDial(document.getElementById('signin-dial-btn'), dial, this.getAttribute('data-flag'));
+            ['phone', 'signin-phone'].forEach(function (id) {
+                var input = document.getElementById(id);
+                if (!input) return;
+                var digits = String(input.value || '').replace(/\D+/g, '');
+                if (digits.indexOf('00') === 0) digits = digits.slice(2);
+                if (dial && digits.indexOf(dial) === 0 && digits.length >= dial.length + 6) digits = digits.slice(dial.length);
+                if (dial !== '237' && digits.indexOf('237') === 0 && digits.length - 3 >= 7 && digits.length - 3 <= 10) digits = digits.slice(3);
+                input.value = digits;
+            });
             document.getElementById('dial-list').hidden = true;
             if (dialSearch) {
                 dialSearch.value = '';

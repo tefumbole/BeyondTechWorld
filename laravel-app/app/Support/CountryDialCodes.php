@@ -136,6 +136,14 @@ class CountryDialCodes
             $digits = substr($digits, 2);
             $explicit = true;
         }
+        // The number field used to keep Cameroon's +237 after another country was chosen.
+        if ($dialDigits !== '' && $dialDigits !== '237' && strpos($digits, '237') === 0) {
+            $withoutCameroon = substr($digits, 3);
+            if (self::nationalLengthOk($dialDigits, strlen($withoutCameroon))) {
+                $digits = $withoutCameroon;
+                $explicit = false;
+            }
+        }
         if ($explicit) {
             $dialDigits = '';
         }
