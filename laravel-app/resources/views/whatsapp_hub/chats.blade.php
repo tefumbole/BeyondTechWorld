@@ -657,8 +657,11 @@
         .chats-list { padding-bottom: calc(92px + env(safe-area-inset-bottom)); }
     }
     .chats-app.theme-black { background: #000; }
-    .chats-app.theme-black .inbox-bar { display: grid; grid-template-columns: auto 1fr auto; grid-template-areas: "more . tools" "title title title"; align-items: center; }
-    .chats-app.theme-black .inbox-bar > .inbox-icon { grid-area: more; }
+    .inbox-mark { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .inbox-version { font-size: 13px; font-weight: 700; letter-spacing: .01em; color: #667781; white-space: nowrap; }
+    .chats-app.theme-black .inbox-bar { display: grid; grid-template-columns: auto 1fr auto; grid-template-areas: "version . tools" "title title title"; align-items: center; }
+    .chats-app.theme-black .inbox-mark { grid-area: version; }
+    .chats-app.theme-black .inbox-version { color: #e9edef; font-size: 14px; font-weight: 600; }
     .chats-app.theme-black .inbox-tools { grid-area: tools; }
     .chats-app.theme-black .inbox-brand { grid-area: title; padding: 2px 4px 8px; }
     .chats-app.theme-black .inbox-brand h1 { display: none; }
@@ -820,9 +823,12 @@ try {
             $ownerName = trim((string) optional(Auth::user())->name);
         @endphp
         <header class="inbox-bar">
-            <button type="button" class="inbox-icon" id="moreOpen" aria-label="More" aria-expanded="false" aria-controls="moreMenu">
-                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="6" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="18" cy="12" r="1.7"/></svg>
-            </button>
+            <div class="inbox-mark">
+                <span class="inbox-version">BCL V.{{ \App\Support\AppVersion::label() }}</span>
+                <button type="button" class="inbox-icon" id="moreOpen" aria-label="More" aria-expanded="false" aria-controls="moreMenu">
+                    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="6" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="18" cy="12" r="1.7"/></svg>
+                </button>
+            </div>
             <div class="inbox-brand">
                 <h1>{{ $pane === 'updates' ? 'Updates' : ((!empty($personalHub) && $ownerName !== '') ? $ownerName : 'Whats MAI') }}</h1>
                 <p class="inbox-screen">{{ $pane === 'updates' ? 'Updates' : ($pane === 'calls' ? 'Calls' : (in_array($pane, ['schedules', 'schedule', 'schedule-message', 'scheduled'], true) ? 'Schedule' : ($pane === 'announcements' ? 'Announcements' : 'Chats'))) }}</p>
