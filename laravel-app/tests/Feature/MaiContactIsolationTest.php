@@ -1040,7 +1040,7 @@ class MaiContactIsolationTest extends TestCase
         ]], 1);
         $this->assertSame(0, (int) $ada->fresh()->history_ready);
         $this->assertSame('syncing', $sync->view($ada->fresh())['state']);
-        $this->assertSame('Connected · Syncing contacts and chats', $sync->view($ada->fresh())['text']);
+        $this->assertSame('Connected · Syncing contacts', $sync->view($ada->fresh())['text']);
         $this->assertNull($sync->view($ada->fresh())['percent']);
 
         $sync->ingest($ada, [[

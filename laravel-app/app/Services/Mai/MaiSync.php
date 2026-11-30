@@ -182,7 +182,7 @@ class MaiSync
 
         return [
             'state' => 'syncing',
-            'text' => 'Connected · Syncing contacts and chats',
+            'text' => 'Connected · Syncing contacts',
             'detail' => $this->progressLine($counts),
             'percent' => $percent,
             'bar' => $percent,

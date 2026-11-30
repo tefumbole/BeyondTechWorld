@@ -959,8 +959,8 @@ try {
             @if($liveNote)<div class="chat-note" id="chatNote">{{ $liveNote }}</div>@endif
             <div class="chat-live" id="chatLive">Could not refresh. <button type="button" id="chatRetry">Retry</button></div>
             <div class="chats-stream" id="chatStream">
-                @if(!empty($hasEarlier) && $messages->first())
-                    <button type="button" class="load-earlier" id="loadEarlier" data-before="{{ $messages->first()->id }}">Earlier messages</button>
+                @if(!empty($personalHub) || (!empty($hasEarlier) && $messages->first()))
+                    <button type="button" class="load-earlier" id="loadEarlier" data-before="{{ $messages->first() ? $messages->first()->id : 0 }}">{{ !empty($personalHub) ? 'Read old chats' : 'Earlier messages' }}</button>
                 @endif
                 @php $prevDay = null; @endphp
                 @forelse($messages as $message)
@@ -2009,6 +2009,7 @@ window.addEventListener('pageshow', function (event) {
         });
     });
     var chatPage = @json(route('whatsapp.chats'));
+    var ownChats = {{ !empty($personalHub) ? 'true' : 'false' }};
     window.maiApp = @json(\App\Support\AppVersion::label());
     try {
         var chatUrl = new URL(chatPage, window.location.href);
@@ -2294,8 +2295,9 @@ window.addEventListener('pageshow', function (event) {
         var stream = document.getElementById('chatStream');
         if (!stream) return;
         var html = '';
-        if (data.has_earlier && data.messages && data.messages.length) {
-            html += '<button type="button" class="load-earlier" id="loadEarlier" data-before="' + data.messages[0].id + '">Earlier messages</button>';
+        if (ownChats || (data.has_earlier && data.messages && data.messages.length)) {
+            var beforeId = (data.messages && data.messages.length) ? data.messages[0].id : 0;
+            html += '<button type="button" class="load-earlier" id="loadEarlier" data-before="' + beforeId + '">' + (ownChats ? 'Read old chats' : 'Earlier messages') + '</button>';
         }
         var previous = '';
         (data.messages || []).forEach(function (message) {
@@ -2312,8 +2314,7 @@ window.addEventListener('pageshow', function (event) {
         var earlier = document.getElementById('loadEarlier');
         if (earlier) {
             earlier.addEventListener('click', function () {
-                var before = earlier.getAttribute('data-before');
-                if (before) poll('&before=' + before);
+                poll(olderQuery(earlier));
             });
         }
     }
@@ -2741,8 +2742,8 @@ window.addEventListener('pageshow', function (event) {
                             button.disabled = true;
                             setTimeout(function () {
                                 button.disabled = false;
-                                button.textContent = 'Earlier messages';
-                                poll('&before=' + button.getAttribute('data-before'));
+                                button.textContent = ownChats ? 'Read old chats' : 'Earlier messages';
+                                poll(olderQuery(button));
                             }, 2000);
                         } else if (data.history === 'failed') {
                             button.textContent = 'WhatsApp did not return older messages. Try again.';
@@ -2791,11 +2792,15 @@ window.addEventListener('pageshow', function (event) {
             })
             .then(function () { polling = false; });
     }
+    function olderQuery(button) {
+        var before = button ? button.getAttribute('data-before') : '';
+        if (before && before !== '0') return '&before=' + before;
+        return '&history=1';
+    }
     var earlier = document.getElementById('loadEarlier');
     if (earlier) {
         earlier.addEventListener('click', function () {
-            var before = earlier.getAttribute('data-before');
-            if (before) poll('&before=' + before);
+            poll(olderQuery(earlier));
         });
     }
     if (liveReady()) setInterval(poll, 400);

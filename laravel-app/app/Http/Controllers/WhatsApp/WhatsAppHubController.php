@@ -668,7 +668,7 @@ class WhatsAppHubController extends Controller
         $before = (int) $request->get('before');
         $payload = ['items' => [], 'messages' => [], 'ticks' => [], 'earlier' => [], 'has_earlier' => false, 'typing' => '', 'csrf' => csrf_token()];
 
-        if ($chatId > 0 && $before > 0) {
+        if ($chatId > 0 && ($before > 0 || $request->get('history') === '1')) {
             $older = WhatsAppMessage::visible()->where('conversation_id', $chatId)
                 ->where('id', '<', $before)
                 ->orderByDesc('id')

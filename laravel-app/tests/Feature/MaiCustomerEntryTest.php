@@ -397,7 +397,8 @@ class MaiCustomerEntryTest extends TestCase
 
         $page = $this->withHeader('User-Agent', $android)->get('/whatsapp-mai/inbox');
         $page->assertOk();
-        $page->assertSee('Connected · Syncing contacts and chats');
+        $page->assertSee('Connected · Syncing contacts');
+        $page->assertSee('Read old chats');
         $page->assertDontSee('Initial sync complete');
         $this->assertNotContains('GET /sessions/p237670000511/chats', $this->calls);
         $this->assertContains('GET /sessions/p237670000511/events?after=0', $this->calls);

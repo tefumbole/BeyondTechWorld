@@ -771,7 +771,17 @@ function pullAddressBook(entry, sock, dir) {
     } catch (e) {}
   }
   sock.resyncAppState(['critical_unblock_low', 'regular_low', 'regular'], first)
-    .then(() => { try { fs.writeFileSync(mark, String(Date.now())) } catch (e) {} })
+    .then(() => {
+      try { fs.writeFileSync(mark, String(Date.now())) } catch (e) {}
+      note(entry, {
+        kind: 'history',
+        phase: 'contacts',
+        ready: true,
+        progress: 100,
+        contacts: contactRows(entry).length,
+        chats: chatRows(entry).length,
+      })
+    })
     .catch(() => { entry.bookAsked = false })
 }
 
@@ -966,7 +976,7 @@ async function startSocketNow(id, expected) {
     entry.historyAsked = false
     entry.syncNoted = false
   }
-  entry.allowHistory = !!entry.allowHistory || fs.existsSync(path.join(dir, 'history.go'))
+  entry.allowHistory = false
   if (!entry.historyQueue) {
     try { entry.historyQueue = JSON.parse(fs.readFileSync(path.join(dir, 'history-queue.json'), 'utf8')) } catch (e) { entry.historyQueue = [] }
   }
@@ -1001,7 +1011,7 @@ async function startSocketNow(id, expected) {
     browser: Browsers.ubuntu('Chrome'),
     qrTimeout: 60000,
     syncFullHistory: false,
-    shouldSyncHistoryMessage: () => !!entry.allowHistory,
+    shouldSyncHistoryMessage: (msg) => !!entry.historyAsk && Number(msg && msg.syncType) === 6,
     markOnlineOnConnect: false,
     getMessage: async (key) => {
       const id = key && key.id ? String(key.id) : ''
@@ -1719,20 +1729,12 @@ const server = http.createServer((req, res) => {
         send(res, 200, { ok: false })
         return
       }
-      if (historyIsComplete(sessionDir(id))) {
-        send(res, 200, { ok: false, done: true })
-        return
-      }
-      entry.allowHistory = true
-      try { fs.writeFileSync(path.join(sessionDir(id), 'history.go'), String(Date.now())) } catch (e) {}
-      drainHistory(entry).catch(() => note(entry, { kind: 'history', phase: 'failed' }))
+      entry.allowHistory = false
       entry.bookAsked = false
-      entry.historyAsked = false
       try { fs.unlinkSync(path.join(sessionDir(id), 'address-book.v5')) } catch (e) {}
-      entry.sock.resyncAppState(['critical_block', 'critical_unblock_low', 'regular_high', 'regular_low', 'regular'], true)
-        .then(() => note(entry, { kind: 'history', phase: 'retry' }))
-        .catch(() => note(entry, { kind: 'history', phase: 'failed' }))
-      send(res, 200, { ok: true })
+      note(entry, { kind: 'history', phase: 'started' })
+      pullAddressBook(entry, entry.sock, sessionDir(id))
+      send(res, 200, { ok: true, scope: 'contacts' })
       return
     }
     if (req.method === 'POST' && parts[2] === 'history') {
