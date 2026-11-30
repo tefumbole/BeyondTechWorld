@@ -18,10 +18,13 @@ class MaiDashboardQuery
 
         return [
             'registered' => count($registered),
+            'users' => (int) MaiSession::query()->distinct()->count('user_id'),
+            'active' => (int) MaiSession::where('status', 'CONNECTED')->distinct()->count('user_id'),
             'signed_in' => count($signedIn),
             'paid' => $this->subscriptionCount('ACTIVE'),
             'trials' => $this->subscriptionCount('TRIALING'),
             'connected' => MaiSession::where('status', 'CONNECTED')->count(),
+            'waiting' => MaiSession::whereIn('status', ['PENDING', 'AWAITING_QR'])->count(),
             'signed_in_without_plan' => count($idle),
         ];
     }
@@ -74,16 +77,20 @@ class MaiDashboardQuery
         $account['sessions'] = [];
         foreach ($sessions as $session) {
             $state = MaiEntitlement::summary($session);
+            $line = $this->sessionLine($session);
             $account['sessions'][] = [
                 'name' => $session->display_name ?: ('WhatsApp '.$session->expected_phone),
-                'public_id' => $session->public_id,
-                'phone' => $session->phone_number ?: $session->expected_phone,
+                'id' => $line['id'],
+                'public_id' => $line['public_id'],
+                'worker' => $line['worker'],
+                'token' => $line['token'],
+                'phone' => $line['phone'],
                 'owner' => $user->name,
                 'provider' => $session->provider,
                 'connection' => $state['connection'],
                 'subscription' => $state['subscription'],
                 'api_sending' => $state['api_sending'],
-                'activity' => $session->updated_at ? $session->updated_at->toDateTimeString() : '',
+                'activity' => $line['activity'],
             ];
         }
         $account['tokens'] = $this->tokens($user->id);
@@ -111,6 +118,7 @@ class MaiDashboardQuery
             'sessions' => $sessions->count(),
             'session_limit' => config('cloud.mai_customer.session_limit'),
             'connected' => $sessions->where('status', 'CONNECTED')->count(),
+            'devices' => $this->sessionLines($sessions),
         ];
     }
 
@@ -144,6 +152,34 @@ class MaiDashboardQuery
         $expires = ! empty($subscription->current_period_end) ? (string) $subscription->current_period_end : (string) $subscription->trial_ends_at;
 
         return ['name' => $name, 'status' => (string) $subscription->status, 'expires' => $expires];
+    }
+
+    protected function sessionLines($sessions)
+    {
+        $lines = [];
+        foreach ($sessions as $session) {
+            $lines[] = $this->sessionLine($session);
+        }
+
+        return $lines;
+    }
+
+    protected function sessionLine($session)
+    {
+        $token = '';
+        if (Schema::hasColumn('mai_sessions', 'api_key')) {
+            $token = (string) $session->api_key;
+        }
+
+        return [
+            'id' => (int) $session->id,
+            'public_id' => (string) $session->public_id,
+            'worker' => (string) $session->worker_session_id,
+            'token' => $token,
+            'status' => (string) $session->status,
+            'phone' => (string) ($session->phone_number ?: $session->expected_phone),
+            'activity' => $session->updated_at ? $session->updated_at->toDateTimeString() : '',
+        ];
     }
 
     protected function tokens($userId)

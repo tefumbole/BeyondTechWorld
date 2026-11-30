@@ -27,15 +27,19 @@
 </head>
 <body>
 <main>
-    <p class="label">WHATS MAI</p>
+    <p class="label">ADMIN · WHATS MAI</p>
     <h1>Operator dashboard</h1>
+    <p><a href="{{ url('/admin') }}">Back to admin</a></p>
     @if(session('message'))<p class="note">{{ session('message') }}</p>@endif
     <section class="totals">
-        <div class="card"><div class="label">Registered</div><div class="num">{{ $summary['registered'] }}</div></div>
+        <div class="card"><div class="label">Users</div><div class="num">{{ $summary['users'] }}</div></div>
+        <div class="card"><div class="label">Active now</div><div class="num">{{ $summary['active'] }}</div></div>
+        <div class="card"><div class="label">Connected phones</div><div class="num">{{ $summary['connected'] }}</div></div>
+        <div class="card"><div class="label">Waiting to link</div><div class="num">{{ $summary['waiting'] }}</div></div>
         <div class="card"><div class="label">Signed in</div><div class="num">{{ $summary['signed_in'] }}</div></div>
+        <div class="card"><div class="label">Registered</div><div class="num">{{ $summary['registered'] }}</div></div>
         <div class="card"><div class="label">Paid</div><div class="num">{{ $summary['paid'] }}</div></div>
         <div class="card"><div class="label">Trials</div><div class="num">{{ $summary['trials'] }}</div></div>
-        <div class="card"><div class="label">Connected</div><div class="num">{{ $summary['connected'] }}</div></div>
         <div class="card"><div class="label">Signed in, no plan</div><div class="num">{{ $summary['signed_in_without_plan'] }}</div></div>
     </section>
     <form class="filters" method="GET" action="{{ route('whatsapp.mai.dashboard') }}">
@@ -49,20 +53,34 @@
     </form>
     <div class="card">
         <table>
-            <thead><tr><th>Account</th><th>Last sign-in</th><th>Plan</th><th>Status</th><th>Expires</th><th>Sessions</th><th></th></tr></thead>
+            <thead><tr><th>Person</th><th>Phone</th><th>Session ID</th><th>Worker session</th><th>Token</th><th>Status</th><th>Plan</th><th></th></tr></thead>
             <tbody>
             @forelse($list['rows'] as $row)
+                @if(empty($row['devices']))
                 <tr>
                     <td>{{ $row['name'] }}<br>{{ $row['email'] }}</td>
-                    <td>{{ $row['signed_in_at'] ?: '—' }}</td>
-                    <td>{{ $row['plan'] }}</td>
+                    <td>{{ $row['phone'] ?: '—' }}</td>
+                    <td colspan="3">No session yet</td>
                     <td><span class="badge">{{ $row['plan_status'] }}</span></td>
-                    <td>{{ $row['expires'] ?: '—' }}</td>
-                    <td>{{ $row['connected'] }}/{{ $row['sessions'] }}@if($row['session_limit']) of {{ $row['session_limit'] }}@endif</td>
+                    <td>{{ $row['plan'] }}</td>
                     <td><a href="{{ route('whatsapp.mai.dashboard', ['account' => $row['id'], 'q' => $q, 'filter' => $filter]) }}">Manage</a></td>
                 </tr>
+                @else
+                    @foreach($row['devices'] as $device)
+                    <tr>
+                        <td>{{ $row['name'] }}<br>{{ $row['email'] }}</td>
+                        <td>{{ $device['phone'] ?: ($row['phone'] ?: '—') }}</td>
+                        <td>{{ $device['id'] }}<br><code>{{ $device['public_id'] }}</code></td>
+                        <td><code>{{ $device['worker'] }}</code></td>
+                        <td><code style="word-break:break-all">{{ $device['token'] !== '' ? $device['token'] : 'Not issued' }}</code></td>
+                        <td><span class="badge {{ $device['status'] === 'CONNECTED' ? 'is-on' : 'is-off' }}">{{ $device['status'] }}</span></td>
+                        <td>{{ $row['plan'] }}<br>{{ $row['plan_status'] }}</td>
+                        <td><a href="{{ route('whatsapp.mai.dashboard', ['account' => $row['id'], 'q' => $q, 'filter' => $filter]) }}">Manage</a></td>
+                    </tr>
+                    @endforeach
+                @endif
             @empty
-                <tr><td colspan="7">No Whats MAI accounts match.</td></tr>
+                <tr><td colspan="8">No Whats MAI accounts match.</td></tr>
             @endforelse
             </tbody>
         </table>
@@ -76,7 +94,9 @@
             @foreach($account['sessions'] as $session)
                 <article class="card">
                     <strong>{{ $session['name'] }}</strong>
-                    <p>Session ID {{ $session['public_id'] }}</p>
+                    <p>Session ID {{ $session['id'] }} · {{ $session['public_id'] }}</p>
+                    <p>Worker session {{ $session['worker'] }}</p>
+                    <p>Token <code style="word-break:break-all">{{ $session['token'] !== '' ? $session['token'] : 'Not issued' }}</code></p>
                     <p>Phone {{ $session['phone'] }} · Owner {{ $session['owner'] }} · {{ $session['provider'] }}</p>
                     <p>
                         <span class="badge {{ $session['connection'] === 'CONNECTED' ? 'is-on' : 'is-off' }}">{{ $session['connection'] }}</span>

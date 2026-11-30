@@ -1059,6 +1059,7 @@
                             }
                         @endphp
                         @if(Auth::check() && in_array((int) Auth::user()->role_id, [1, 2], true))
+                            <li id="mai-dashboard-menu" data-nav-key="mai-dashboard"><a href="{{ route('whatsapp.mai.dashboard') }}"><i class="dripicons-meter"></i><span>MAI</span></a></li>
                             <li id="mai-voice-menu" data-nav-key="mai"><a href="{{ route('mai.voice') }}"><i class="fa fa-phone"></i><span>MAI Voice</span></a></li>
                         @endif
                         @if($whatsapp_module_active && Auth::check() && (int) Auth::user()->role_id === 1)

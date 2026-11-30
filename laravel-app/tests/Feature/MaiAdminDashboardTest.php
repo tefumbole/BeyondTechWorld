@@ -90,6 +90,11 @@ class MaiAdminDashboardTest extends TestCase
         $page = $this->get('/admin/whatsapp/mai');
         $page->assertOk();
         $page->assertSee('Operator dashboard');
+        $page->assertSee('Active now');
+        $page->assertSee('Users');
+        $linked = MaiSession::where('user_id', $paid->id)->first();
+        $page->assertSee($linked->public_id);
+        $page->assertSee($linked->worker_session_id);
         $page->assertSee('idle@example.test');
         $page->assertSee('trial@example.test');
         $page->assertSee('TRIALING');
