@@ -145,7 +145,7 @@ class MaiSignupTest extends TestCase
         $this->assertAuthenticated();
     }
 
-    public function test_a_beyond_account_cannot_be_replaced_from_mai_signup()
+    public function test_an_admin_can_open_mai_without_losing_the_role()
     {
         $admin = User::create([
             'name' => 'Admin',
@@ -155,11 +155,13 @@ class MaiSignupTest extends TestCase
             'role_id' => 1,
             'is_active' => 1,
         ]);
-        $this->postJson('/whatsapp-mai/signup/code', [
+        $sent = $this->postJson('/whatsapp-mai/signup/code', [
             'phone' => '670000901',
             'dial' => '237',
             'channel' => 'whatsapp',
-        ])->assertStatus(422);
+        ]);
+        $sent->assertOk()->assertJsonPath('exists', true);
+        $this->assertSame(4, strlen($sent->json('testing_code')));
         $admin = $admin->fresh();
         $this->assertSame(1, (int) $admin->role_id);
         $this->assertTrue(Hash::check('keep-me', $admin->password));
@@ -167,8 +169,10 @@ class MaiSignupTest extends TestCase
             'phone' => '670000901',
             'dial' => '237',
             'password' => 'keep-me',
-        ])->assertStatus(422);
-        $this->assertGuest();
+        ])->assertOk();
+        $this->assertAuthenticated();
+        $this->assertSame(1, (int) $admin->fresh()->role_id);
+        $this->assertTrue(Hash::check('keep-me', $admin->fresh()->password));
     }
 
     public function test_an_existing_beyond_number_receives_whatsapp_without_losing_its_role()

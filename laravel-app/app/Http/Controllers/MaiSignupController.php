@@ -179,8 +179,8 @@ class MaiSignupController extends Controller
     }
 
     /**
-     * Admin, owner, and the business line stay on the Beyond sign-in.
-     * Every other existing number can still receive a Whats MAI code.
+     * The business WhatsApp line stays on the staff inbox.
+     * An admin or owner can still open Whats MAI with the same number and keep that role.
      */
     protected function protectedAccount($user)
     {
@@ -188,7 +188,7 @@ class MaiSignupController extends Controller
             return false;
         }
 
-        return in_array((int) $user->role_id, [1, 2], true) || MaiBusinessLine::is($user->phone);
+        return MaiBusinessLine::is($user->phone);
     }
 
     protected function maiPerson($user)
