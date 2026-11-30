@@ -337,6 +337,10 @@
                 fail('code-error', (json && json.message) || 'That code does not match.');
                 return;
             }
+            if (json && json.redirect) {
+                window.location = json.redirect;
+                return;
+            }
             fail('code-error', '');
             show('step-password');
             document.getElementById('password').focus();

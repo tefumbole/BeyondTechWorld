@@ -169,4 +169,42 @@ class MaiSignupTest extends TestCase
         ])->assertStatus(422);
         $this->assertGuest();
     }
+
+    public function test_an_existing_beyond_number_receives_sms_without_losing_its_role()
+    {
+        $user = User::create([
+            'name' => 'Manager',
+            'email' => 'manager-mai@demo.test',
+            'password' => Hash::make('keep-me'),
+            'phone' => '237670778788',
+            'role_id' => 19,
+            'is_active' => 1,
+        ]);
+        DB::table('cloud_tenant_memberships')->insert([
+            'user_id' => $user->id,
+            'status' => 'ACTIVE',
+            'is_owner' => 0,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $sent = $this->postJson('/whatsapp-mai/signup/code', [
+            'phone' => '670778788',
+            'dial' => '237',
+            'channel' => 'sms',
+        ]);
+        $sent->assertOk()->assertJsonPath('channel', 'sms')->assertJsonPath('exists', true);
+
+        $this->postJson('/whatsapp-mai/signup/verify', [
+            'phone' => '670778788',
+            'dial' => '237',
+            'code' => $sent->json('testing_code'),
+        ])->assertOk()->assertJsonPath('redirect', route('whatsapp.mai.link'));
+
+        $this->assertAuthenticatedAs($user);
+        $fresh = $user->fresh();
+        $this->assertSame(19, (int) $fresh->role_id);
+        $this->assertTrue(Hash::check('keep-me', $fresh->password));
+        $this->assertNull(session('whatsapp_chats_only'));
+    }
 }

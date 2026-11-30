@@ -76,8 +76,9 @@ class CloudSignupOtp
     protected function deliverSms($phone, $code)
     {
         $text = "Whats MAI code: ".\App\Support\MemorableOtp::display($code)."\nIt expires in 10 minutes. Do not share this code.";
+        $to = \App\Support\WhatsAppPhone::display($phone);
 
-        return app(\App\Services\Messaging\NotificationRouter::class)->sendSms($phone, $text, 'Beyond Ltd');
+        return app(\App\Services\Messaging\NotificationRouter::class)->sendSms($to !== '' ? $to : $phone, $text);
     }
 
     public function verify($phone, $code, $once = false)

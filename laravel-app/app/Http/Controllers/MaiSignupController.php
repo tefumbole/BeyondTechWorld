@@ -39,7 +39,7 @@ class MaiSignupController extends Controller
             return $this->fail('Use your personal WhatsApp number.');
         }
         $existing = app(CloudOnboardingService::class)->accountForPhone($phone);
-        if ($existing && ! $this->maiPerson($existing)) {
+        if ($this->protectedAccount($existing)) {
             return $this->fail('This number uses the Beyond sign-in.');
         }
         try {
@@ -63,6 +63,16 @@ class MaiSignupController extends Controller
         } catch (\Exception $e) {
             return $this->fail($e->getMessage());
         }
+        $existing = app(CloudOnboardingService::class)->accountForPhone($phone);
+        if ($existing && ! $this->maiPerson($existing) && ! $this->protectedAccount($existing)) {
+            $this->enter($request, $existing, true);
+
+            return response()->json([
+                'verified' => true,
+                'phone' => $phone,
+                'redirect' => route('whatsapp.mai.link'),
+            ]);
+        }
 
         return response()->json(['verified' => true, 'phone' => $phone]);
     }
@@ -82,8 +92,13 @@ class MaiSignupController extends Controller
         ]);
         $name = trim($data['full_name']);
         $existing = app(CloudOnboardingService::class)->accountForPhone($phone);
-        if ($existing && ! $this->maiPerson($existing)) {
+        if ($this->protectedAccount($existing)) {
             return $this->fail('This number already belongs to a Beyond account.');
+        }
+        if ($existing && ! $this->maiPerson($existing)) {
+            $this->enter($request, $existing, true);
+
+            return response()->json(['ready' => true, 'csrf' => csrf_token(), 'redirect' => route('whatsapp.mai.link')]);
         }
         $user = $existing ?: app(CloudOnboardingService::class)->ensurePerson($phone, $name);
         if (! $this->maiPerson($user)) {
@@ -109,21 +124,37 @@ class MaiSignupController extends Controller
         if (! $user || $password === '' || ! Hash::check($password, (string) $user->password)) {
             return $this->fail('That phone and password do not match.');
         }
-        if (! $this->maiPerson($user)) {
+        if ($this->protectedAccount($user)) {
             return $this->fail('This number uses the Beyond sign-in.');
         }
-        $this->enter($request, $user);
+        $this->enter($request, $user, ! $this->maiPerson($user));
 
         return response()->json(['redirect' => route('whatsapp.mai.home')]);
     }
 
-    protected function enter(Request $request, $user)
+    protected function enter(Request $request, $user, $keepRole = false)
     {
         Auth::login($user);
         $request->session()->regenerate();
+        if ($keepRole) {
+            return;
+        }
         $access = app(WhatsAppChatAccess::class);
         $access->grant($user->fresh() ?: $user);
         $access->rememberSession();
+    }
+
+    /**
+     * Admin, owner, and the business line stay on the Beyond sign-in.
+     * Every other existing number can still receive a Whats MAI code.
+     */
+    protected function protectedAccount($user)
+    {
+        if (! $user) {
+            return false;
+        }
+
+        return in_array((int) $user->role_id, [1, 2], true) || MaiBusinessLine::is($user->phone);
     }
 
     protected function maiPerson($user)
