@@ -529,6 +529,7 @@ Route::get('/whatsapp-mai', 'CloudPortalController@whatsappMai')->name('whatsapp
 Route::post('/whatsapp-mai/signup/code', 'MaiSignupController@code')->middleware('throttle:30,10')->name('whatsapp.mai.signup.code');
 Route::post('/whatsapp-mai/signup/verify', 'MaiSignupController@verify')->middleware('throttle:30,10')->name('whatsapp.mai.signup.verify');
 Route::post('/whatsapp-mai/signup/account', 'MaiSignupController@account')->middleware('throttle:30,10')->name('whatsapp.mai.signup.account');
+Route::post('/whatsapp-mai/signup/keep', 'MaiSignupController@keep')->middleware('throttle:30,10')->name('whatsapp.mai.signup.keep');
 Route::post('/whatsapp-mai/login', 'MaiSignupController@login')->middleware('throttle:30,10')->name('whatsapp.mai.password');
 Route::post('/whatsapp-mai/password/reset', 'MaiSignupController@reset')->middleware('throttle:30,10')->name('whatsapp.mai.password.reset');
 Route::get('/whatsapp-mai/open', 'CloudPortalController@whatsappMaiOpen')->name('whatsapp.mai.open');

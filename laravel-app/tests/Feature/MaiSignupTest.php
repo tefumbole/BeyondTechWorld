@@ -173,6 +173,42 @@ class MaiSignupTest extends TestCase
         $this->assertAuthenticated();
         $this->assertSame(1, (int) $admin->fresh()->role_id);
         $this->assertTrue(Hash::check('keep-me', $admin->fresh()->password));
+        $this->assertNull(session('whatsapp_chats_only'));
+    }
+
+    public function test_an_owner_keeps_the_beyond_role_when_opening_mai()
+    {
+        $this->get('/whatsapp-mai')->assertOk()->assertSee('/whatsapp-mai/signup/keep', false)->assertSee('Your Beyond role stays.');
+        $owner = User::create([
+            'name' => 'Nasrah',
+            'email' => 'owner-mai@demo.test',
+            'password' => Hash::make('beyond-pass'),
+            'phone' => '250782024793',
+            'role_id' => 2,
+            'is_active' => 1,
+        ]);
+        $sent = $this->postJson('/whatsapp-mai/signup/code', [
+            'phone' => '782024793',
+            'dial' => '250',
+        ]);
+        $sent->assertOk()->assertJsonPath('exists', true)->assertJsonPath('beyond', true);
+        $this->postJson('/whatsapp-mai/signup/verify', [
+            'phone' => '782024793',
+            'dial' => '250',
+            'code' => $sent->json('testing_code'),
+        ])->assertOk();
+        $kept = $this->postJson('/whatsapp-mai/signup/keep', [
+            'phone' => '782024793',
+            'dial' => '250',
+        ]);
+        $kept->assertOk()->assertJsonPath('kept', true);
+        $this->assertNotEmpty($kept->json('csrf'));
+        $this->assertAuthenticated();
+        $fresh = $owner->fresh();
+        $this->assertSame('Nasrah', $fresh->name);
+        $this->assertSame(2, (int) $fresh->role_id);
+        $this->assertTrue(Hash::check('beyond-pass', $fresh->password));
+        $this->assertNull(session('whatsapp_chats_only'));
     }
 
     public function test_an_existing_beyond_number_receives_whatsapp_without_losing_its_role()

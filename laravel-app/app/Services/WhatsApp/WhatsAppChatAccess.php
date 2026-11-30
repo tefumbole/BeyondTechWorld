@@ -19,6 +19,9 @@ class WhatsAppChatAccess
         if (in_array((int) $user->role_id, [1, 2], true)) {
             return $user;
         }
+        if ((int) $user->role_id !== 5 && ! $this->holds($user)) {
+            return $user;
+        }
         if (! Schema::hasTable('roles') || ! Schema::hasTable('permissions') || ! Schema::hasTable('role_has_permissions')) {
             return $user;
         }

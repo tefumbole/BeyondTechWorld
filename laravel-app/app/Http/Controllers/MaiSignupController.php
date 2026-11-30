@@ -53,6 +53,9 @@ class MaiSignupController extends Controller
             return $this->fail($e->getMessage());
         }
         $body = ['sent' => true, 'channel' => $channel, 'exists' => (bool) $existing];
+        if ($existing && ! $this->maiPerson($existing)) {
+            $body['beyond'] = true;
+        }
         if (app()->environment('testing')) {
             $body['testing_code'] = $code;
         }
@@ -81,23 +84,18 @@ class MaiSignupController extends Controller
         if (MaiBusinessLine::is($phone)) {
             return $this->fail('Use your personal WhatsApp number.');
         }
-        $data = $request->validate([
-            'password' => 'required|string|max:191|confirmed',
-            'full_name' => 'required|string|max:120',
-        ]);
-        $name = trim($data['full_name']);
         $existing = app(CloudOnboardingService::class)->accountForPhone($phone);
         if ($this->protectedAccount($existing)) {
             return $this->fail('This number already belongs to a Beyond account.');
         }
         if ($existing && ! $this->maiPerson($existing)) {
-            $existing->name = $name;
-            $existing->password = Hash::make($data['password']);
-            $existing->save();
-            $this->enter($request, $existing, true);
-
-            return response()->json(['ready' => true, 'csrf' => csrf_token()]);
+            return $this->openBeyond($request, $existing);
         }
+        $data = $request->validate([
+            'password' => 'required|string|max:191|confirmed',
+            'full_name' => 'required|string|max:120',
+        ]);
+        $name = trim($data['full_name']);
         $user = $existing ?: app(CloudOnboardingService::class)->ensurePerson($phone, $name);
         if (! $this->maiPerson($user)) {
             return $this->fail('This number already belongs to a Beyond account.');
@@ -112,6 +110,26 @@ class MaiSignupController extends Controller
         $this->enter($request, $user);
 
         return response()->json(['ready' => true, 'csrf' => csrf_token()]);
+    }
+
+    /**
+     * An existing Beyond role opens Whats MAI without becoming a MAI-only account.
+     */
+    public function keep(Request $request)
+    {
+        $phone = $this->phone($request);
+        if (! app(CloudSignupOtp::class)->matches($phone)) {
+            return $this->fail('Confirm the code sent to this phone first.');
+        }
+        $user = app(CloudOnboardingService::class)->accountForPhone($phone);
+        if (! $user || $this->maiPerson($user)) {
+            return $this->fail('Create a Whats MAI password for this number.');
+        }
+        if ($this->protectedAccount($user)) {
+            return $this->fail('Use your personal WhatsApp number.');
+        }
+
+        return $this->openBeyond($request, $user);
     }
 
     public function login(Request $request)
@@ -166,6 +184,13 @@ class MaiSignupController extends Controller
         ]);
     }
 
+    protected function openBeyond(Request $request, $user)
+    {
+        $this->enter($request, $user, true);
+
+        return response()->json(['ready' => true, 'kept' => true, 'csrf' => csrf_token()]);
+    }
+
     protected function enter(Request $request, $user, $keepRole = false)
     {
         Auth::login($user);
@@ -180,7 +205,7 @@ class MaiSignupController extends Controller
 
     /**
      * The business WhatsApp line stays on the staff inbox.
-     * An admin or owner can still open Whats MAI with the same number and keep that role.
+     * Any other Beyond role can open Whats MAI on that same number and keep the role.
      */
     protected function protectedAccount($user)
     {
