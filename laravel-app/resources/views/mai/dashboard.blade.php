@@ -23,6 +23,13 @@
         button { background: #D4AF37; color: #072f6b; font-weight: 700; cursor: pointer; }
         .filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0; }
         .note { background: rgba(212,175,55,.16); border-radius: 12px; padding: 10px 12px; }
+        .bars { display: grid; gap: 8px; margin: 16px 0; }
+        .bar { display: grid; grid-template-columns: 140px 1fr 40px; gap: 8px; align-items: center; }
+        .bar i { display: block; height: 14px; background: rgba(255,255,255,.12); border-radius: 999px; overflow: hidden; }
+        .bar i span { display: block; height: 100%; background: #D4AF37; border-radius: 999px; }
+        .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; }
+        .tabs a { border: 1px solid #D4AF37; border-radius: 999px; padding: 6px 12px; text-decoration: none; color: #F5D76E; }
+        .tabs a.is-on { background: #D4AF37; color: #072f6b; }
     </style>
 </head>
 <body>
@@ -31,6 +38,28 @@
     <h1>Operator dashboard</h1>
     <p><a href="{{ url('/admin') }}">Back to admin</a></p>
     @if(session('message'))<p class="note">{{ session('message') }}</p>@endif
+    @php
+        $bars = [
+            'Users' => (int) $summary['users'],
+            'Active now' => (int) $summary['active'],
+            'Connected phones' => (int) $summary['connected'],
+            'Waiting to link' => (int) $summary['waiting'],
+            'Signed in' => (int) $summary['signed_in'],
+            'Paid' => (int) $summary['paid'],
+            'Trials' => (int) $summary['trials'],
+        ];
+        $peak = max(1, max($bars));
+    @endphp
+    <section class="card bars">
+        @foreach($bars as $label => $count)
+            <div class="bar"><span>{{ $label }}</span><i><span style="width:{{ (int) round(($count / $peak) * 100) }}%"></span></i><strong>{{ $count }}</strong></div>
+        @endforeach
+    </section>
+    <nav class="tabs">
+        @foreach($list['rows'] as $row)
+            <a class="{{ $account && (int) $account['id'] === (int) $row['id'] ? 'is-on' : '' }}" href="{{ route('whatsapp.mai.dashboard', ['account' => $row['id'], 'q' => $q, 'filter' => $filter]) }}">{{ $row['name'] }}</a>
+        @endforeach
+    </nav>
     <section class="totals">
         <div class="card"><div class="label">Users</div><div class="num">{{ $summary['users'] }}</div></div>
         <div class="card"><div class="label">Active now</div><div class="num">{{ $summary['active'] }}</div></div>

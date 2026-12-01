@@ -55,8 +55,23 @@ class WhatsAppHubController extends Controller
         $stats = $this->query->commandCenter($range);
         $session = $this->provider->sessionStatus();
         $businessLine = $this->businessLine();
+        $maiSummary = ['users' => 0, 'active' => 0, 'connected' => 0, 'waiting' => 0, 'signed_in' => 0, 'paid' => 0, 'trials' => 0];
+        $maiPeople = [];
+        $maiPerson = null;
+        try {
+            if (Schema::hasTable('mai_sessions')) {
+                $maiQuery = app(\App\Services\Mai\MaiDashboardQuery::class);
+                $maiSummary = array_merge($maiSummary, $maiQuery->summary());
+                $maiPeople = $maiQuery->accounts('', 'all', 1, 80)['rows'];
+                if ($request->filled('mai')) {
+                    $maiPerson = $maiQuery->account((int) $request->query('mai'));
+                }
+            }
+        } catch (\Throwable $e) {
+            $maiPeople = [];
+        }
 
-        return view('whatsapp_hub.command_center', compact('range', 'stats', 'session', 'businessLine'));
+        return view('whatsapp_hub.command_center', compact('range', 'stats', 'session', 'businessLine', 'maiSummary', 'maiPeople', 'maiPerson'));
     }
 
     public function destroyConversations(Request $request)

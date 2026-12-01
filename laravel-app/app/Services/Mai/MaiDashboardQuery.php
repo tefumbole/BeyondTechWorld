@@ -29,7 +29,7 @@ class MaiDashboardQuery
         ];
     }
 
-    public function accounts($search, $filter, $page)
+    public function accounts($search, $filter, $page, $perPage = 20)
     {
         $ids = $this->registeredIds();
         if ($filter === 'signed_in') {
@@ -61,7 +61,8 @@ class MaiDashboardQuery
             $rows[] = $row;
         }
         $page = max(1, (int) $page);
-        $slice = array_slice($rows, ($page - 1) * 20, 20);
+        $perPage = max(1, (int) $perPage);
+        $slice = array_slice($rows, ($page - 1) * $perPage, $perPage);
 
         return ['rows' => $slice, 'total' => count($rows), 'page' => $page];
     }
