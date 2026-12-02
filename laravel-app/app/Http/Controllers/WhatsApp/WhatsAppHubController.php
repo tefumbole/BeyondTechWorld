@@ -3803,21 +3803,7 @@ class WhatsAppHubController extends Controller
         if (! $user) {
             return;
         }
-        $guard = Auth::guard('web');
-        if (request()->cookies->has($guard->getRecallerName()) || session('hub_remember_set')) {
-            return;
-        }
-        // login() migrates the session and rotates the CSRF token, so every
-        // other open chat tab then fails its next send with 419.
-        if (empty($user->getRememberToken())) {
-            $user->setRememberToken(\Illuminate\Support\Str::random(60));
-            $user->save();
-        }
-        cookie()->queue(cookie()->forever(
-            $guard->getRecallerName(),
-            $user->getAuthIdentifier().'|'.$user->getRememberToken().'|'.$user->getAuthPassword()
-        ));
-        session(['hub_remember_set' => 1]);
+        \App\Support\SiteSession::keep(request());
     }
 
     protected function denyUnless(array $names)

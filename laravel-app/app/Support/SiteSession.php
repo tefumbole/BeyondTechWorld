@@ -26,10 +26,52 @@ class SiteSession
             'session.domain' => '.beyondtechworld.com',
             'session.secure' => true,
             'session.same_site' => 'lax',
+            'session.expire_on_close' => false,
             'session.lifetime' => $lifetime,
         ]);
+        if (app()->bound('cookie')) {
+            app('cookie')->setDefaultPathAndDomain('/', '.beyondtechworld.com', true, 'lax');
+        }
 
         return true;
+    }
+
+    /**
+     * A closed phone drops the short session cookie.
+     * The remember cookie signs the same person back in.
+     */
+    public static function keep($request, $response = null)
+    {
+        if (! \Illuminate\Support\Facades\Auth::guard('web')->check()) {
+            return;
+        }
+        $guard = \Illuminate\Support\Facades\Auth::guard('web');
+        $user = $guard->user();
+        if (! $user || $request->cookies->has($guard->getRecallerName())) {
+            return;
+        }
+        if ($user->getRememberToken() === null || $user->getRememberToken() === '') {
+            if (! \Illuminate\Support\Facades\Schema::hasColumn($user->getTable(), 'remember_token')) {
+                return;
+            }
+            $user->setRememberToken(\Illuminate\Support\Str::random(60));
+            $user->save();
+        }
+        $cookie = cookie(
+            $guard->getRecallerName(),
+            $user->getAuthIdentifier().'|'.$user->getRememberToken().'|'.$user->getAuthPassword(),
+            60 * 24 * 365,
+            '/',
+            '.beyondtechworld.com',
+            true,
+            true,
+            false,
+            'lax'
+        );
+        cookie()->queue($cookie);
+        if ($response instanceof \Symfony\Component\HttpFoundation\Response) {
+            $response->headers->setCookie($cookie);
+        }
     }
 
     public static function family($host)

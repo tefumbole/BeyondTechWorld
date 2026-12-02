@@ -65,7 +65,7 @@ class MaiCustomerAuth
             $this->issue($user);
             throw new \InvalidArgumentException('Confirm the email sent to you before opening Whats MAI.');
         }
-        Auth::login($user);
+        Auth::login($user, true);
         $this->rememberSignIn($user);
 
         return $user;
@@ -87,7 +87,7 @@ class MaiCustomerAuth
         if (! $user) {
             throw new \InvalidArgumentException('That confirmation link has expired.');
         }
-        Auth::login($user);
+        Auth::login($user, true);
         $this->rememberSignIn($user);
 
         return $user;

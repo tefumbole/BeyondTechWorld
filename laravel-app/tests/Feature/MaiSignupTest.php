@@ -137,12 +137,20 @@ class MaiSignupTest extends TestCase
         $this->assertSame(1, session('whatsapp_chats_only'));
 
         auth()->logout();
-        $this->postJson('/whatsapp-mai/login', [
+        $signed = $this->postJson('/whatsapp-mai/login', [
             'phone' => '670000903',
             'dial' => '237',
             'password' => 'a',
-        ])->assertOk()->assertJsonPath('redirect', route('whatsapp.mai.home'));
+        ]);
+        $signed->assertOk()->assertJsonPath('redirect', route('whatsapp.mai.home'));
         $this->assertAuthenticated();
+        $remembered = false;
+        foreach ($signed->headers->getCookies() as $cookie) {
+            if (strpos($cookie->getName(), 'remember_web_') === 0 && $cookie->getExpiresTime() > time() + (60 * 60 * 24 * 20)) {
+                $remembered = true;
+            }
+        }
+        $this->assertTrue($remembered);
     }
 
     public function test_an_admin_can_open_mai_without_losing_the_role()

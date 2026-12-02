@@ -79,7 +79,7 @@ class CloudPortalController extends Controller
         if (! $user || ! $this->portal->membershipFor($user)) {
             return response()->json(['message' => 'This phone does not have an account yet.'], 422);
         }
-        Auth::login($user);
+        Auth::login($user, true);
         $request->session()->regenerate();
         app(\App\Services\Cloud\CloudCompanyAccess::class)->ensureRole($user, true);
         $next = $request->input('next') === 'messaging' ? route('cloud.messaging') : url('/admin');
@@ -209,7 +209,7 @@ class CloudPortalController extends Controller
             return redirect()->route('whatsapp.mai.open')->with('not_permitted', $e->getMessage())->withInput();
         }
         $user = app(CloudOnboardingService::class)->ensurePerson($phone, $request->input('full_name'));
-        Auth::login($user);
+        Auth::login($user, true);
         $request->session()->regenerate();
         $this->limitScannedLogin($user);
         if (\App\Services\Mai\MaiBusinessLine::is($phone)) {
@@ -359,7 +359,7 @@ class CloudPortalController extends Controller
         }
         $plan = session('mai_plan') === 'paid' ? 'paid' : 'trial';
         $user = app(CloudOnboardingService::class)->ensurePerson($phone);
-        Auth::login($user);
+        Auth::login($user, true);
         $request->session()->regenerate();
         $stamp = time();
         session([
@@ -590,7 +590,7 @@ class CloudPortalController extends Controller
         } catch (\Exception $e) {
             return redirect()->route($back)->with('not_permitted', $e->getMessage())->withInput();
         }
-        Auth::login($user);
+        Auth::login($user, true);
         $request->session()->regenerate();
         session([CloudTenantResolver::SESSION_KEY => $tenant->id]);
         if ($fromMai) {
@@ -646,7 +646,7 @@ class CloudPortalController extends Controller
             } catch (\Exception $e) {
                 return redirect()->route('whatsapp.mai.open')->with('not_permitted', $e->getMessage())->withInput();
             }
-            Auth::login($user);
+            Auth::login($user, true);
             $request->session()->regenerate();
             session([CloudTenantResolver::SESSION_KEY => $tenant->id]);
             $this->openMaiWhatsApp($data['phone']);
@@ -659,7 +659,7 @@ class CloudPortalController extends Controller
 
             return redirect()->route('whatsapp.mai.plan')->with('message', 'A link was sent to this phone. Choose a 3-day trial or a subscription.');
         }
-        Auth::login($user);
+        Auth::login($user, true);
         $request->session()->regenerate();
         $this->openMaiWhatsApp($data['phone']);
         if ($request->input('start_mode') === 'trial' || (int) $request->input('mai_days') === 3) {
@@ -699,7 +699,7 @@ class CloudPortalController extends Controller
             $tenant = $payment->cloudTenant;
             $account = $tenant ? app(CloudOnboardingService::class)->accountForPhone($tenant->phone) : null;
             if ($account) {
-                Auth::login($account);
+                Auth::login($account, true);
                 $request->session()->regenerate();
                 app(\App\Services\Cloud\CloudSignupOtp::class)->sendAppLink($account->phone);
             }
@@ -719,7 +719,7 @@ class CloudPortalController extends Controller
         if (! $account) {
             return redirect()->route('whatsapp.mai')->with('not_permitted', 'This link does not match an account.');
         }
-        Auth::login($account);
+        Auth::login($account, true);
         $request->session()->regenerate();
         $this->limitScannedLogin($account);
         if (\App\Support\MaiPhone::android($request)) {

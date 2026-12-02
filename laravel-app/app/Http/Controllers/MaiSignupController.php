@@ -200,7 +200,7 @@ class MaiSignupController extends Controller
 
     protected function enter(Request $request, $user, $keepRole = false)
     {
-        Auth::login($user);
+        Auth::login($user, true);
         $request->session()->regenerate();
         if ($keepRole) {
             return;

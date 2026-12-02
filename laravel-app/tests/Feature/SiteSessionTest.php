@@ -36,5 +36,16 @@ class SiteSessionTest extends TestCase
         $this->assertSame('/admin/payments?id=1', AuthIntended::safePath('https://www.beyondtechworld.com/admin/payments?id=1'));
         $this->assertSame('/admin', AuthIntended::safePath('https://beyondtechworld.com/admin'));
         $this->assertNull(AuthIntended::safePath('https://example.com/admin'));
+
+        config(['session.lifetime' => 120, 'session.domain' => null]);
+        $page = $this->get('http://mai.beyondtechworld.com/whatsapp-mai');
+        $page->assertOk();
+        $shared = false;
+        foreach ($page->headers->getCookies() as $cookie) {
+            if ($cookie->getName() === 'XSRF-TOKEN' && $cookie->getDomain() === '.beyondtechworld.com' && $cookie->getExpiresTime() > time() + (60 * 60 * 24 * 20)) {
+                $shared = true;
+            }
+        }
+        $this->assertTrue($shared);
     }
 }
