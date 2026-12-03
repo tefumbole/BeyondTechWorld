@@ -11,7 +11,9 @@ class BeyondController extends Controller
                 return app(CloudPortalController::class)->whatsappMai($request);
             }
 
-            return view('cloud.portal.mai_home');
+            return response()
+                ->view('cloud.portal.mai_home')
+                ->header('Cache-Control', 'no-store, no-cache, must-revalidate');
         }
         $pubService = app(\App\Services\EventPublicationService::class);
         $homeEvents = \Cache::remember('beyond.home.events', 60, function () use ($pubService) {

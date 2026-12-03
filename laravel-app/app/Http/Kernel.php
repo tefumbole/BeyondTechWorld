@@ -33,6 +33,7 @@ class Kernel extends HttpKernel
             \Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse::class,
             \App\Http\Middleware\ShareBrowserLogin::class,
             \Illuminate\Session\Middleware\StartSession::class,
+            \App\Http\Middleware\RejectMaiRememberLogin::class,
             // \Illuminate\Session\Middleware\AuthenticateSession::class,
             \Illuminate\View\Middleware\ShareErrorsFromSession::class,
             \App\Http\Middleware\ResolveCloudTenant::class,

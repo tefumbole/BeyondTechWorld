@@ -58,7 +58,7 @@ class SiteSession
      */
     public static function keep($request, $response = null)
     {
-        if (! \Illuminate\Support\Facades\Auth::guard('web')->check()) {
+        if (MaiHost::is($request) || ! \Illuminate\Support\Facades\Auth::guard('web')->check()) {
             return;
         }
         $guard = \Illuminate\Support\Facades\Auth::guard('web');
@@ -123,6 +123,22 @@ class SiteSession
             self::dropHostCookie($response, $name);
         }
         self::dropHostCookie($response, 'XSRF-TOKEN');
+
+        return $response;
+    }
+
+    /**
+     * Drop only the year-long login cookie, on this host and on the parent domain.
+     */
+    public static function expireRemember(Response $response)
+    {
+        foreach ([
+            'remember_web_'.sha1(\Illuminate\Auth\SessionGuard::class),
+            'remember_beyond_'.sha1(\Illuminate\Auth\SessionGuard::class),
+        ] as $name) {
+            $response->headers->setCookie(new Cookie($name, '', 1, '/', '.beyondtechworld.com', true, true, false, 'lax'));
+            self::dropHostCookie($response, $name);
+        }
 
         return $response;
     }

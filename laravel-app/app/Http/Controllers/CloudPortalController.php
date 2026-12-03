@@ -115,6 +115,11 @@ class CloudPortalController extends Controller
         if (Auth::check()) {
             return $this->maiEntry();
         }
+        if (\App\Support\MaiHost::is($request)) {
+            return response()
+                ->view('cloud.portal.mai_home')
+                ->header('Cache-Control', 'no-store, no-cache, must-revalidate');
+        }
 
         return app(\App\Http\Controllers\MaiSignupController::class)->show($request);
     }
@@ -153,12 +158,13 @@ class CloudPortalController extends Controller
 
     public function whatsappMaiManifest()
     {
+        $home = \App\Support\MaiHost::is();
         $body = json_encode([
-            'id' => '/whatsapp-mai/open',
+            'id' => $home ? '/' : '/whatsapp-mai/open',
             'name' => 'Whats MAI',
             'short_name' => 'Whats MAI',
-            'start_url' => '/whatsapp-mai/open',
-            'scope' => \App\Support\MaiHost::is() ? '/' : '/whatsapp-mai/',
+            'start_url' => $home ? '/' : '/whatsapp-mai/open',
+            'scope' => $home ? '/' : '/whatsapp-mai/',
             'display' => 'standalone',
             'background_color' => '#072f6b',
             'theme_color' => '#072f6b',

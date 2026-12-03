@@ -4,6 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Whats MAI</title>
+    <link rel="manifest" href="{{ route('whatsapp.mai.manifest') }}">
     <style>
         * { box-sizing: border-box; }
         html { scroll-behavior: smooth; }

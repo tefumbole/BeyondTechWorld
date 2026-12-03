@@ -136,9 +136,11 @@ class CloudSubscribeWizardTest extends TestCase
         $catalog->assertSee('Whats MAI')->assertSee('branding/mbole-ai.png')->assertSee('https://mai.beyondtechworld.com');
         $this->get('http://beyondtechworld.com/whatsapp-mai')->assertRedirect('https://mai.beyondtechworld.com');
         $this->get('http://mai.beyondtechworld.com/')->assertOk()->assertSee('How it works')->assertSee('5,400')->assertSee('WhatsApp MAI')->assertSee('Start free trial')->assertDontSee('Verify phone number')->assertDontSee('Create an account');
+        $this->get('http://mai.beyondtechworld.com/whatsapp-mai')->assertOk()->assertSee('How it works')->assertSee('5,400')->assertDontSee('Sign in with your phone number');
+        $this->get('http://mai.beyondtechworld.com/whatsapp-mai/manifest.webmanifest')->assertOk()->assertSee('"start_url":"/"', false);
         $this->get('http://mai.beyondtechworld.com/whatsapp-mai/open')->assertOk()->assertSee('Verify phone number')->assertDontSee('SMS');
-        $this->get('http://mai.beyondtechworld.com/mai')->assertOk()->assertSee('Verify phone number')->assertDontSee('Create an account');
-        $this->get('/whatsapp-mai')->assertOk()->assertSee('Whats MAI')->assertSee('Verify phone number')->assertSee('Get OTP')->assertSee('A code has been sent by WhatsApp')->assertDontSee('How should we send the code?')->assertDontSee('SMS')->assertSee('Install on Android')->assertSee('Link with code')->assertSee('Scan QR')->assertDontSee('That code does not link WhatsApp.')->assertDontSee('Signature Required')->assertDontSee('Digital Invitations');
+        $this->get('http://mai.beyondtechworld.com/mai')->assertOk()->assertSee('How it works')->assertDontSee('Verify phone number')->assertDontSee('Create an account');
+        $this->get('http://localhost/whatsapp-mai')->assertOk()->assertSee('Whats MAI')->assertSee('Verify phone number')->assertSee('Get OTP')->assertSee('A code has been sent by WhatsApp')->assertDontSee('How should we send the code?')->assertDontSee('SMS')->assertSee('Install on Android')->assertSee('Link with code')->assertSee('Scan QR')->assertDontSee('That code does not link WhatsApp.')->assertDontSee('Signature Required')->assertDontSee('Digital Invitations');
         $page = $this->get('/cloud/register?service=QUOTATIONS');
         $page->assertOk()->assertSee('Quotations')->assertDontSee('WhatsApp Hub')->assertDontSee('Digital Invitations')->assertDontSee('Messaging');
         preg_match('/name="onboard_token" value="([^"]+)"/', $page->getContent(), $match);

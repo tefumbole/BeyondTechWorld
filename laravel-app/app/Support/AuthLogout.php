@@ -15,6 +15,7 @@ class AuthLogout
     public static function perform(Request $request)
     {
         if (Auth::guard('web')->check()) {
+            $user = Auth::guard('web')->user();
             try {
                 ActivityLogService::log([
                     'action' => 'logout',
@@ -23,18 +24,14 @@ class AuthLogout
                     'method' => $request->method(),
                     'path' => '/'.$request->path(),
                 ], $request);
-                $user = Auth::guard('web')->user();
                 if ($user && Schema::hasColumn('users', 'otp_verify')) {
                     $user->update(['otp_verify' => '0']);
-                }
-                if ($user && Schema::hasColumn('users', 'remember_token') && $user->getRememberToken()) {
-                    $user->setRememberToken(null);
-                    $user->save();
                 }
             } catch (\Throwable $e) {
                 // Still sign the user out even if logging/OTP update fails.
             }
             Auth::guard('web')->logout();
+            self::clearRememberToken($user);
         }
 
         try {
@@ -57,12 +54,30 @@ class AuthLogout
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        $target = MaiHost::is($request) ? route('whatsapp.mai') : route('beyond.home');
+        $target = MaiHost::is($request) ? url('/') : route('beyond.home');
         $response = redirect()->to($target);
         $response->headers->set('Cache-Control', 'no-store, no-cache, must-revalidate');
         $response->headers->set('Pragma', 'no-cache');
         SiteSession::expire($response);
 
         return $response;
+    }
+
+    /**
+     * Logout rotates the remember token. Wipe it afterwards so the old cookie cannot sign the person back in.
+     */
+    protected static function clearRememberToken($user)
+    {
+        if (! $user || ! method_exists($user, 'setRememberToken')) {
+            return;
+        }
+        try {
+            if (! Schema::hasColumn($user->getTable(), 'remember_token')) {
+                return;
+            }
+            $user->setRememberToken(null);
+            $user->save();
+        } catch (\Throwable $e) {
+        }
     }
 }
