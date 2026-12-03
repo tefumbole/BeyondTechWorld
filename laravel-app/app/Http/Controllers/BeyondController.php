@@ -7,7 +7,11 @@ class BeyondController extends Controller
     public function home(\Illuminate\Http\Request $request)
     {
         if (\App\Support\MaiHost::is($request)) {
-            return app(CloudPortalController::class)->whatsappMai($request);
+            if (\Illuminate\Support\Facades\Auth::check()) {
+                return app(CloudPortalController::class)->whatsappMai($request);
+            }
+
+            return view('cloud.portal.mai_home');
         }
         $pubService = app(\App\Services\EventPublicationService::class);
         $homeEvents = \Cache::remember('beyond.home.events', 60, function () use ($pubService) {
