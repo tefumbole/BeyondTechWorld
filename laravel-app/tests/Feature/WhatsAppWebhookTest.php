@@ -374,6 +374,26 @@ class WhatsAppWebhookTest extends WhatsAppHubTestCase
         });
         $this->assertSame(302, $response->getStatusCode());
         $this->assertSame(\App\Support\MaiHost::url('/whatsapp-mai/inbox'), $response->headers->get('Location'));
+
+        $home = \Illuminate\Http\Request::create('http://beyondtechworld.com/', 'GET');
+        $home->setUserResolver(function () use ($person) {
+            return $person;
+        });
+        $opened = app(\App\Http\Middleware\LimitWhatsAppChatRole::class)->handle($home, function () {
+            return response('company', 200);
+        });
+        $this->assertSame(200, $opened->getStatusCode());
+        $this->assertSame('company', $opened->getContent());
+
+        $office = \Illuminate\Http\Request::create('http://beyondtechworld.com/admin', 'GET');
+        $office->setUserResolver(function () use ($person) {
+            return $person;
+        });
+        $kept = app(\App\Http\Middleware\LimitWhatsAppChatRole::class)->handle($office, function () {
+            return response('admin', 200);
+        });
+        $this->assertSame(302, $kept->getStatusCode());
+        $this->assertSame(\App\Support\MaiHost::url('/whatsapp-mai/inbox'), $kept->headers->get('Location'));
     }
 
     public function test_guest_cannot_open_hub()
