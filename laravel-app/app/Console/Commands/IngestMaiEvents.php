@@ -13,6 +13,9 @@ class IngestMaiEvents extends Command
 
     public function handle()
     {
+        if (\App\Support\MaiDatabase::separated()) {
+            \App\Support\MaiDatabase::useMai();
+        }
         if (! config('cloud.mai_customer.enabled')) {
             return 0;
         }

@@ -744,7 +744,7 @@ class AnnouncementService
     public function processScheduledSends()
     {
         $now = Carbon::now();
-        $due = WaAnnouncement::query()
+        $due = \App\Support\MaiDatabase::afterCopy(WaAnnouncement::query())
             ->where('status', 'scheduled')
             ->where('is_scheduled', true)
             ->where('scheduled_for', '<=', $now)
@@ -780,7 +780,7 @@ class AnnouncementService
     public function processReminders()
     {
         $now = Carbon::now();
-        $due = WaAnnouncementReminder::query()
+        $due = \App\Support\MaiDatabase::afterCopy(WaAnnouncementReminder::query())
             ->where('is_sent', false)
             ->where('reminder_time', '<=', $now)
             ->with('announcement')

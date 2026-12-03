@@ -16,11 +16,15 @@ class SiteSessionTest extends TestCase
         $this->assertNull(config('session.domain'));
 
         $this->assertTrue(SiteSession::apply('mai.beyondtechworld.com'));
-        $this->assertSame('beyond_site_session', config('session.cookie'));
-        $this->assertSame('.beyondtechworld.com', config('session.domain'));
+        $this->assertSame('mai_session', config('session.cookie'));
+        $this->assertNull(config('session.domain'));
         $this->assertSame('lax', config('session.same_site'));
         $this->assertTrue(config('session.secure'));
         $this->assertSame(60 * 24 * 30, (int) config('session.lifetime'));
+
+        $this->assertTrue(SiteSession::apply('beyondtechworld.com'));
+        $this->assertSame('beyond_site_session', config('session.cookie'));
+        $this->assertSame('.beyondtechworld.com', config('session.domain'));
 
         $response = new \Illuminate\Http\Response('ok');
         SiteSession::dropHostOnly($response);
@@ -42,9 +46,11 @@ class SiteSessionTest extends TestCase
         $page->assertOk();
         $shared = false;
         foreach ($page->headers->getCookies() as $cookie) {
-            if ($cookie->getName() === 'XSRF-TOKEN' && $cookie->getDomain() === '.beyondtechworld.com' && $cookie->getExpiresTime() > time() + (60 * 60 * 24 * 20)) {
+            $domain = $cookie->getDomain();
+            if ($cookie->getName() === 'XSRF-TOKEN' && ($domain === null || $domain === '') && $cookie->getExpiresTime() > time() + (60 * 60 * 24 * 20)) {
                 $shared = true;
             }
+            $this->assertFalse($cookie->getName() === 'beyond_site_session' && $domain === '.beyondtechworld.com');
         }
         $this->assertTrue($shared);
     }

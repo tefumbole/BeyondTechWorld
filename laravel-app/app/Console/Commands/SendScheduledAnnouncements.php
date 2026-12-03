@@ -34,10 +34,10 @@ class SendScheduledAnnouncements extends Command
     {
         // Use app timezone; date_time stored as app-local time
         $now = now();
-        $dueAnnouncements = Announcement::where('is_active', true)
+        $dueAnnouncements = \App\Support\MaiDatabase::afterCopy(Announcement::where('is_active', true)
             ->where('is_sent', false)
             ->whereNotNull('date_time')
-            ->where('date_time', '<=', $now)
+            ->where('date_time', '<=', $now))
             ->get();
 
         if ($dueAnnouncements->isEmpty()) {

@@ -17,13 +17,13 @@ class SendScheduledLetters extends Command
     public function handle()
     {
         $now = now();
-        $dueLetters = Letter::where('is_active', 1)
+        $dueLetters = \App\Support\MaiDatabase::afterCopy(Letter::where('is_active', 1)
             ->where('is_sent', 0)
             ->where('is_approve', 1)
             ->where('is_sign', 1)
             ->where('is_rejected', 0)
             ->whereNotNull('date_time')
-            ->where('date_time', '<=', $now)
+            ->where('date_time', '<=', $now))
             ->get();
 
 

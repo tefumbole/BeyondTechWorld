@@ -21,6 +21,22 @@ class SiteSession
         if ($lifetime < 60 * 24 * 30) {
             $lifetime = 60 * 24 * 30;
         }
+        $mai = strtolower((string) config('cloud.mai_customer.host', 'mai.beyondtechworld.com'));
+        if ($host === $mai) {
+            config([
+                'session.cookie' => 'mai_session',
+                'session.domain' => null,
+                'session.secure' => true,
+                'session.same_site' => 'lax',
+                'session.expire_on_close' => false,
+                'session.lifetime' => $lifetime,
+            ]);
+            if (app()->bound('cookie')) {
+                app('cookie')->setDefaultPathAndDomain('/', null, true, 'lax');
+            }
+
+            return true;
+        }
         config([
             'session.cookie' => 'beyond_site_session',
             'session.domain' => '.beyondtechworld.com',
@@ -62,7 +78,7 @@ class SiteSession
             $user->getAuthIdentifier().'|'.$user->getRememberToken().'|'.$user->getAuthPassword(),
             60 * 24 * 365,
             '/',
-            '.beyondtechworld.com',
+            config('session.domain'),
             true,
             true,
             false,
@@ -89,6 +105,7 @@ class SiteSession
     public static function expire(Response $response)
     {
         $names = [
+            'mai_session',
             'beyond_site_session',
             'beyond_enterprise_session',
             (string) config('session.cookie'),
@@ -116,6 +133,10 @@ class SiteSession
      */
     public static function dropHostOnly(Response $response)
     {
+        $domain = config('session.domain');
+        if ($domain === null || $domain === '') {
+            return $response;
+        }
         foreach (['beyond_site_session', 'beyond_enterprise_session', 'XSRF-TOKEN'] as $name) {
             self::dropHostCookie($response, $name);
         }

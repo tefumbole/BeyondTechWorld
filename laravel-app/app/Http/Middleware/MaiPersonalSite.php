@@ -6,7 +6,7 @@ use App\Support\MaiHost;
 use Closure;
 
 /**
- * A Was MAI login stays in the WhatsApp hub and its announcements.
+ * mai.beyondtechworld.com keeps WhatsApp MAI and the services copied onto it.
  */
 class MaiPersonalSite
 {
@@ -15,46 +15,28 @@ class MaiPersonalSite
         if (! MaiHost::is($request)) {
             return $next($request);
         }
-        $name = (string) optional($request->route())->getName();
-        if ($request->isMethod('get') && strpos($name, 'announcements.') === 0
-            && ! in_array($name, ['announcements.users.search', 'announcements.groups.lookup'], true)) {
-            return redirect()->route('whatsapp.chats', array_filter([
-                'pane' => 'announcements',
-                'group' => $request->query('group'),
-            ]));
-        }
         if ($this->allowed($request)) {
             return $next($request);
         }
 
-        return redirect()->route($request->user() ? 'whatsapp.chats' : 'whatsapp.mai');
+        return redirect()->route($request->user() ? 'whatsapp.mai.inbox' : 'whatsapp.mai');
     }
 
     protected function allowed($request)
     {
-        if ($request->is(
-            'login',
-            'logout',
-            'whatsapp-mai',
-            'whatsapp-mai/*',
-            'cloud/register',
-            'cloud/register/*',
-            'cloud/login',
-            'cloud/login/*',
-            'admin/whatsapp/chats',
-            'admin/whatsapp/chats/*',
-            'admin/whatsapp/groups',
-            'admin/whatsapp/groups/*',
-            'admin/announcements',
-            'admin/announcements/*',
-            'css/*',
-            'js/*',
-            'branding/*',
-            'public/*',
-            'images/*',
-            'fonts/*'
-        )) {
-            return true;
+        foreach ([
+            'login', 'logout', 'password', 'user',
+            'whatsapp-mai', 'cloud/register', 'cloud/login',
+            'admin/whatsapp', 'admin/announcements',
+            'products', 'sales', 'pos', 'quotations', 'quotation-approval', 'quotation-view',
+            'expenses', 'expense_categories', 'wealth/expenses',
+            'letters', 'customer', 'customer_group', 'warehouse', 'tax', 'category', 'brand', 'unit', 'biller',
+            'sale/scan', 'quotation/scan', 'verify/invoice', 'setting/pos_setting',
+            'css', 'js', 'branding', 'public', 'images', 'fonts', 'vendor',
+        ] as $prefix) {
+            if ($request->is($prefix) || $request->is($prefix.'/*')) {
+                return true;
+            }
         }
         $name = (string) optional($request->route())->getName();
         if ($name === 'beyond.home' || $name === 'mai.customer.home') {

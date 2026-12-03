@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Support\MaiDatabase;
 use App\Support\SiteSession;
 
 /**
@@ -12,6 +13,7 @@ class ApplySiteSession
 {
     public function handle($request, $next)
     {
+        MaiDatabase::selectHost($request->getHost());
         SiteSession::apply($request->getHost());
 
         return $next($request);

@@ -49,6 +49,9 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot()
     {
+        if (\App\Support\MaiDatabase::cron() && \App\Support\MaiDatabase::separated()) {
+            \App\Support\MaiDatabase::useMai();
+        }
         View::composer('nbc.*', function ($view) {
             $id = session('nbc_member_id');
             $member = null;

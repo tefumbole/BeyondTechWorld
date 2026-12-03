@@ -135,7 +135,7 @@
               <div class="sidebar-brand-block">
                   <div class="sidebar-brand-header">
                       <div class="sidebar-brand-text">
-                          <a href="{{ url('/admin') }}" class="sidebar-brand-title" style="text-decoration:none; display:block;">{{ $brandTitle }}</a>
+                          <a href="{{ \App\Support\MaiHost::is() ? url('/whatsapp-mai/inbox') : url('/admin') }}" class="sidebar-brand-title" style="text-decoration:none; display:block;">{{ $brandTitle }}</a>
                       </div>
                       <button type="button" class="sidebar-close-btn" id="sidebar-close-btn" aria-label="Close menu">&times;</button>
                   </div>
@@ -151,6 +151,9 @@
                         #side-main-menu > li[data-nav-key="travel"] { order: 9999; }
                     </style>
                     <ul id="side-main-menu" class="side-menu list-unstyled">
+                        @if(\App\Support\MaiHost::is())
+                            @include('layout.mai_services')
+                        @else
                         @if(Auth::user()->role_id != 7)
                             <li id="sidebar-dashboard" data-nav-key="dashboard"><a href="{{ \App\Support\InternCompliance::dashboardUrl(Auth::user()) }}" data-nav-key="dashboard"> <i class="dripicons-meter"></i><span>{{ __('file.dashboard') }}</span></a></li>
                         @endif
@@ -1877,6 +1880,7 @@
                                     <li id="travel-track-menu"><a href="{{ route('travel.track') }}">Track a parcel</a></li>
                                 </ul>
                             </li>
+                        @endif
                         @endif
                     </ul>
                     @php
