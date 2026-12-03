@@ -53,25 +53,46 @@ class MaiDatabase
         }
         $table = $query->getModel()->getTable();
         $max = self::copiedMaxId($table);
-        if ($max === null) {
-            return $query;
+        if ($max !== null && $max > 0) {
+            return $query->where($table.'.id', '>', $max);
+        }
+        $at = self::copiedAt();
+        if ($at !== null && $at !== '') {
+            return $query->where($table.'.created_at', '>', $at);
         }
 
-        return $query->where($table.'.id', '>', $max);
+        return $query;
     }
 
     public static function copiedMaxId($table)
+    {
+        $decoded = self::cutoff();
+        if (! is_array($decoded) || ! array_key_exists($table, $decoded) || ! is_numeric($decoded[$table])) {
+            return null;
+        }
+
+        return (int) $decoded[$table];
+    }
+
+    public static function copiedAt()
+    {
+        $decoded = self::cutoff();
+        if (! is_array($decoded) || empty($decoded['copied_at'])) {
+            return null;
+        }
+
+        return (string) $decoded['copied_at'];
+    }
+
+    protected static function cutoff()
     {
         $path = storage_path('app/mai-clone-cutoff.json');
         if (! is_file($path)) {
             return null;
         }
         $decoded = json_decode((string) file_get_contents($path), true);
-        if (! is_array($decoded) || ! array_key_exists($table, $decoded)) {
-            return null;
-        }
 
-        return (int) $decoded[$table];
+        return is_array($decoded) ? $decoded : null;
     }
 
     protected static function useConnection($name)

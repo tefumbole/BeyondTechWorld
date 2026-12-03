@@ -68,8 +68,9 @@ class MaiSeparateSiteTest extends TestCase
             unlink($path);
         }
         $this->assertNull(MaiDatabase::copiedMaxId('announcements'));
-        file_put_contents($path, json_encode(['announcements' => 40]));
+        file_put_contents($path, json_encode(['announcements' => 40, 'copied_at' => '2026-12-03 09:50:00']));
         $this->assertSame(40, MaiDatabase::copiedMaxId('announcements'));
+        $this->assertSame('2026-12-03 09:50:00', MaiDatabase::copiedAt());
         unlink($path);
     }
 }
