@@ -121,7 +121,7 @@
 
     <section id="step-link" hidden>
         <h1>Link a device</h1>
-        <p class="hint" id="link-kept" hidden>Your Beyond role stays. This links your personal WhatsApp.</p>
+        <p class="hint" id="link-kept" hidden>This links your personal WhatsApp.</p>
         <div class="choices" id="link-choices">
             <button type="button" class="gold" id="link-code">Link with code</button>
             <button type="button" class="line" id="link-qr">Scan QR</button>
@@ -408,10 +408,8 @@
                 fail('phone-error', (json && json.message) || 'The code could not be sent.');
                 return;
             }
-            document.getElementById('code-note').textContent = json && json.beyond
-                ? 'A code has been sent by WhatsApp. Your Beyond role stays.'
-                : 'A code has been sent by WhatsApp. It expires in 10 minutes.';
-            beyondAccount = !!(json && json.beyond);
+            document.getElementById('code-note').textContent = 'A code has been sent by WhatsApp. It expires in 10 minutes.';
+            beyondAccount = false;
             var title = document.querySelector('#step-password h1');
             if (title) title.textContent = json && json.exists && !json.beyond ? 'Set a new password' : 'Create a password';
             document.getElementById('otp-entry').hidden = false;
@@ -474,19 +472,6 @@
                 return;
             }
             fail('code-error', '');
-            if (beyondAccount) {
-                post('{{ route('whatsapp.mai.signup.keep') }}', {phone: localPhone('phone'), dial: dial}, function (keptOk, kept) {
-                    if (!keptOk) {
-                        fail('code-error', (kept && kept.message) || 'This Beyond account could not be opened.');
-                        return;
-                    }
-                    applySession(kept);
-                    var note = document.getElementById('link-kept');
-                    if (note) note.hidden = false;
-                    show('step-link');
-                });
-                return;
-            }
             show('step-password');
             document.getElementById('password').focus();
         });

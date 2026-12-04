@@ -153,7 +153,7 @@ class MaiSignupTest extends TestCase
         $this->assertTrue($remembered);
     }
 
-    public function test_an_admin_can_open_mai_without_losing_the_role()
+    public function test_an_admin_cannot_open_beyond_from_mai()
     {
         $admin = User::create([
             'name' => 'Admin',
@@ -163,30 +163,24 @@ class MaiSignupTest extends TestCase
             'role_id' => 1,
             'is_active' => 1,
         ]);
-        $sent = $this->postJson('/whatsapp-mai/signup/code', [
+        $this->postJson('/whatsapp-mai/signup/code', [
             'phone' => '670000901',
             'dial' => '237',
             'channel' => 'whatsapp',
-        ]);
-        $sent->assertOk()->assertJsonPath('exists', true);
-        $this->assertSame(4, strlen($sent->json('testing_code')));
-        $admin = $admin->fresh();
-        $this->assertSame(1, (int) $admin->role_id);
-        $this->assertTrue(Hash::check('keep-me', $admin->password));
+        ])->assertStatus(422);
         $this->postJson('/whatsapp-mai/login', [
             'phone' => '670000901',
             'dial' => '237',
             'password' => 'keep-me',
-        ])->assertOk();
-        $this->assertAuthenticated();
+        ])->assertStatus(422);
+        $this->assertGuest();
         $this->assertSame(1, (int) $admin->fresh()->role_id);
         $this->assertTrue(Hash::check('keep-me', $admin->fresh()->password));
-        $this->assertNull(session('whatsapp_chats_only'));
     }
 
-    public function test_an_owner_keeps_the_beyond_role_when_opening_mai()
+    public function test_an_owner_is_not_signed_in_through_mai()
     {
-        $this->get('/whatsapp-mai')->assertOk()->assertSee('/whatsapp-mai/signup/keep', false)->assertSee('Your Beyond role stays.');
+        $this->get('/whatsapp-mai')->assertOk()->assertDontSee('Your Beyond role stays.');
         $owner = User::create([
             'name' => 'Nasrah',
             'email' => 'owner-mai@demo.test',
@@ -195,28 +189,37 @@ class MaiSignupTest extends TestCase
             'role_id' => 2,
             'is_active' => 1,
         ]);
-        $sent = $this->postJson('/whatsapp-mai/signup/code', [
+        $this->postJson('/whatsapp-mai/signup/code', [
             'phone' => '782024793',
             'dial' => '250',
-        ]);
-        $sent->assertOk()->assertJsonPath('exists', true)->assertJsonPath('beyond', true);
-        $this->postJson('/whatsapp-mai/signup/verify', [
+        ])->assertStatus(422);
+        $this->postJson('/whatsapp-mai/signup/keep', [
             'phone' => '782024793',
             'dial' => '250',
-            'code' => $sent->json('testing_code'),
-        ])->assertOk();
-        $kept = $this->postJson('/whatsapp-mai/signup/keep', [
-            'phone' => '782024793',
-            'dial' => '250',
-        ]);
-        $kept->assertOk()->assertJsonPath('kept', true);
-        $this->assertNotEmpty($kept->json('csrf'));
-        $this->assertAuthenticated();
+        ])->assertStatus(422);
+        $this->assertGuest();
         $fresh = $owner->fresh();
         $this->assertSame('Nasrah', $fresh->name);
         $this->assertSame(2, (int) $fresh->role_id);
         $this->assertTrue(Hash::check('beyond-pass', $fresh->password));
-        $this->assertNull(session('whatsapp_chats_only'));
+    }
+
+    public function test_the_company_site_does_not_sign_a_mai_client_into_beyond()
+    {
+        User::create([
+            'name' => 'Amina',
+            'email' => 'amina@clients.mbole.invalid',
+            'password' => Hash::make('a'),
+            'phone' => '237670000904',
+            'role_id' => 5,
+            'is_active' => 1,
+        ]);
+        $this->postJson('http://beyondtechworld.com/whatsapp-mai/login', [
+            'phone' => '670000904',
+            'dial' => '237',
+            'password' => 'a',
+        ])->assertStatus(422);
+        $this->assertGuest();
     }
 
     public function test_an_existing_beyond_number_receives_whatsapp_without_losing_its_role()
@@ -237,20 +240,11 @@ class MaiSignupTest extends TestCase
             'updated_at' => now(),
         ]);
 
-        $sent = $this->postJson('/whatsapp-mai/signup/code', [
+        $this->postJson('/whatsapp-mai/signup/code', [
             'phone' => '670778788',
             'dial' => '237',
             'channel' => 'sms',
-        ]);
-        $sent->assertOk()->assertJsonPath('channel', 'whatsapp')->assertJsonPath('exists', true);
-
-        $verified = $this->postJson('/whatsapp-mai/signup/verify', [
-            'phone' => '670778788',
-            'dial' => '237',
-            'code' => $sent->json('testing_code'),
-        ]);
-        $verified->assertOk()->assertJsonPath('verified', true);
-        $this->assertArrayNotHasKey('redirect', $verified->json());
+        ])->assertStatus(422);
 
         $this->assertGuest();
         $fresh = $user->fresh();
@@ -277,7 +271,7 @@ class MaiSignupTest extends TestCase
 
         $user = User::create([
             'name' => 'Ada',
-            'email' => 'ada-mai@demo.test',
+            'email' => 'ada@clients.mbole.invalid',
             'password' => Hash::make('old-pass'),
             'phone' => '237670000905',
             'role_id' => 5,
@@ -319,6 +313,6 @@ class MaiSignupTest extends TestCase
             'password_confirmation' => 'new-pass',
         ])->assertOk()->assertJsonPath('redirect', route('whatsapp.mai.home'));
         $this->assertTrue(Hash::check('new-pass', $user->fresh()->password));
-        $this->assertSame(5, (int) $user->fresh()->role_id);
+        $this->assertSame('WhatsApp Chats', DB::table('roles')->where('id', $user->fresh()->role_id)->value('name'));
     }
 }

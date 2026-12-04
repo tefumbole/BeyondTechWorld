@@ -126,6 +126,9 @@ class CloudPortalController extends Controller
 
     public function whatsappMaiOpen(Request $request)
     {
+        if (\App\Support\MaiHost::isMainSite($request)) {
+            return redirect()->away(\App\Support\MaiHost::url('/whatsapp-mai/open'));
+        }
         if (Auth::check() && ! $request->filled('signup')) {
             return $this->maiEntry();
         }
@@ -135,6 +138,9 @@ class CloudPortalController extends Controller
 
     public function whatsappMaiJoin(Request $request)
     {
+        if (\App\Support\MaiHost::isMainSite($request)) {
+            return redirect()->away(\App\Support\MaiHost::url('/whatsapp-mai/open'));
+        }
         $request->merge([
             'mai' => '1',
             'mai_join' => '1',
@@ -704,8 +710,8 @@ class CloudPortalController extends Controller
         if ($payment && $payment->status === \App\Cloud\CloudSubscriptionPayment::PAID) {
             $tenant = $payment->cloudTenant;
             $account = $tenant ? app(CloudOnboardingService::class)->accountForPhone($tenant->phone) : null;
-            if ($account) {
-                Auth::login($account, true);
+            if ($account && \App\Support\MaiHost::is($request) && ! in_array((int) $account->role_id, [1, 2], true)) {
+                Auth::login($account, false);
                 $request->session()->regenerate();
                 app(\App\Services\Cloud\CloudSignupOtp::class)->sendAppLink($account->phone);
             }
@@ -721,11 +727,17 @@ class CloudPortalController extends Controller
         if (! $request->hasValidSignature()) {
             return redirect()->route('whatsapp.mai')->with('not_permitted', 'This link has expired. Sign in again from Whats MAI.');
         }
+        if (\App\Support\MaiHost::isMainSite($request)) {
+            return redirect()->away(\App\Support\MaiHost::url('/'));
+        }
         $account = \App\User::find($user);
         if (! $account) {
             return redirect()->route('whatsapp.mai')->with('not_permitted', 'This link does not match an account.');
         }
-        Auth::login($account, true);
+        if (in_array((int) $account->role_id, [1, 2], true)) {
+            return redirect()->route('whatsapp.mai')->with('not_permitted', 'Use the Beyond sign-in.');
+        }
+        Auth::login($account, false);
         $request->session()->regenerate();
         $this->limitScannedLogin($account);
         if (\App\Support\MaiPhone::android($request)) {
@@ -756,7 +768,7 @@ class CloudPortalController extends Controller
         $kind = app(\App\Services\Mai\MaiEntry::class)->kind($user);
         if ($kind === 'staff') {
             if (\App\Support\MaiHost::is()) {
-                return redirect()->away(\App\Support\MaiHost::staffInboxUrl());
+                return redirect()->route('whatsapp.mai.inbox');
             }
 
             return redirect()->route('whatsapp.chats');
