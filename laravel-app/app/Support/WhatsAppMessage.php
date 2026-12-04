@@ -644,7 +644,7 @@ class WhatsAppMessage
     }
 
     /**
-     * The code is alone on its line. The serial is added underneath by the sender.
+     * The code is alone on its line. A letter reference is not added.
      */
     public static function otpMessage($otp, $purpose = 'login', $expiresMinutes = 10)
     {

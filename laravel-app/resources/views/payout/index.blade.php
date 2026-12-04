@@ -45,6 +45,7 @@
                 }
             @endphp
             @if($canBulkPay)
+                <input type="text" name="payout_code" form="pendingApproveForm" inputmode="numeric" autocomplete="one-time-code" maxlength="8" class="form-control" placeholder="Withdrawal code" style="max-width:160px">
                 <button class="pay-go" type="button" id="pendingApprove">Approve and Pay</button>
                 <button class="pay-danger" type="submit" form="pendingDeleteForm" id="pendingDeleteSelected">Delete selected</button>
             @endif
@@ -162,6 +163,10 @@
                             </tbody>
                         </table>
                     </div>
+                    <div class="form-group" style="max-width:220px;margin-top:14px">
+                        <label>Withdrawal code</label>
+                        <input type="text" name="payout_code" class="form-control" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="From WhatsApp">
+                    </div>
                     <div class="pay-actions">
                         <button class="pay-plus" type="button" id="addPhone" title="Add a number">+</button>
                         <span class="pay-muted" id="newPayoutTotal"></span>
@@ -233,10 +238,25 @@
                         </table>
                     </div>
                     @if($lines->whereIn('status', ['pending', 'failed'])->count() > 0)
+                        @if($lines->where('status', 'pending')->count() > 0)
+                            <div id="payoutRejectBox" style="display:none;margin:12px 0 0;max-width:520px">
+                                <label for="payoutRejectReason">Reason for rejection</label>
+                                <textarea id="payoutRejectReason" name="reason" maxlength="500" rows="3" class="form-control" placeholder="Why this request is rejected" style="margin-top:4px"></textarea>
+                            </div>
+                        @endif
+                        <div class="form-group" style="max-width:220px;margin-top:12px">
+                            <label>Withdrawal code</label>
+                            <input type="text" name="payout_code" class="form-control" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="From WhatsApp">
+                            <p class="pay-help">Pay sends a code to your WhatsApp. Enter it and press Pay again. Saving or rejecting does not need it.</p>
+                        </div>
                         <div class="pay-actions">
                             <button class="pay-open" type="submit" formaction="{{ route('payout.request.revise') }}" name="action" value="save" style="border:0;cursor:pointer">Save changes</button>
                             <button class="pay-danger" type="submit" formaction="{{ route('payout.request.revise') }}" name="action" value="delete" id="payoutRemove">Remove selected</button>
                             <button class="pay-go" type="submit" id="payoutButton" data-pay="1">Pay</button>
+                            @if($lines->where('status', 'pending')->count() > 0)
+                                <button class="pay-go" type="button" id="payoutRejectOpen" style="background:#fff;color:#9b1c1c;border:1px solid #f3c7c7">Reject Request</button>
+                                <button class="pay-go" type="submit" formaction="{{ route('payout.request.revise') }}" name="action" value="reject" id="payoutRejectSend" formnovalidate style="display:none;background:#9b1c1c;color:#fff;border:0">Reject and notify</button>
+                            @endif
                             <span class="pay-muted" id="payoutTotal"></span>
                         </div>
                     @endif
@@ -362,6 +382,28 @@
     });
     rows().forEach(function (box) { box.addEventListener('change', refresh); });
     form.querySelectorAll('.payout-amount').forEach(function (input) { input.addEventListener('input', refresh); });
+    var rejectOpen = document.getElementById('payoutRejectOpen');
+    var rejectSend = document.getElementById('payoutRejectSend');
+    var rejectBox = document.getElementById('payoutRejectBox');
+    var rejectReason = document.getElementById('payoutRejectReason');
+    if (rejectOpen && rejectSend && rejectBox && rejectReason) {
+        rejectOpen.addEventListener('click', function () {
+            rejectBox.style.display = 'block';
+            rejectOpen.style.display = 'none';
+            rejectSend.style.display = '';
+            rejectReason.focus();
+        });
+        rejectSend.addEventListener('click', function (event) {
+            if (rejectReason.value.trim() === '') {
+                event.preventDefault();
+                rejectReason.focus();
+                return;
+            }
+            if (!window.confirm('Reject this request and tell them the reason?')) {
+                event.preventDefault();
+            }
+        });
+    }
     form.addEventListener('submit', function (event) {
         var submitter = event.submitter || document.activeElement;
         if (!submitter || submitter.getAttribute('data-pay') !== '1') return;

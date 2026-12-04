@@ -241,8 +241,8 @@ class NotificationRouter
     }
 
     /**
-     * OTP on Wasender. The code is on its own line and a serial is stamped at the bottom.
-     * No admin copy. The Twilio template fallback still sends only the code.
+     * OTP on Wasender. The code is on its own line.
+     * No letter serial and no admin copy. The Twilio template fallback still sends only the code.
      *
      * @return array{success:bool,provider?:string,error?:string,skipped?:bool,dev?:bool,sid?:string}
      */
@@ -254,12 +254,27 @@ class NotificationRouter
             return ['success' => true, 'skipped' => true, 'provider' => 'none'];
         }
 
+        $digits = preg_replace('/\D/', '', (string) $phone);
+        $isPayout = (string) $purpose === 'payout';
+        $limitKey = 'wa-otp-count:'.($isPayout ? 'pay:' : 'in:').sha1($digits);
+        $sentCount = (int) \Illuminate\Support\Facades\Cache::get($limitKey, 0);
+        if ($digits !== '' && $sentCount >= ($isPayout ? 3 : 5)) {
+            return [
+                'success' => false,
+                'error' => 'Too many verification codes were sent. Wait 10 minutes.',
+                'provider' => 'none',
+            ];
+        }
+
         $message = WhatsAppMessage::otpMessage($otp, $purpose, $expiresMinutes);
         $result = $this->asPlatform(function () use ($phone, $message) {
-            return $this->wasender->sendTextRaw($phone, $message, true, false, 25, true);
+            return $this->wasender->sendTextRaw($phone, $message, false, false, 25, true);
         });
         $result['provider'] = 'wasender';
         if (! empty($result['success'])) {
+            if ($digits !== '') {
+                \Illuminate\Support\Facades\Cache::put($limitKey, $sentCount + 1, now()->addMinutes(10));
+            }
             $this->rememberOtpForSameDevice($otp);
 
             return $result;
@@ -267,6 +282,9 @@ class NotificationRouter
 
         $fallback = $this->sendOtpFallback($phone, $otp, $expiresMinutes);
         if (! empty($fallback['success'])) {
+            if ($digits !== '') {
+                \Illuminate\Support\Facades\Cache::put($limitKey, $sentCount + 1, now()->addMinutes(10));
+            }
             $this->rememberOtpForSameDevice($otp);
 
             return $fallback;

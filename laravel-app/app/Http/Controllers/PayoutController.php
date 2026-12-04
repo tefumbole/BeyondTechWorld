@@ -62,6 +62,10 @@ class PayoutController extends Controller
     public function direct(Request $request)
     {
         $this->guard();
+        $blocked = $this->stepUp($request);
+        if ($blocked) {
+            return $blocked;
+        }
         $note = trim((string) $request->input('note', ''));
         if ($note === '') {
             $note = 'Payout';
@@ -190,6 +194,10 @@ class PayoutController extends Controller
     public function approveMany(Request $request)
     {
         $this->guard();
+        $blocked = $this->stepUp($request);
+        if ($blocked) {
+            return $blocked;
+        }
         $ids = array_values(array_unique(array_filter(array_map('intval', (array) $request->input('ids', [])))));
         if (count($ids) < 1) {
             return redirect()->route('payout.index')->with('not_permitted', 'Select the payments to approve and pay.');
@@ -273,6 +281,13 @@ class PayoutController extends Controller
     public function revise(Request $request)
     {
         $this->guard();
+        $action = (string) $request->input('action');
+        if ($action === '' || $action === 'approve') {
+            $blocked = $this->stepUp($request);
+            if ($blocked) {
+                return $blocked;
+            }
+        }
         $batch = $this->requests($this->tenantId())->where('id', (int) $request->input('id'))->first();
         if (! $batch) {
             abort(404);
@@ -357,9 +372,13 @@ class PayoutController extends Controller
         return $this->sendRows($batch, $this->prepareUnpaid($rows), route('payout.index', ['request' => $batch->id]));
     }
 
-    public function massPayout($id)
+    public function massPayout(Request $request, $id)
     {
         $this->guard();
+        $blocked = $this->stepUp($request);
+        if ($blocked) {
+            return $blocked;
+        }
         $batch = $this->requests($this->tenantId())->where('id', (int) $id)->first();
         if (! $batch) {
             abort(404);
@@ -447,6 +466,10 @@ class PayoutController extends Controller
     public function pay(Request $request)
     {
         $this->guard();
+        $blocked = $this->stepUp($request);
+        if ($blocked) {
+            return $blocked;
+        }
         $open = $this->requests($this->tenantId())->where('id', (int) $request->input('request_id'))->first();
         if (! $open) {
             abort(404);
@@ -632,6 +655,10 @@ class PayoutController extends Controller
     public function retry(Request $request)
     {
         $this->guard();
+        $blocked = $this->stepUp($request);
+        if ($blocked) {
+            return $blocked;
+        }
         if ($request->filled('request_id')) {
             $batch = $this->requests($this->tenantId())->where('id', (int) $request->input('request_id'))->first();
             if (! $batch) {
@@ -1202,9 +1229,52 @@ class PayoutController extends Controller
         if (strcasecmp($reason, 'Payout') === 0) {
             $reason = '';
         }
-        app(\App\Services\ClientNoticeService::class)->send($phone, $this->paidText($name, $amount, $reason, $requester), false);
+        $this->sendPaidInvoice($phone, $name, $amount, $reason, $requester, $line);
         if ($line) {
             $this->tellRequesterPaid($line);
+        }
+    }
+
+    /**
+     * The person who was paid receives the same invoice a client gets after an awaiting payment.
+     */
+    protected function sendPaidInvoice($phone, $name, $amount, $reason, $requester, CampayPayout $line = null)
+    {
+        $reference = $line ? trim((string) $line->external_reference) : '';
+        if ($reference === '' && $line) {
+            $reference = trim((string) $line->campay_reference);
+        }
+        if ($reference === '') {
+            $reference = $line ? 'payout-'.$line->id : 'payout';
+        }
+        $approverId = $line && $line->user_id ? (int) $line->user_id : (Auth::check() ? (int) Auth::id() : 0);
+        $approvedBy = '';
+        if ($approverId) {
+            $approver = \App\User::find($approverId);
+            $approvedBy = $approver ? trim((string) $approver->name) : '';
+        }
+        try {
+            app(\App\Services\MomoMiniReceipt::class)->send([
+                'front' => true,
+                'party' => 'RECEIVER',
+                'description' => 'Withdrawal',
+                'title' => 'Payment Confirmation',
+                'phone' => $phone,
+                'client_phone' => $phone,
+                'name' => $name,
+                'amount' => $amount,
+                'reason' => $reason,
+                'reference' => $reference,
+                'date' => $line && $line->updated_at ? $line->updated_at : now(),
+                'method' => 'Mobile Money',
+                'requested_by' => $requester,
+                'created_by' => $requester !== '' ? $requester : $approvedBy,
+                'approved_by' => $approvedBy,
+                'approver_id' => $approverId,
+            ]);
+        } catch (\Throwable $e) {
+            \Log::warning('Payout invoice failed: '.$e->getMessage());
+            app(\App\Services\ClientNoticeService::class)->send($phone, $this->paidText($name, $amount, $reason, $requester), false);
         }
     }
 
@@ -1979,5 +2049,36 @@ class PayoutController extends Controller
         if (! Auth::check() || ! in_array((int) Auth::user()->role_id, [1, 2], true)) {
             abort(403);
         }
+    }
+
+    /**
+     * Money leaves only after a fresh WhatsApp code. Save, reject, and delete do not use this.
+     *
+     * @return \Illuminate\Http\RedirectResponse|null
+     */
+    protected function stepUp(Request $request)
+    {
+        if (\App\Support\PayoutStepUp::passes($request)) {
+            return null;
+        }
+        $user = Auth::user();
+        $phone = $user ? trim((string) $user->phone) : '';
+        if ($phone === '' && $user && method_exists($user, 'whatsappPhone')) {
+            $phone = trim((string) $user->whatsappPhone());
+        }
+        if ($phone === '') {
+            return back()->with('not_permitted', 'Add a WhatsApp number on your account before sending money. Nothing was paid.');
+        }
+        if (! \App\Support\PayoutStepUp::send($request, $phone)) {
+            return back()->with('not_permitted', 'The withdrawal code could not be sent. Nothing was paid.');
+        }
+        $typed = trim((string) $request->input('payout_code', '')) !== '';
+
+        return back()->withInput()->with(
+            'not_permitted',
+            $typed
+                ? 'That withdrawal code is wrong or has expired. Nothing was paid.'
+                : 'A withdrawal code was sent to your WhatsApp. Enter it and submit again. Nothing was paid yet.'
+        );
     }
 }

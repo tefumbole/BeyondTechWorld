@@ -489,10 +489,8 @@ echo $response;
             $role->revokePermissionTo('search_all_products');
         } catch (\Throwable $e) {
         }
-        if (! \App\Support\LocalDevAuth::skipStaffOtp() && $role->hasPermissionTo('one_time_otp')) {
-            if (Auth::user()->otp_verify == 0) {
-                return redirect()->route('check.otp');
-            }
+        if (\App\Support\StaffLoginOtp::required($role) && Auth::user()->otp_verify == 0) {
+            return redirect()->route('check.otp');
         }
 
         if(Auth::user()->role_id == 7) {
