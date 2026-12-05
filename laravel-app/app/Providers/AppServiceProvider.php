@@ -49,6 +49,7 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot()
     {
+        \App\Support\BlockedParty::register();
         if (\App\Support\MaiDatabase::cron() && \App\Support\MaiDatabase::separated()) {
             \App\Support\MaiDatabase::useMai();
         }

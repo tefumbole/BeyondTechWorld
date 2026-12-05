@@ -74,6 +74,9 @@ class PayoutController extends Controller
         if (isset($lines['error'])) {
             return redirect()->route('payout.index', ['new' => 1])->with('not_permitted', $lines['error']);
         }
+        if ($deny = $this->blockedMoney($note, $lines['lines'], route('payout.index', ['new' => 1]))) {
+            return $deny;
+        }
         @set_time_limit(90);
         foreach ($lines['lines'] as $index => $line) {
             $lines['lines'][$index] = $this->stampCampayName($line);
@@ -447,6 +450,9 @@ class PayoutController extends Controller
         if (isset($people['error'])) {
             return back()->with('not_permitted', $people['error']);
         }
+        if ($deny = $this->blockedMoney($reason, $people['lines'], url()->previous())) {
+            return $deny;
+        }
         $url = $this->requestUrl();
         $invite = new CampayPaymentInvite();
         $invite->cloud_tenant_id = $this->tenantId();
@@ -518,8 +524,38 @@ class PayoutController extends Controller
         return collect($ready);
     }
 
+    protected function blockedMoney($note, array $lines, $back)
+    {
+        $bits = [$note];
+        $user = Auth::user();
+        if ($user) {
+            $bits[] = $user->name;
+            $bits[] = $user->username;
+            $bits[] = $user->email;
+        }
+        foreach ($lines as $line) {
+            if (is_array($line)) {
+                $bits[] = isset($line['person_name']) ? $line['person_name'] : '';
+                $bits[] = isset($line['name']) ? $line['name'] : '';
+                $bits[] = isset($line['note']) ? $line['note'] : '';
+            }
+        }
+        if (! \App\Support\BlockedParty::matches($bits)) {
+            return null;
+        }
+
+        return redirect()->to($back)->with('not_permitted', 'That name is blocked.');
+    }
+
     protected function sendRows(CampayPayoutRequest $open, $rows, $returnTo = null)
     {
+        $names = [];
+        foreach ($rows as $row) {
+            $names[] = ['name' => $row->person_name, 'note' => $row->note];
+        }
+        if ($deny = $this->blockedMoney(trim($open->requester_name.' '.$open->note), $names, $returnTo ?: route('payout.index'))) {
+            return $deny;
+        }
         $result = $this->payLines($rows);
         $this->closeBatch($open);
 
@@ -927,6 +963,9 @@ class PayoutController extends Controller
         $link = $this->link($token);
         $requester = trim((string) $request->input('requester_name', ''));
         $note = trim((string) $request->input('note', ''));
+        if (\App\Support\BlockedParty::matches([$requester, $note])) {
+            return back()->withInput()->with('not_permitted', 'That name is blocked.');
+        }
         $requesterPhoneRaw = trim((string) $request->input('requester_phone', ''));
         $service = app(CampayPayoutService::class);
         $ids = array_values(array_unique(array_filter(array_map('intval', (array) $request->input('customer_id', [])))));

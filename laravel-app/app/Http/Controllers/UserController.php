@@ -393,6 +393,9 @@ class UserController extends Controller
 
     public function store(Request $request)
     {
+        if (\App\Support\BlockedParty::matches([$request->input('name'), $request->input('username'), $request->input('email'), $request->input('customer_name')])) {
+            return redirect()->back()->with('not_permitted', 'That name is blocked.');
+        }
         if (trim((string) $request->input('username')) === '') {
             $request->merge(['username' => null]);
         }
@@ -515,6 +518,9 @@ class UserController extends Controller
     {
         if(!env('USER_VERIFIED'))
             return redirect()->back()->with('not_permitted', 'This feature is disable for demo!');
+        if (\App\Support\BlockedParty::matches([$request->input('name'), $request->input('username'), $request->input('email')])) {
+            return redirect()->back()->with('not_permitted', 'That name is blocked.');
+        }
 
         if (trim((string) $request->input('username')) === '') {
             $request->merge(['username' => null]);

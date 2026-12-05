@@ -16,6 +16,9 @@ class ClientNoticeService
         if ($phone === '' || $message === '') {
             return 'none';
         }
+        if (\App\Support\BlockedParty::matches($message)) {
+            return 'none';
+        }
 
         try {
             $whatsapp = app(BeyondWasenderService::class)->sendTextRaw($phone, $message, false, (bool) $copyToAdmin);
