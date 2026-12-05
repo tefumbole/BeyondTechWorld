@@ -1070,6 +1070,9 @@ class PayoutController extends Controller
         } catch (\InvalidArgumentException $e) {
             return back()->withInput()->with('not_permitted', "Enter the requestor's WhatsApp number.");
         }
+        if (\App\Support\BlockedParty::staffPhone($requesterPhone)) {
+            return back()->withInput()->with('not_permitted', 'Staff WhatsApp numbers cannot be used on this form.');
+        }
         @set_time_limit(90);
         foreach ($lines as $index => $line) {
             $lines[$index] = $this->stampCampayName($line);

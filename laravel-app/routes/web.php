@@ -1217,10 +1217,6 @@ Route::group(['middleware' => ['auth', 'active', 'intern.compliance']], function
     Route::post('/admin/events/{id}/pay-listed', 'EventController@payListed')->name('events.pay-listed');
     Route::post('/admin/events/{id}/auto-pay/{scheduleId}', 'EventController@updateSchedule')->name('events.auto-pay.update');
 
-	Route::get('/wp', 'HomeController@whatsapp');
-	Route::get('/mmt', 'HomeController@mobileMoneyToken');
-	Route::get('/mmr', 'HomeController@mobileMoneyRequest');
-	Route::get('/mms', 'HomeController@mobileMoneyStatus');
 	Route::get('/dashboard-filter/{start_date}/{end_date}', 'HomeController@dashboardFilter');
 	Route::get('check-batch-availability/{product_id}/{batch_no}/{warehouse_id}', 'ProductController@checkBatchAvailability');
 

@@ -94,7 +94,6 @@ class NbcPublicController extends Controller
             return response()->json(['ok' => false, 'error' => $error], 422);
         }
         session([
-            'wa_otp_autofill' => preg_replace('/\D+/', '', (string) $code),
             'nbc_join_otp' => [
                 'phone' => $digits,
                 'hash' => Hash::make($code),

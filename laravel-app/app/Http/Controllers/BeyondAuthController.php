@@ -858,11 +858,8 @@ class BeyondAuthController extends Controller
 
     public function sameDeviceOtp(Request $request)
     {
-        $digits = preg_replace('/\D+/', '', (string) $request->session()->pull('wa_otp_autofill', ''));
-        if (strlen($digits) !== 6) {
-            return response()->json(['code' => null]);
-        }
+        $request->session()->forget('wa_otp_autofill');
 
-        return response()->json(['code' => $digits]);
+        return response()->json(['code' => null]);
     }
 }

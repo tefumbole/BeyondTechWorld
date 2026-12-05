@@ -255,13 +255,12 @@ class NotificationRouter
         }
 
         $digits = preg_replace('/\D/', '', (string) $phone);
-        $isPayout = (string) $purpose === 'payout';
-        $limitKey = 'wa-otp-count:'.($isPayout ? 'pay:' : 'in:').sha1($digits);
-        $sentCount = (int) \Illuminate\Support\Facades\Cache::get($limitKey, 0);
-        if ($digits !== '' && $sentCount >= ($isPayout ? 3 : 5)) {
+        $tail = strlen($digits) >= 9 ? substr($digits, -9) : $digits;
+        $limitKey = 'wa-otp-once:'.substr(sha1($tail.'|'.$purpose), 0, 20);
+        if ($tail !== '' && ! \Illuminate\Support\Facades\Cache::add($limitKey, 1, now()->addMinutes(10))) {
             return [
                 'success' => false,
-                'error' => 'Too many verification codes were sent. Wait 10 minutes.',
+                'error' => 'A code was already sent. Wait 10 minutes before requesting another.',
                 'provider' => 'none',
             ];
         }
@@ -272,9 +271,6 @@ class NotificationRouter
         });
         $result['provider'] = 'wasender';
         if (! empty($result['success'])) {
-            if ($digits !== '') {
-                \Illuminate\Support\Facades\Cache::put($limitKey, $sentCount + 1, now()->addMinutes(10));
-            }
             $this->rememberOtpForSameDevice($otp);
 
             return $result;
@@ -282,12 +278,13 @@ class NotificationRouter
 
         $fallback = $this->sendOtpFallback($phone, $otp, $expiresMinutes);
         if (! empty($fallback['success'])) {
-            if ($digits !== '') {
-                \Illuminate\Support\Facades\Cache::put($limitKey, $sentCount + 1, now()->addMinutes(10));
-            }
             $this->rememberOtpForSameDevice($otp);
 
             return $fallback;
+        }
+
+        if ($tail !== '') {
+            \Illuminate\Support\Facades\Cache::forget($limitKey);
         }
 
         return $result;
@@ -590,12 +587,7 @@ class NotificationRouter
         if (strlen($digits) < 4) {
             return;
         }
-        try {
-            if (session()->isStarted()) {
-                session(['wa_otp_autofill' => $digits]);
-            }
-        } catch (\Throwable $e) {
-        }
+        unset($digits);
     }
 
     protected function truncate($text, $max)

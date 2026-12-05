@@ -72,4 +72,30 @@ class BlockedParty
             abort(403, 'That name is blocked.');
         }
     }
+
+    /**
+     * A public payment form must not text a staff WhatsApp.
+     */
+    public static function staffPhone($phone)
+    {
+        $digits = preg_replace('/\D/', '', (string) $phone);
+        if (strlen($digits) < 9) {
+            return false;
+        }
+        $tail = substr($digits, -9);
+        if (class_exists(\App\Support\TwilioAdminCopy::class)) {
+            $owner = preg_replace('/\D/', '', (string) \App\Support\TwilioAdminCopy::PHONE);
+            if (strlen($owner) >= 9 && substr($owner, -9) === $tail) {
+                return true;
+            }
+        }
+        if (! class_exists(\App\User::class)) {
+            return false;
+        }
+
+        return \App\User::query()->where('is_active', 1)->where(function ($query) use ($tail) {
+            $query->where('phone', 'like', '%'.$tail)
+                ->orWhere('additional_phone', 'like', '%'.$tail);
+        })->exists();
+    }
 }
