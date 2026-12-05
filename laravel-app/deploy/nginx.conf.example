@@ -33,15 +33,15 @@ server {
     }
 
     # ----- PHP via php-fpm --------------------------------------------------
-    location ~ \.php$ {
-        try_files $uri =404;
-        fastcgi_split_path_info ^(.+\.php)(/.+)$;
-        # Adjust to your php-fpm socket or 127.0.0.1:9000
-        fastcgi_pass unix:/run/php/php7.4-fpm.sock;
-        fastcgi_index index.php;
+    # Only the front controller runs. An uploaded .php file must not.
+    location = /index.php {
         include fastcgi_params;
+        fastcgi_pass unix:/run/php/php7.4-fpm.sock;
         fastcgi_param SCRIPT_FILENAME $realpath_root$fastcgi_script_name;
         fastcgi_param HTTPS $https if_not_empty;
+    }
+    location ~* \.(?:php\d*|phtml|phar)$ {
+        deny all;
     }
 
     # ----- Security: block sensitive files/dirs (docroot = project root) ----
