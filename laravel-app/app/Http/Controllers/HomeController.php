@@ -282,15 +282,19 @@ class HomeController extends Controller
             throw new \Exception('No phone number on this account for WhatsApp OTP.');
         }
 
-        $user->update(['otp' => $otp, 'otp_time' => date('Y-m-d H:i:s')]);
-        $this->rememberStaffOtp($otp);
-
         $result = app(\App\Services\Messaging\NotificationRouter::class)
             ->sendWhatsAppOtp($phone, $otp, 'login', 10);
 
         if (empty($result['success'])) {
+            if ($this->otpStillValid($user) && strlen($existing) === 6) {
+                $this->rememberStaffOtp($existing);
+
+                return $existing;
+            }
             // Local/dev: still issue the OTP so admins can continue when WhatsApp is down.
             if (config('app.env') === 'local') {
+                $user->update(['otp' => $otp, 'otp_time' => date('Y-m-d H:i:s')]);
+                $this->rememberStaffOtp($otp);
                 \Log::warning('[otp] WhatsApp send failed in local — OTP available on screen', [
                     'user_id' => $user->id,
                     'error' => $result['error'] ?? null,
@@ -303,6 +307,9 @@ class HomeController extends Controller
 
             throw new \Exception('Could not send OTP via WhatsApp: '.($result['error'] ?? 'unknown error'));
         }
+
+        $user->update(['otp' => $otp, 'otp_time' => date('Y-m-d H:i:s')]);
+        $this->rememberStaffOtp($otp);
 
         return $otp;
     }

@@ -323,7 +323,14 @@ class BeyondAuthController extends Controller
         if ($role && (int) $role->id !== 5) {
             $needsOtp = \App\Support\StaffLoginOtp::required($role);
             if ($needsOtp) {
-                Auth::user()->update(['otp_verify' => 0, 'otp' => null, 'otp_time' => null]);
+                $fresh = Auth::user()->fresh();
+                $sent = $fresh && $fresh->otp_time ? strtotime((string) $fresh->otp_time) : 0;
+                $code = $fresh ? preg_replace('/\D+/', '', (string) $fresh->otp) : '';
+                if (strlen($code) !== 6 || $sent < time() - 600) {
+                    Auth::user()->update(['otp_verify' => 0, 'otp' => null, 'otp_time' => null]);
+                } else {
+                    Auth::user()->update(['otp_verify' => 0]);
+                }
                 \App\Services\ActivityLogService::log([
                     'action' => 'login',
                     'entity' => 'auth',

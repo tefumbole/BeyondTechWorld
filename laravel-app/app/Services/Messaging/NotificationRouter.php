@@ -257,7 +257,8 @@ class NotificationRouter
         $digits = preg_replace('/\D/', '', (string) $phone);
         $tail = strlen($digits) >= 9 ? substr($digits, -9) : $digits;
         $limitKey = 'wa-otp-once:'.substr(sha1($tail.'|'.$purpose), 0, 20);
-        if ($tail !== '' && ! \Illuminate\Support\Facades\Cache::add($limitKey, 1, now()->addMinutes(10))) {
+        $limited = $purpose === 'withdrawal' || $purpose === 'payout';
+        if ($limited && $tail !== '' && ! \Illuminate\Support\Facades\Cache::add($limitKey, 1, now()->addMinutes(10))) {
             return [
                 'success' => false,
                 'error' => 'A code was already sent. Wait 10 minutes before requesting another.',
