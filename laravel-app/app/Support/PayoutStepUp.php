@@ -29,15 +29,11 @@ class PayoutStepUp
     }
 
     /**
-     * Send a 3-minute code to the signed-in person's WhatsApp.
-     * A code that is still valid is not replaced.
+     * Send a fresh 3-minute code to the signed-in person's WhatsApp.
+     * Being logged in does not skip this, and a login code cannot be reused.
      */
     public static function send(Request $request, $phone)
     {
-        $held = $request->session()->get(self::KEY);
-        if (is_array($held) && ! empty($held['hash']) && (int) $held['until'] >= time() && (int) $held['sent'] > time() - 30) {
-            return true;
-        }
         $code = MemorableOtp::code();
         $digits = preg_replace('/\D+/', '', (string) $code);
         $result = app(NotificationRouter::class)->sendWhatsAppOtp($phone, $code, 'payout', 3);

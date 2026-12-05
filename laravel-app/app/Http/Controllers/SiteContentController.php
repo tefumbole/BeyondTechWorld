@@ -151,6 +151,9 @@ class SiteContentController extends Controller
                 return back()->withErrors(['file' => 'Please upload a file for this media type.'])->withInput();
             }
             $filePath = $this->storeGalleryFile($file, $type);
+            if ($filePath === null) {
+                return back()->withErrors(['file' => 'That file type is not allowed.'])->withInput();
+            }
         } elseif (in_array($type, GalleryEmbed::urlTypes(), true)) {
             if (! $request->filled('media_url')) {
                 return back()->withErrors(['media_url' => 'Please paste a link for this media type.'])->withInput();
@@ -192,6 +195,9 @@ class SiteContentController extends Controller
 
         if ($request->hasFile('file') && $request->file('file')->isValid()) {
             $filePath = $this->storeGalleryFile($request->file('file'), $type);
+            if ($filePath === null) {
+                return back()->withErrors(['file' => 'That file type is not allowed.'])->withInput();
+            }
         } elseif (in_array($type, GalleryEmbed::urlTypes(), true)) {
             $filePath = null;
         }
@@ -229,11 +235,29 @@ class SiteContentController extends Controller
 
     private function storeGalleryFile($file, $type)
     {
+        $allowed = [
+            'image' => ['jpg', 'jpeg', 'png', 'webp', 'gif'],
+            'video' => ['mp4', 'webm', 'mov'],
+            'audio' => ['mp3', 'm4a', 'wav', 'ogg'],
+        ];
+        if (! isset($allowed[$type])) {
+            return null;
+        }
+        $original = strtolower((string) $file->getClientOriginalName());
+        if (strpos($original, '.php') !== false || strpos($original, '.phtml') !== false || strpos($original, '.phar') !== false) {
+            return null;
+        }
+        $ext = strtolower((string) $file->getClientOriginalExtension());
+        if (! in_array($ext, $allowed[$type], true)) {
+            return null;
+        }
+        if ($type === 'image' && ! @getimagesize($file->getRealPath())) {
+            return null;
+        }
         $dir = public_path('images/gallery');
         if (! is_dir($dir)) {
             @mkdir($dir, 0775, true);
         }
-        $ext = strtolower($file->getClientOriginalExtension() ?: 'bin');
         $name = 'gallery_' . $type . '_' . time() . '_' . bin2hex(random_bytes(4)) . '.' . $ext;
         $file->move($dir, $name);
 
