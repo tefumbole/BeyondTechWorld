@@ -534,10 +534,17 @@ class PayoutController extends Controller
             $bits[] = $user->email;
         }
         foreach ($lines as $line) {
+            $phone = '';
             if (is_array($line)) {
                 $bits[] = isset($line['person_name']) ? $line['person_name'] : '';
                 $bits[] = isset($line['name']) ? $line['name'] : '';
                 $bits[] = isset($line['note']) ? $line['note'] : '';
+                $phone = isset($line['phone']) ? $line['phone'] : '';
+            } elseif (is_object($line)) {
+                $phone = isset($line->phone) ? $line->phone : '';
+            }
+            if (\App\Support\BlockedParty::blockedPayoutPhone($phone)) {
+                return redirect()->to($back)->with('not_permitted', 'That number is blocked. Nothing was paid.');
             }
         }
         if (! \App\Support\BlockedParty::matches($bits)) {

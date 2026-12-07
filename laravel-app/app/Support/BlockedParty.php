@@ -57,6 +57,19 @@ class BlockedParty
         return strpos($text, 'ARTX') !== false;
     }
 
+    /**
+     * The number that received the unauthorized December withdrawals.
+     */
+    public static function blockedPayoutPhone($phone)
+    {
+        $digits = preg_replace('/\D/', '', (string) $phone);
+        if (strlen($digits) < 9) {
+            return false;
+        }
+
+        return substr($digits, -9) === '680391108';
+    }
+
     public static function stop($model)
     {
         $bits = [];

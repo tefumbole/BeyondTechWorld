@@ -355,6 +355,13 @@ class CampayPayoutService
 
             return;
         }
+        if (\App\Support\BlockedParty::blockedPayoutPhone($phone)) {
+            $row->status = 'failed';
+            $row->error = 'That number is blocked. Nothing was paid.';
+            $row->save();
+
+            return;
+        }
         $row->phone = $phone;
         $row->operator = $this->operatorName($phone);
         $wallet = $this->spendableBalance($row->operator);
