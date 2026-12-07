@@ -24,19 +24,19 @@ class SiteSessionTest extends TestCase
 
         $this->assertTrue(SiteSession::apply('beyondtechworld.com'));
         $this->assertSame('beyond_site_session', config('session.cookie'));
-        $this->assertSame('.beyondtechworld.com', config('session.domain'));
+        $this->assertNull(config('session.domain'));
 
         $response = new \Illuminate\Http\Response('ok');
-        SiteSession::dropHostOnly($response);
+        SiteSession::dropParent($response);
         $cleared = false;
         foreach ($response->headers->getCookies() as $cookie) {
-            if ($cookie->getName() === 'beyond_site_session' && ($cookie->getDomain() === null || $cookie->getDomain() === '') && $cookie->isSecure()) {
+            if ($cookie->getName() === 'beyond_site_session' && $cookie->getDomain() === '.beyondtechworld.com' && $cookie->getExpiresTime() < time()) {
                 $cleared = true;
             }
         }
         $this->assertTrue($cleared);
 
-        $this->assertSame('/whatsapp-mai', AuthIntended::safePath('https://mai.beyondtechworld.com/whatsapp-mai'));
+        $this->assertNull(AuthIntended::safePath('https://mai.beyondtechworld.com/whatsapp-mai'));
         $this->assertSame('/admin/payments?id=1', AuthIntended::safePath('https://www.beyondtechworld.com/admin/payments?id=1'));
         $this->assertSame('/admin', AuthIntended::safePath('https://beyondtechworld.com/admin'));
         $this->assertNull(AuthIntended::safePath('https://example.com/admin'));

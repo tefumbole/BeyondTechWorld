@@ -667,7 +667,7 @@ class MaiCustomerEntryTest extends TestCase
                 'body' => 'Hello from MAI',
                 'send_token' => 'blockedtoken1',
             ]);
-        $blocked->assertRedirect('https://mai.beyondtechworld.com/whatsapp-mai/inbox');
+        $blocked->assertRedirect('/admin/whatsapp/chats');
 
         config(['cloud.mai_customer.transport' => function ($method, $path, $body = null) {
             $this->calls[] = $method.' '.$path;

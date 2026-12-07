@@ -133,8 +133,9 @@ class CloudSubscribeWizardTest extends TestCase
         $this->get('/subscriptions')->assertRedirect('/cloud/register');
         $catalog = $this->get('/cloud/register');
         $catalog->assertOk()->assertSee('Individual')->assertSee('Company')->assertSee('Phone number')->assertDontSee('Confirm password')->assertSee('Quotations')->assertSee('Digital Invitations')->assertDontSee('WhatsApp Hub');
-        $catalog->assertSee('Whats MAI')->assertSee('branding/mbole-ai.png')->assertSee('https://mai.beyondtechworld.com');
-        $this->get('http://beyondtechworld.com/whatsapp-mai')->assertRedirect('https://mai.beyondtechworld.com');
+        $catalog->assertDontSee('Whats MAI')->assertDontSee('https://mai.beyondtechworld.com');
+        $this->get('http://beyondtechworld.com/whatsapp-mai')->assertNotFound();
+        $this->get('http://beyondtechworld.com/cloud/login')->assertNotFound();
         $this->get('http://mai.beyondtechworld.com/')->assertOk()->assertSee('How it works')->assertSee('5,400')->assertSee('WhatsApp MAI')->assertSee('Start free trial')->assertDontSee('Verify phone number')->assertDontSee('Create an account');
         $this->get('http://mai.beyondtechworld.com/whatsapp-mai')->assertOk()->assertSee('How it works')->assertSee('5,400')->assertDontSee('Sign in with your phone number');
         $this->get('http://mai.beyondtechworld.com/whatsapp-mai/manifest.webmanifest')->assertOk()->assertSee('"start_url":"/"', false);

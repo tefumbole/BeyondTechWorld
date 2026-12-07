@@ -93,6 +93,9 @@ class AuthIntended
         if (preg_match('#^https?://#i', $url) || strpos($url, '//') === 0) {
             $parts = parse_url($url);
             $host = isset($parts['host']) ? strtolower($parts['host']) : '';
+            if ($host === strtolower(\App\Support\MaiHost::name())) {
+                return null;
+            }
             $appHost = strtolower((string) parse_url(config('app.url'), PHP_URL_HOST));
             $sameSite = $host === $appHost || \App\Support\SiteSession::family($host);
             if ($host !== '' && $appHost !== '' && ! $sameSite) {

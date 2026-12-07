@@ -89,6 +89,9 @@ class CloudPortalController extends Controller
 
     public function showRegister()
     {
+        if (\App\Support\MaiHost::isMainSite() && strtoupper((string) request('service')) === 'MESSAGING') {
+            abort(404);
+        }
         $token = Str::random(40);
         session(['cloud_onboard_token' => $token]);
         $open = CloudPublicSignup::open();
@@ -553,6 +556,9 @@ class CloudPortalController extends Controller
     public function register(Request $request)
     {
         $fromMai = (string) $request->input('mai') === '1' || (string) $request->input('mai_join') === '1';
+        if ($fromMai && \App\Support\MaiHost::isMainSite($request)) {
+            abort(404);
+        }
         $back = (string) $request->input('mai_join') === '1' ? 'whatsapp.mai.open' : ($fromMai ? 'whatsapp.mai' : 'cloud.register');
         $phone = app(\App\Services\Cloud\CloudMbolePrice::class)->e164($request->input('phone'), $request->input('dial'));
         if ($phone !== '') {

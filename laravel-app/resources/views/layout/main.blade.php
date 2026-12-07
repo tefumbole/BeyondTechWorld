@@ -6,7 +6,7 @@
         @if(!Route::is('whatsapp.chats'))
         <link rel="icon" type="image/png" href="{{url('public/logo', $general_setting->site_logo)}}" />
         @endif
-          @if(Route::is('whatsapp.chats'))
+          @if(\App\Support\MaiHost::is() && Route::is('whatsapp.chats', 'whatsapp.mai.inbox'))
             <title>Whats MAI</title>
           @elseif(!Route::is('report.customer'))
             <title>{{$general_setting->site_title}}</title>
@@ -17,7 +17,7 @@
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
         <meta name="robots" content="all,follow">
         <meta name="csrf-token" content="{{ csrf_token() }}">
-        @if(Route::is('whatsapp.chats'))
+        @if(\App\Support\MaiHost::is() && Route::is('whatsapp.chats', 'whatsapp.mai.inbox'))
         <meta name="theme-color" content="#0b3d91">
         <meta name="apple-mobile-web-app-capable" content="yes">
         <meta name="mobile-web-app-capable" content="yes">
@@ -1061,10 +1061,6 @@
                                 }
                             }
                         @endphp
-                        @if(Auth::check() && in_array((int) Auth::user()->role_id, [1, 2], true))
-                            <li id="mai-dashboard-menu" data-nav-key="mai-dashboard"><a href="{{ route('whatsapp.mai.dashboard') }}"><i class="dripicons-meter"></i><span>MAI</span></a></li>
-                            <li id="mai-voice-menu" data-nav-key="mai"><a href="{{ route('mai.voice') }}"><i class="fa fa-phone"></i><span>MAI Voice</span></a></li>
-                        @endif
                         @if($whatsapp_module_active && Auth::check() && (int) Auth::user()->role_id === 1)
                             <li id="whatsapp-dashboard-menu" data-nav-key="whatsapp-dashboard"><a href="{{ route('whatsapp.index') }}"><i class="dripicons-meter"></i><span>Dashboard</span></a></li>
                             <li class="has-product-nav" data-nav-key="whatsapp"><a href="{{ route('whatsapp.chats') }}" data-nav-key="whatsapp"> <i class="fa fa-whatsapp"></i><span>WhatsApp Hub</span></a>
@@ -1080,19 +1076,6 @@
                                     <li id="whatsapp-assistant-menu"><a href="{{ route('whatsapp.assistant') }}">AI Assistant</a></li>
                                     <li id="whatsapp-brief-menu"><a href="{{ route('whatsapp.brief') }}">AI brief</a></li>
                                     <li id="whatsapp-people-menu"><a href="{{ route('whatsapp.people') }}">People I know</a></li>
-                                    @php
-                                        $maiDashboardAllowed = Auth::check() && in_array((int) Auth::user()->role_id, [1, 2], true);
-                                        if (! $maiDashboardAllowed && isset($role) && $role) {
-                                            try {
-                                                $maiDashboardAllowed = $role->hasPermissionTo('whatsapp.manage');
-                                            } catch (\Exception $e) {
-                                                $maiDashboardAllowed = false;
-                                            }
-                                        }
-                                    @endphp
-                                    @if($maiDashboardAllowed)
-                                        <li id="whatsapp-mai-dashboard-menu"><a href="{{ route('whatsapp.mai.dashboard') }}">Whats MAI</a></li>
-                                    @endif
                                 </ul>
                             </li>
                         @endif

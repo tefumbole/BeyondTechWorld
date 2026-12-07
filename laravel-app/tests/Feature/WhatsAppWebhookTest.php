@@ -363,7 +363,7 @@ class WhatsAppWebhookTest extends WhatsAppHubTestCase
 
         $this->actingAs($person);
         session(['whatsapp_chats_only' => 1]);
-        $this->get('/admin/whatsapp')->assertRedirect(\App\Support\MaiHost::url('/whatsapp-mai/inbox'));
+        $this->get('/admin/whatsapp')->assertRedirect('/admin/whatsapp/chats');
 
         $request = \Illuminate\Http\Request::create('/admin/whatsapp/conversations/5/enable-ai', 'POST');
         $request->setUserResolver(function () use ($person) {
@@ -373,7 +373,7 @@ class WhatsAppWebhookTest extends WhatsAppHubTestCase
             return response('allowed', 200);
         });
         $this->assertSame(302, $response->getStatusCode());
-        $this->assertSame(\App\Support\MaiHost::url('/whatsapp-mai/inbox'), $response->headers->get('Location'));
+        $this->assertSame(url('/admin/whatsapp/chats'), $response->headers->get('Location'));
 
         $home = \Illuminate\Http\Request::create('http://beyondtechworld.com/', 'GET');
         $home->setUserResolver(function () use ($person) {
@@ -393,7 +393,7 @@ class WhatsAppWebhookTest extends WhatsAppHubTestCase
             return response('admin', 200);
         });
         $this->assertSame(302, $kept->getStatusCode());
-        $this->assertSame(\App\Support\MaiHost::url('/whatsapp-mai/inbox'), $kept->headers->get('Location'));
+        $this->assertSame('http://beyondtechworld.com/admin/whatsapp/chats', $kept->headers->get('Location'));
     }
 
     public function test_guest_cannot_open_hub()

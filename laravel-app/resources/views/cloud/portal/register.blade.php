@@ -920,7 +920,7 @@
             if (json && json.status === 'CONNECTING' && !json.qr) {
                 if (wait) {
                     wait.hidden = false;
-                    wait.textContent = 'Opening Whats MAI…';
+                    wait.textContent = @json(($selected ?? '') === 'MESSAGING' ? 'Opening Whats MAI…' : 'Opening your workspace…');
                 }
                 if (image) image.hidden = true;
                 return;
@@ -1119,7 +1119,7 @@
                     writeName();
                     var note = document.getElementById('name-note');
                     if (form.getAttribute('data-mai') === '1') {
-                        note.textContent = "Enter the name you'd like to use on Whats MAI.";
+                        note.textContent = @json(($selected ?? '') === 'MESSAGING' ? "Enter the name you'd like to use on Whats MAI." : 'Enter the name for this account.');
                     } else if (named && identity.source === 'campay') {
                         note.textContent = kind.value === 'company'
                             ? 'Campay returned this name for the contact person. Change it if it is not correct.'

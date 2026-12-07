@@ -789,7 +789,7 @@ try {
     if (savedTheme === 'navy') themeApp.classList.add('theme-navy');
 } catch (e) {}
 </script>
-    <nav class="chat-rail" aria-label="Whats MAI">
+    <nav class="chat-rail" aria-label="{{ !empty($personalHub) ? 'Whats MAI' : 'WhatsApp' }}">
         <a class="{{ $pane === 'chats' || $pane === '' ? 'is-on' : '' }}" href="{{ route($hubRoute) }}">Chats</a>
         <a class="{{ in_array($pane, ['schedules', 'schedule', 'schedule-message', 'scheduled'], true) ? 'is-on' : '' }}" href="{{ route($hubRoute, ['pane' => 'schedules']) }}">Schedule</a>
         <a class="{{ $pane === 'calls' ? 'is-on' : '' }}" href="{{ route($hubRoute, ['pane' => 'calls']) }}">Calls</a>
@@ -830,13 +830,13 @@ try {
                 </button>
             </div>
             <div class="inbox-brand">
-                <h1>{{ $pane === 'updates' ? 'Updates' : ((!empty($personalHub) && $ownerName !== '') ? $ownerName : 'Whats MAI') }}</h1>
+                <h1>{{ $pane === 'updates' ? 'Updates' : ((!empty($personalHub) && $ownerName !== '') ? $ownerName : (!empty($personalHub) ? 'Whats MAI' : 'WhatsApp')) }}</h1>
                 <p class="inbox-screen">{{ $pane === 'updates' ? 'Updates' : ($pane === 'calls' ? 'Calls' : (in_array($pane, ['schedules', 'schedule', 'schedule-message', 'scheduled'], true) ? 'Schedule' : ($pane === 'announcements' ? 'Announcements' : 'Chats'))) }}</p>
                 <p class="inbox-status {{ $statusOn ? 'is-on' : 'is-off' }}"><i></i> {{ $statusOn ? 'Connected' : 'Not linked' }} · {{ $statusPhone }}</p>
             </div>
             <div class="inbox-tools">
                 <div class="inbox-who {{ $statusOn ? 'is-on' : 'is-off' }}">
-                    <strong>{{ $ownerName !== '' ? $ownerName : 'Whats MAI' }}</strong>
+                    <strong>{{ $ownerName !== '' ? $ownerName : (!empty($personalHub) ? 'Whats MAI' : 'WhatsApp') }}</strong>
                     <span><i></i>{{ $statusPhone }}</span>
                 </div>
                 <a class="inbox-icon inbox-camera" href="{{ route($hubRoute, ['pane' => 'updates']) }}" aria-label="Status">

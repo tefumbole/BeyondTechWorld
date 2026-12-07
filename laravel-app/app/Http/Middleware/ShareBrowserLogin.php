@@ -13,6 +13,9 @@ class ShareBrowserLogin
         if ($shared && $response instanceof \Symfony\Component\HttpFoundation\Response) {
             SiteSession::keep($request, $response);
             SiteSession::dropHostOnly($response);
+            if (! \App\Support\MaiHost::is($request)) {
+                SiteSession::dropParent($response);
+            }
         }
 
         return $response;

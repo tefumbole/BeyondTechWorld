@@ -8,8 +8,8 @@ use Symfony\Component\HttpFoundation\Response;
 class SiteSession
 {
     /**
-     * One browser login covers beyondtechworld.com and its subdomains.
-     * A link opened on this site then keeps the same session.
+     * Beyond and Mai each keep a login on their own host.
+     * A parent-domain cookie would be sent to the other site.
      */
     public static function apply($host)
     {
@@ -39,14 +39,14 @@ class SiteSession
         }
         config([
             'session.cookie' => 'beyond_site_session',
-            'session.domain' => '.beyondtechworld.com',
+            'session.domain' => null,
             'session.secure' => true,
             'session.same_site' => 'lax',
             'session.expire_on_close' => false,
             'session.lifetime' => $lifetime,
         ]);
         if (app()->bound('cookie')) {
-            app('cookie')->setDefaultPathAndDomain('/', '.beyondtechworld.com', true, 'lax');
+            app('cookie')->setDefaultPathAndDomain('/', null, true, 'lax');
         }
 
         return true;
@@ -155,6 +155,25 @@ class SiteSession
         }
         foreach (['beyond_site_session', 'beyond_enterprise_session', 'XSRF-TOKEN'] as $name) {
             self::dropHostCookie($response, $name);
+        }
+
+        return $response;
+    }
+
+    /**
+     * Retire a cookie that used to cover every subdomain.
+     */
+    public static function dropParent(Response $response)
+    {
+        foreach ([
+            'beyond_site_session',
+            'beyond_enterprise_session',
+            'XSRF-TOKEN',
+            'remember_web_'.sha1(\Illuminate\Auth\SessionGuard::class),
+            'remember_beyond_'.sha1(\Illuminate\Auth\SessionGuard::class),
+        ] as $name) {
+            $httpOnly = $name !== 'XSRF-TOKEN';
+            $response->headers->setCookie(new Cookie($name, '', 1, '/', '.beyondtechworld.com', true, $httpOnly, false, 'lax'));
         }
 
         return $response;

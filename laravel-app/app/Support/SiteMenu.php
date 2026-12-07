@@ -15,7 +15,6 @@ class SiteMenu
     {
         return [
             'home'         => 'Home',
-            'whatsapp-mai' => 'Whats MAI',
             'trainings'    => 'Training',
             'events'       => 'Events',
             'rentals'      => 'Rentals',
@@ -110,13 +109,7 @@ class SiteMenu
 
     public static function landingOrder()
     {
-        $saved = SiteSetting::getValue('landing_menu_order', []);
-        $ordered = self::ordered('landing_menu_order', self::landingItems());
-        if (! is_array($saved) || ! in_array('whatsapp-mai', $saved, true)) {
-            $ordered = self::moveBefore($ordered, 'whatsapp-mai', 'reviews');
-        }
-
-        return $ordered;
+        return self::ordered('landing_menu_order', self::landingItems());
     }
 
     public static function sideOrder()

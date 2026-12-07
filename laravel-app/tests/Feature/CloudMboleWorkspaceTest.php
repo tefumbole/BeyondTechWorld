@@ -36,14 +36,13 @@ class CloudMboleWorkspaceTest extends TestCase
         $this->assertFalse($service->phonesMatch('', '237670000000'));
     }
 
-    public function test_main_menu_opens_whatsapp_mai()
+    public function test_main_menu_stays_on_beyond()
     {
-        $this->assertSame('Whats MAI', SiteMenu::landingItems()['whatsapp-mai']);
+        $this->assertArrayNotHasKey('whatsapp-mai', SiteMenu::landingItems());
         $this->assertArrayNotHasKey('apply', SiteMenu::landingItems());
         $order = SiteMenu::landingOrder();
-        $reviews = array_search('reviews', $order, true);
-        $mai = array_search('whatsapp-mai', $order, true);
-        $this->assertTrue($reviews !== false && $mai === $reviews - 1);
+        $this->assertFalse(array_search('whatsapp-mai', $order, true));
+        $this->assertNotFalse(array_search('reviews', $order, true));
         $this->assertSame('Verification code', \App\WhatsApp\WhatsAppMessage::listPreview("*AUTHENTICATION*\n————"));
 
     }

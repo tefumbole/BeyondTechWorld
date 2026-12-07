@@ -333,7 +333,7 @@ class WhatsAppHubController extends Controller
             $personal = $this->personalHub();
             if (! $personal) {
                 if (\App\Services\Mai\MaiBusinessLine::is(optional(Auth::user())->phone)) {
-                    return redirect()->away(\App\Support\MaiHost::staffInboxUrl());
+                    return redirect()->route('whatsapp.mai.open')->with('not_permitted', 'This number uses the Beyond WhatsApp line.');
                 }
 
                 return redirect()->route('whatsapp.mai.link')->with('not_permitted', 'Use your personal WhatsApp number.');
