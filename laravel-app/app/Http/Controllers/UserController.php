@@ -248,6 +248,11 @@ class UserController extends Controller
                 $message = 'Intern updated. ERP user created as '.$assignable->name.'.';
             }
 
+            $linkedRole = Role::find($user->role_id);
+            if ($linkedRole) {
+                \App\Support\RolePermissionMenu::linkUsers($linkedRole);
+            }
+
             Application::whereIn('id', $relatedIds)->update(['user_id' => $user->id]);
 
             // Keep Beyond portal role in sync when present.
@@ -361,6 +366,10 @@ class UserController extends Controller
             $user->role_id = $assignable->id;
         }
         $user->save();
+        $linkedRole = Role::find($user->role_id);
+        if ($linkedRole) {
+            \App\Support\RolePermissionMenu::linkUsers($linkedRole);
+        }
 
         return response()->json([
             'ok' => true,
@@ -490,6 +499,10 @@ class UserController extends Controller
         $data['password'] = bcrypt($data['password']);
         $data['phone'] = $data['phone_number'];
         $user = User::create($data);
+        $linkedRole = Role::find($user->role_id);
+        if ($linkedRole) {
+            \App\Support\RolePermissionMenu::linkUsers($linkedRole);
+        }
         if($data['role_id'] == 5 || $data['role_id'] == 12) {
             $data['user_id'] = $user->id;
             $data['name'] = $data['customer_name'];
@@ -613,6 +626,10 @@ class UserController extends Controller
         if(!empty($request['password']))
             $input['password'] = bcrypt($request['password']);
         $lims_user_data->update($input);
+        $linkedRole = Role::find($lims_user_data->role_id);
+        if ($linkedRole) {
+            \App\Support\RolePermissionMenu::linkUsers($linkedRole);
+        }
         return redirect('user')->with('message2', 'Data updated successfullly');
     }
 

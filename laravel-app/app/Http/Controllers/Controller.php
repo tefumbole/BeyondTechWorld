@@ -32,12 +32,15 @@ class Controller extends BaseController
 
                 return redirect('/login');
             }
+            if ($this->user && in_array((int) $this->user->role_id, [1, 2], true)) {
+                \App\Support\AdminPermissions::sync();
+            }
             if ($this->user && $this->user->role_id != 5) {
                 $role = Role::find($this->user->role_id);
                 $all_permission = [];
                 if ($role) {
-                    $permissions = Role::findByName($role->name)->permissions;
-                    foreach ($permissions as $permission) {
+                    \App\Support\RolePermissionMenu::ensureGuard($role);
+                    foreach ($role->permissions as $permission) {
                         $all_permission[] = $permission->name;
                     }
                 }

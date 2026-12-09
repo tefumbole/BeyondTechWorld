@@ -154,14 +154,29 @@
                         @if(\App\Support\MaiHost::is())
                             @include('layout.mai_services')
                         @else
-                        @if(Auth::user()->role_id != 7)
+                        @php
+                            $beyHeld = isset($all_permission) && is_array($all_permission) ? $all_permission : [];
+                            $beyFull = in_array((int) Auth::user()->role_id, [1, 2], true);
+                            $beyCan = function ($name) use ($beyHeld, $beyFull) {
+                                return $beyFull || in_array($name, $beyHeld, true);
+                            };
+                        @endphp
+                        @if($beyCan('dashboard'))
                             <li id="sidebar-dashboard" data-nav-key="dashboard"><a href="{{ \App\Support\InternCompliance::dashboardUrl(Auth::user()) }}" data-nav-key="dashboard"> <i class="dripicons-meter"></i><span>{{ __('file.dashboard') }}</span></a></li>
                         @endif
-                        @if(in_array((int) Auth::user()->role_id, [1, 2], true))
+                        @if($beyCan('site-content'))
                             <li data-nav-key="site-content"><a href="{{ url('/admin/site-content') }}" data-nav-key="site-content"> <i class="dripicons-web"></i><span>Site Content</span></a></li>
+                        @endif
+                        @if($beyCan('subscriptions'))
                             <li data-nav-key="subscriptions"><a href="{{ route('cloud.admin') }}" data-nav-key="subscriptions"> <i class="dripicons-card"></i><span>Subscriptions</span></a></li>
+                        @endif
+                        @if($beyCan('leaders'))
                             <li data-nav-key="leaders"><a href="{{ url('/admin/leaders') }}" data-nav-key="leaders"> <i class="dripicons-user-group"></i><span>About Us Leaders</span></a></li>
+                        @endif
+                        @if($beyCan('reviews'))
                             <li data-nav-key="reviews"><a href="{{ url('/admin/reviews') }}" data-nav-key="reviews"> <i class="dripicons-star"></i><span>Reviews</span></a></li>
+                        @endif
+                        @if($beyCan('antivirus'))
                             <li data-nav-key="antivirus" class="{{ request()->is('admin/antivirus*') ? 'active' : '' }}"><a href="{{ url('/admin/antivirus') }}" data-nav-key="antivirus"> <i class="dripicons-document"></i><span>Antivirus</span></a></li>
                         @endif
                         <?php
@@ -444,17 +459,31 @@
                             ['role_id', $role->id]
                         ])->first() : null;
                         ?>
+                        @php
+                            $permissionItems = ['permissions_module','permissions-awaiting','permissions-approved','permissions-denied','permissions-list'];
+                            if (! $permissions_module_active) {
+                                $permissions_module_active = \App\Support\RolePermissionMenu::holdsAny($all_permission ?? [], $permissionItems);
+                            }
+                        @endphp
                         @if($permissions_module_active || $hrm_for_perms_active)
                             <li data-nav-key="permissions"><a href="#staff-permissions" aria-expanded="false" data-toggle="collapse"> <i class="dripicons-checkmark"></i><span>Permissions</span></a>
                                 <ul id="staff-permissions" class="collapse list-unstyled ">
+                                    @if($hrm_for_perms_active || \App\Support\RolePermissionMenu::visible($all_permission ?? [], 'permissions-awaiting', 'permissions_module', $permissionItems))
                                     <li id="perm-requests-menu">
                                         <a href="{{ route('permissions.requests') }}">Awaiting Approval
                                             @if($perm_pending_count > 0)<span class="beyond-attention-badge" data-count="{{ $perm_pending_count }}">{{ $perm_pending_count > 99 ? '99+' : $perm_pending_count }}</span>@endif
                                         </a>
                                     </li>
+                                    @endif
+                                    @if($hrm_for_perms_active || \App\Support\RolePermissionMenu::visible($all_permission ?? [], 'permissions-approved', 'permissions_module', $permissionItems))
                                     <li id="perm-approved-menu"><a href="{{ route('permissions.approved') }}">Approved Permissions</a></li>
+                                    @endif
+                                    @if($hrm_for_perms_active || \App\Support\RolePermissionMenu::visible($all_permission ?? [], 'permissions-denied', 'permissions_module', $permissionItems))
                                     <li id="perm-denied-menu"><a href="{{ route('permissions.denied') }}">Denied Permissions</a></li>
+                                    @endif
+                                    @if($hrm_for_perms_active || \App\Support\RolePermissionMenu::visible($all_permission ?? [], 'permissions-list', 'permissions_module', $permissionItems))
                                     <li id="perm-list-menu"><a href="{{ route('permissions.index') }}">Permissions Listings</a></li>
+                                    @endif
                                 </ul>
                             </li>
                         @endif
@@ -541,6 +570,11 @@
                             ['role_id', $role->id]
                         ])->first() : null;
                         ?>
+                        @php
+                            if (! $tasks_module_active) {
+                                $tasks_module_active = \App\Support\RolePermissionMenu::holdsAny($all_permission ?? [], ['tasks_module','tasks.view','tasks.create','tasks.edit','tasks.delete','tasks.settings']);
+                            }
+                        @endphp
                         @if($tasks_module_active)
                             <li data-nav-key="tasks"><a href="#tasks-module" aria-expanded="false" data-toggle="collapse"> <i class="dripicons-checklist"></i><span>Task Manager</span></a>
                                 <ul id="tasks-module" class="collapse list-unstyled ">
@@ -567,17 +601,39 @@
                                 ['role_id', $role->id]
                             ])->first() : null;
                         @endphp
+                        @php
+                            $jobItems = ['jobs_module','jobs-applicants','jobs-postings','jobs.create','jobs.edit','jobs.delete','jobs-internships','jobs-applications','jobs-awaiting','jobs-selected','jobs-rejected'];
+                            if (! $jobs_module_active) {
+                                $jobs_module_active = \App\Support\RolePermissionMenu::holdsAny($all_permission ?? [], $jobItems);
+                            }
+                        @endphp
                         @if($jobs_module_active)
                             <li data-nav-key="jobs"><a href="#jobs-module" aria-expanded="false" data-toggle="collapse"> <i class="dripicons-briefcase"></i><span>Job Board</span></a>
                                 <ul id="jobs-module" class="collapse list-unstyled ">
+                                    @if(\App\Support\RolePermissionMenu::visible($all_permission ?? [], 'jobs-applicants', 'jobs_module', $jobItems))
                                     <li id="jobs-applicants-menu"><a href="{{ route('jobs.applicants') }}">Interns</a></li>
+                                    @endif
+                                    @if(\App\Support\RolePermissionMenu::visible($all_permission ?? [], 'jobs-postings', 'jobs_module', $jobItems))
                                     <li id="jobs-list-menu"><a href="{{ route('jobs.index') }}">Job Postings</a></li>
+                                    @endif
+                                    @if(\App\Support\RolePermissionMenu::visible($all_permission ?? [], 'jobs.create', 'jobs_module', $jobItems))
                                     <li id="jobs-create-menu"><a href="{{ route('jobs.create') }}">Add Job</a></li>
+                                    @endif
+                                    @if(\App\Support\RolePermissionMenu::visible($all_permission ?? [], 'jobs-internships', 'jobs_module', $jobItems))
                                     <li id="jobs-create-intern-menu"><a href="{{ route('jobs.createInternship') }}">Add Internship</a></li>
+                                    @endif
+                                    @if(\App\Support\RolePermissionMenu::visible($all_permission ?? [], 'jobs-applications', 'jobs_module', $jobItems))
                                     <li id="jobs-apps-menu"><a href="{{ route('jobs.applications') }}">All Applications</a></li>
+                                    @endif
+                                    @if(\App\Support\RolePermissionMenu::visible($all_permission ?? [], 'jobs-awaiting', 'jobs_module', $jobItems))
                                     <li id="jobs-awaiting-menu"><a href="{{ route('jobs.awaiting') }}">Awaiting Approval</a></li>
+                                    @endif
+                                    @if(\App\Support\RolePermissionMenu::visible($all_permission ?? [], 'jobs-selected', 'jobs_module', $jobItems))
                                     <li id="jobs-selected-menu"><a href="{{ route('jobs.selected') }}">Selected</a></li>
+                                    @endif
+                                    @if(\App\Support\RolePermissionMenu::visible($all_permission ?? [], 'jobs-rejected', 'jobs_module', $jobItems))
                                     <li id="jobs-rejected-menu"><a href="{{ route('jobs.rejected') }}">Rejected</a></li>
+                                    @endif
                                 </ul>
                             </li>
                         @endif
@@ -588,17 +644,39 @@
                                 ['role_id', $role->id]
                             ])->first() : null;
                         @endphp
+                        @php
+                            $hotspotItems = ['hotspot_module','hotspot-dashboard','hotspot-locations','hotspot-packages','hotspot-routers','hotspot-sessions','hotspot-vouchers','hotspot-reports','hotspot-guide'];
+                            if (! $hotspot_module_active) {
+                                $hotspot_module_active = \App\Support\RolePermissionMenu::holdsAny($all_permission ?? [], $hotspotItems);
+                            }
+                        @endphp
                         @if($hotspot_module_active)
                             <li data-nav-key="hotspot"><a href="#hotspot-module" aria-expanded="false" data-toggle="collapse"> <i class="dripicons-device-mobile"></i><span>Hotspot</span></a>
                                 <ul id="hotspot-module" class="collapse list-unstyled ">
+                                    @if(\App\Support\RolePermissionMenu::visible($all_permission ?? [], 'hotspot-dashboard', 'hotspot_module', $hotspotItems))
                                     <li id="hotspot-dashboard-menu"><a href="{{ route('hotspot.dashboard') }}">Dashboard</a></li>
+                                    @endif
+                                    @if(\App\Support\RolePermissionMenu::visible($all_permission ?? [], 'hotspot-locations', 'hotspot_module', $hotspotItems))
                                     <li id="hotspot-locations-menu"><a href="{{ route('hotspot.locations') }}">Locations</a></li>
+                                    @endif
+                                    @if(\App\Support\RolePermissionMenu::visible($all_permission ?? [], 'hotspot-packages', 'hotspot_module', $hotspotItems))
                                     <li id="hotspot-packages-menu"><a href="{{ route('hotspot.packages') }}">Packages</a></li>
+                                    @endif
+                                    @if(\App\Support\RolePermissionMenu::visible($all_permission ?? [], 'hotspot-routers', 'hotspot_module', $hotspotItems))
                                     <li id="hotspot-routers-menu"><a href="{{ route('hotspot.routers') }}">Routers</a></li>
+                                    @endif
+                                    @if(\App\Support\RolePermissionMenu::visible($all_permission ?? [], 'hotspot-sessions', 'hotspot_module', $hotspotItems))
                                     <li id="hotspot-sessions-menu"><a href="{{ route('hotspot.sessions') }}">Sessions</a></li>
+                                    @endif
+                                    @if(\App\Support\RolePermissionMenu::visible($all_permission ?? [], 'hotspot-vouchers', 'hotspot_module', $hotspotItems))
                                     <li id="hotspot-vouchers-menu"><a href="{{ route('hotspot.vouchers') }}">Vouchers</a></li>
+                                    @endif
+                                    @if(\App\Support\RolePermissionMenu::visible($all_permission ?? [], 'hotspot-reports', 'hotspot_module', $hotspotItems))
                                     <li id="hotspot-reports-menu"><a href="{{ route('hotspot.reports') }}">Reports</a></li>
+                                    @endif
+                                    @if(\App\Support\RolePermissionMenu::visible($all_permission ?? [], 'hotspot-guide', 'hotspot_module', $hotspotItems))
                                     <li id="hotspot-guide-menu"><a href="{{ route('hotspot.guide') }}">Setup guide</a></li>
+                                    @endif
                                 </ul>
                             </li>
                         @endif
@@ -726,19 +804,45 @@
                                 ['role_id', $role->id]
                             ])->first() : null;
                         @endphp
+                        @php
+                            $contractItems = ['contracts_module','contracts-dashboard','contracts-list','contracts-client-sign','contracts-admin-sign','contracts-signed','contracts.create','contracts.edit','contracts.delete','contracts.templates','contracts.clauses','contracts.report','contracts.settings'];
+                            if (! $contracts_module_active) {
+                                $contracts_module_active = \App\Support\RolePermissionMenu::holdsAny($all_permission ?? [], $contractItems);
+                            }
+                        @endphp
                         @if($contracts_module_active)
                             <li data-nav-key="contracts"><a href="#contracts-module" data-nav-key="contracts" aria-expanded="false" data-toggle="collapse"> <i class="dripicons-document-edit"></i><span>Contracts</span></a>
                                 <ul id="contracts-module" class="collapse list-unstyled ">
+                                    @if(\App\Support\RolePermissionMenu::visible($all_permission ?? [], 'contracts-dashboard', 'contracts_module', $contractItems))
                                     <li id="contracts-dashboard-menu"><a href="{{ route('contracts.dashboard') }}">Dashboard</a></li>
+                                    @endif
+                                    @if(\App\Support\RolePermissionMenu::visible($all_permission ?? [], 'contracts-list', 'contracts_module', $contractItems))
                                     <li id="contracts-list-menu"><a href="{{ route('contracts.index') }}">Contract List</a></li>
+                                    @endif
+                                    @if(\App\Support\RolePermissionMenu::visible($all_permission ?? [], 'contracts-client-sign', 'contracts_module', $contractItems))
                                     <li id="contracts-awaiting-client-menu"><a href="{{ route('contracts.awaiting_client') }}">Awaiting Client Signature</a></li>
+                                    @endif
+                                    @if(\App\Support\RolePermissionMenu::visible($all_permission ?? [], 'contracts-admin-sign', 'contracts_module', $contractItems))
                                     <li id="contracts-awaiting-admin-menu"><a href="{{ route('contracts.awaiting_admin') }}">Awaiting Admin Signature</a></li>
+                                    @endif
+                                    @if(\App\Support\RolePermissionMenu::visible($all_permission ?? [], 'contracts-signed', 'contracts_module', $contractItems))
                                     <li id="contracts-signed-menu"><a href="{{ route('contracts.signed') }}">Signed</a></li>
+                                    @endif
+                                    @if(\App\Support\RolePermissionMenu::visible($all_permission ?? [], 'contracts.create', 'contracts_module', $contractItems))
                                     <li id="contracts-create-menu"><a href="{{ route('contracts.create') }}">Create Contract</a></li>
+                                    @endif
+                                    @if(\App\Support\RolePermissionMenu::visible($all_permission ?? [], 'contracts.templates', 'contracts_module', $contractItems))
                                     <li id="contracts-templates-menu"><a href="{{ route('contracts.templates') }}">Templates</a></li>
+                                    @endif
+                                    @if(\App\Support\RolePermissionMenu::visible($all_permission ?? [], 'contracts.clauses', 'contracts_module', $contractItems))
                                     <li id="contracts-clauses-menu"><a href="{{ route('contracts.clauses') }}">Clause Library</a></li>
+                                    @endif
+                                    @if(\App\Support\RolePermissionMenu::visible($all_permission ?? [], 'contracts.report', 'contracts_module', $contractItems))
                                     <li id="contracts-report-menu"><a href="{{ route('contracts.report') }}">Reports</a></li>
+                                    @endif
+                                    @if(\App\Support\RolePermissionMenu::visible($all_permission ?? [], 'contracts.settings', 'contracts_module', $contractItems))
                                     <li id="contracts-settings-menu"><a href="{{ route('contracts.settings') }}">Settings</a></li>
+                                    @endif
                                 </ul>
                             </li>
                         @endif
@@ -749,16 +853,36 @@
                                 ['role_id', $role->id]
                             ])->first() : null;
                         @endphp
+                        @php
+                            $courseItems = ['courses_module','courses-list','courses-add','courses.edit','courses.delete','courses-registrations','courses-invoices','courses-certificates','courses-progress','courses-feedback'];
+                            if (! $courses_module_active) {
+                                $courses_module_active = \App\Support\RolePermissionMenu::holdsAny($all_permission ?? [], $courseItems);
+                            }
+                        @endphp
                         @if($courses_module_active)
                             <li data-nav-key="courses"><a href="#courses-module" aria-expanded="false" data-toggle="collapse"> <i class="fa fa-graduation-cap"></i><span>Courses</span></a>
                                 <ul id="courses-module" class="collapse list-unstyled ">
+                                    @if(\App\Support\RolePermissionMenu::visible($all_permission ?? [], 'courses-list', 'courses_module', $courseItems))
                                     <li id="courses-list-menu"><a href="{{ route('courses.index') }}">Course List</a></li>
+                                    @endif
+                                    @if(\App\Support\RolePermissionMenu::visible($all_permission ?? [], 'courses-add', 'courses_module', $courseItems))
                                     <li id="courses-create-menu"><a href="{{ route('courses.create') }}">Add Course</a></li>
+                                    @endif
+                                    @if(\App\Support\RolePermissionMenu::visible($all_permission ?? [], 'courses-registrations', 'courses_module', $courseItems))
                                     <li id="courses-regs-menu"><a href="{{ route('courses.registrations') }}">Registrations</a></li>
+                                    @endif
+                                    @if(\App\Support\RolePermissionMenu::visible($all_permission ?? [], 'courses-invoices', 'courses_module', $courseItems))
                                     <li id="courses-inv-menu"><a href="{{ route('courses.invoices') }}">Invoices</a></li>
+                                    @endif
+                                    @if(\App\Support\RolePermissionMenu::visible($all_permission ?? [], 'courses-certificates', 'courses_module', $courseItems))
                                     <li id="courses-cert-menu"><a href="{{ route('courses.certificates') }}">Certificates</a></li>
+                                    @endif
+                                    @if(\App\Support\RolePermissionMenu::visible($all_permission ?? [], 'courses-progress', 'courses_module', $courseItems))
                                     <li id="courses-progress-menu"><a href="{{ route('courses.progress') }}">Student Progress</a></li>
+                                    @endif
+                                    @if(\App\Support\RolePermissionMenu::visible($all_permission ?? [], 'courses-feedback', 'courses_module', $courseItems))
                                     <li id="courses-feedback-menu"><a href="{{ route('courses.feedback') }}">Feedback</a></li>
+                                    @endif
                                 </ul>
                             </li>
                         @endif
@@ -828,7 +952,7 @@
                                 <ul id="payments" class="collapse list-unstyled ">
                                     <li id="payment-index-menu"><a href="{{route('payment.index')}}">Awaiting Payments</a></li>
                                     <li id="desposit-index-menu"><a href="{{route('deposit.index')}}">Deposits: All pay ins</a></li>
-                                    @if(Auth::check() && in_array((int) Auth::user()->role_id, [1, 2], true))
+                                    @if(in_array((int) Auth::user()->role_id, [1, 2], true) || in_array('payments-payout', $all_permission ?? [], true))
                                         <li id="payout-index-menu"><a href="{{ route('payout.index') }}">Withdrawal: All payout</a></li>
                                     @endif
                                     <li id="payment-transactions-menu"><a href="{{ route('payment.transactions') }}">Transactions: All MoMo transactions</a></li>
@@ -1061,7 +1185,7 @@
                                 }
                             }
                         @endphp
-                        @if($whatsapp_module_active && Auth::check() && (int) Auth::user()->role_id === 1)
+                        @if($whatsapp_module_active || \App\Support\RolePermissionMenu::holdsAny($all_permission ?? [], ['whatsapp_module','whatsapp.view','whatsapp.manage','whatsapp.conversations','whatsapp.reply']))
                             <li id="whatsapp-dashboard-menu" data-nav-key="whatsapp-dashboard"><a href="{{ route('whatsapp.index') }}"><i class="dripicons-meter"></i><span>Dashboard</span></a></li>
                             <li class="has-product-nav" data-nav-key="whatsapp"><a href="{{ route('whatsapp.chats') }}" data-nav-key="whatsapp"> <i class="fa fa-whatsapp"></i><span>WhatsApp Hub</span></a>
                                 <a href="#whatsapp-module" class="product-submenu-toggle" data-toggle="collapse" aria-expanded="false" aria-label="Open WhatsApp menu"><i class="dripicons-chevron-down"></i></a>
@@ -1851,7 +1975,7 @@
                                 @endif
                             </ul>
                         </li>
-                        @if(config('travel.enabled') && ((int) Auth::user()->role_id === 1 || in_array('travel-admin', $all_permission ?? []) || in_array('travel-dispatch', $all_permission ?? []) || in_array('travel-counter', $all_permission ?? []) || in_array('travel-parcels', $all_permission ?? []) || in_array('travel-finance', $all_permission ?? [])))
+                        @if(config('travel.enabled') && (in_array((int) Auth::user()->role_id, [1, 2], true) || \App\Support\RolePermissionMenu::holdsAny($all_permission ?? [], ['travel_module','travel-admin','travel-dispatch','travel-counter','travel-parcels','travel-finance'])))
                             <li data-nav-key="travel"><a href="#travel-module" aria-expanded="{{ request()->is('travel*') ? 'true' : 'false' }}" data-toggle="collapse"> <i class="dripicons-location"></i><span>TRAVEL</span></a>
                                 <ul id="travel-module" class="collapse list-unstyled {{ request()->is('travel*') ? 'show' : '' }}">
                                     <li id="travel-staff-menu"><a href="{{ route('travel.staff') }}">Staff</a></li>
