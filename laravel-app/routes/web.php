@@ -905,6 +905,7 @@ Route::group(['middleware' => ['auth', 'active', 'intern.compliance']], function
     Route::post('/admin/payout/pending/approve', 'PayoutController@approveMany')->name('payout.approve_many');
     Route::post('/admin/payout/pay', 'PayoutController@pay')->name('payout.pay');
     Route::post('/admin/payout/direct', 'PayoutController@direct')->name('payout.direct');
+    Route::post('/admin/payout/code', 'PayoutController@sendCode')->name('payout.code');
     Route::get('/admin/donations', 'PublicDonateController@adminIndex')->name('donations.index');
     Route::post('/admin/donations/delete-selection', 'PublicDonateController@adminDeleteSelection')->name('donations.delete_selection');
     Route::get('/admin/whatsapp', 'WhatsApp\WhatsAppHubController@index')->name('whatsapp.index');

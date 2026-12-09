@@ -2122,21 +2122,28 @@ class PayoutController extends Controller
      *
      * @return \Illuminate\Http\RedirectResponse|null
      */
+    public function sendCode(Request $request)
+    {
+        $this->guard();
+        $user = Auth::user();
+        $phone = $user ? trim((string) $user->phone) : '';
+        if ($phone === '' && method_exists($user, 'whatsappPhone')) {
+            $phone = trim((string) $user->whatsappPhone());
+        }
+        if ($phone === '') {
+            return response()->json(['ok' => false, 'message' => 'Add a WhatsApp number on your account before sending money. Nothing was paid.'], 422);
+        }
+        if (! \App\Support\PayoutStepUp::send($request, $phone)) {
+            return response()->json(['ok' => false, 'message' => 'The withdrawal code could not be sent. Nothing was paid.'], 422);
+        }
+
+        return response()->json(['ok' => true, 'message' => 'The code was sent to your WhatsApp. Enter it here. Nothing is paid until you approve.']);
+    }
+
     protected function stepUp(Request $request)
     {
         if (\App\Support\PayoutStepUp::passes($request)) {
             return null;
-        }
-        $user = Auth::user();
-        $phone = $user ? trim((string) $user->phone) : '';
-        if ($phone === '' && $user && method_exists($user, 'whatsappPhone')) {
-            $phone = trim((string) $user->whatsappPhone());
-        }
-        if ($phone === '') {
-            return back()->with('not_permitted', 'Add a WhatsApp number on your account before sending money. Nothing was paid.');
-        }
-        if (! \App\Support\PayoutStepUp::send($request, $phone)) {
-            return back()->with('not_permitted', 'The withdrawal code could not be sent. Nothing was paid.');
         }
         $typed = trim((string) $request->input('payout_code', '')) !== '';
 
@@ -2144,7 +2151,7 @@ class PayoutController extends Controller
             'not_permitted',
             $typed
                 ? 'That withdrawal code is wrong or has expired. Nothing was paid.'
-                : 'A withdrawal code was sent to your WhatsApp. Enter it and submit again. Nothing was paid yet.'
+                : 'Enter the WhatsApp code in the approval window. Nothing was paid.'
         );
     }
 }

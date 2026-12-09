@@ -45,7 +45,7 @@
                     @if($review->status !== 'pending' && $reviewLines->whereIn('status', ['pending', 'failed'])->count() > 0)
                         <form method="POST" action="{{ route('payout.mass', $review->id) }}" style="display:inline">
                             @csrf
-                            <button class="pay-open" type="submit" style="border:0;cursor:pointer" onclick="return confirm('Pay everyone still waiting? People already paid are left out.')">Pay</button>
+                            <button class="pay-open js-pay-code" type="submit" style="border:0;cursor:pointer">Pay</button>
                         </form>
                     @endif
                     <a href="{{ route('payout.request') }}" style="margin-left:12px">Close</a>
@@ -104,7 +104,7 @@
                         </div>
                         <div class="pay-actions">
                             <button class="pay-go" type="submit" name="action" value="delete" formnovalidate style="background:#fdecec;color:#9b1c1c" id="reviewDelete">Delete</button>
-                            <button class="pay-go" type="submit" name="action" value="pay">Approve and Pay</button>
+                            <button class="pay-go js-pay-code" type="submit" name="action" value="pay">Approve and Pay</button>
                             <button class="pay-go" type="button" id="rejectOpen" style="background:#fff;color:#9b1c1c;border:1px solid #f3c7c7">Reject</button>
                             <button class="pay-go" type="submit" name="action" value="reject" id="rejectSend" formnovalidate style="display:none;background:#9b1c1c;color:#fff;border:0">Reject and notify</button>
                         </div>
@@ -307,13 +307,13 @@
                                     <form method="POST" action="{{ route('payout.request.revise') }}">
                                         @csrf
                                         <input type="hidden" name="id" value="{{ $row->id }}">
-                                        <button class="pay-open" type="submit" name="action" value="approve" style="border:0;cursor:pointer" onclick="return confirm('Approve and pay everyone still waiting on this request?')">Approve and Pay</button>
+                                        <button class="pay-open js-pay-code" type="submit" name="action" value="approve" style="border:0;cursor:pointer">Approve and Pay</button>
                                     </form>
                                     <a class="pay-open" href="{{ route('payout.request', ['review' => $row->id]) }}" style="background:#e7eef8;color:#0b3f90 !important">Edit</a>
                                 @elseif($item['kind'] === 'submitted' && ($linePending + $lineFailed) > 0)
                                     <form method="POST" action="{{ route('payout.mass', $row->id) }}">
                                         @csrf
-                                        <button class="pay-open" type="submit" style="border:0;cursor:pointer" onclick="return confirm('Pay everyone still waiting? People already paid are left out.')">Pay</button>
+                                        <button class="pay-open js-pay-code" type="submit" style="border:0;cursor:pointer">Pay</button>
                                     </form>
                                     <a class="pay-open" href="{{ route('payout.request', ['review' => $row->id]) }}" style="background:#fdecec;color:#9b1c1c !important">Delete failed</a>
                                 @endif
@@ -422,4 +422,5 @@
     });
 })();
 </script>
+@include('payout.partials.code', ['codeUrl' => route('payout.code'), 'codeField' => 'payout_code'])
 @endsection

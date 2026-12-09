@@ -45,7 +45,6 @@
                 }
             @endphp
             @if($canBulkPay)
-                <input type="text" name="payout_code" form="pendingApproveForm" inputmode="numeric" autocomplete="one-time-code" maxlength="8" class="form-control" placeholder="Withdrawal code" style="max-width:160px">
                 <button class="pay-go" type="button" id="pendingApprove">Approve and Pay</button>
                 <button class="pay-danger" type="submit" form="pendingDeleteForm" id="pendingDeleteSelected">Delete selected</button>
             @endif
@@ -111,12 +110,12 @@
                                         <form method="POST" action="{{ route('payout.request.revise') }}">
                                             @csrf
                                             <input type="hidden" name="id" value="{{ $row->id }}">
-                                            <button class="pay-open" type="submit" name="action" value="approve" style="border:0;cursor:pointer" onclick="return confirm('Approve and pay everyone still waiting on this request?')">Approve and Pay</button>
+                                            <button class="pay-open js-pay-code" type="submit" name="action" value="approve" style="border:0;cursor:pointer">Approve and Pay</button>
                                         </form>
                                     @elseif($row->lines->where('status', 'failed')->count() > 0)
                                         <form method="POST" action="{{ route('payout.mass', $row->id) }}">
                                             @csrf
-                                            <button class="pay-open" type="submit" style="border:0;cursor:pointer" onclick="return confirm('Pay everyone still waiting? People already paid are left out.')">Pay</button>
+                                            <button class="pay-open js-pay-code" type="submit" style="border:0;cursor:pointer">Pay</button>
                                         </form>
                                     @endif
                                 </div>
@@ -163,14 +162,10 @@
                             </tbody>
                         </table>
                     </div>
-                    <div class="form-group" style="max-width:220px;margin-top:14px">
-                        <label>Withdrawal code</label>
-                        <input type="text" name="payout_code" class="form-control" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="From WhatsApp">
-                    </div>
                     <div class="pay-actions">
                         <button class="pay-plus" type="button" id="addPhone" title="Add a number">+</button>
                         <span class="pay-muted" id="newPayoutTotal"></span>
-                        <button class="pay-go" type="submit">Pay</button>
+                        <button class="pay-go js-pay-code" type="submit">Pay</button>
                     </div>
                 </form>
             </div>
@@ -244,15 +239,11 @@
                                 <textarea id="payoutRejectReason" name="reason" maxlength="500" rows="3" class="form-control" placeholder="Why this request is rejected" style="margin-top:4px"></textarea>
                             </div>
                         @endif
-                        <div class="form-group" style="max-width:220px;margin-top:12px">
-                            <label>Withdrawal code</label>
-                            <input type="text" name="payout_code" class="form-control" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="From WhatsApp">
-                            <p class="pay-help">Pay sends a code to your WhatsApp. Enter it and press Pay again. Saving or rejecting does not need it.</p>
-                        </div>
+                        <p class="pay-help">Pay opens a WhatsApp approval window. Nothing is sent until you enter the code. Saving or rejecting does not need it.</p>
                         <div class="pay-actions">
                             <button class="pay-open" type="submit" formaction="{{ route('payout.request.revise') }}" name="action" value="save" style="border:0;cursor:pointer">Save changes</button>
                             <button class="pay-danger" type="submit" formaction="{{ route('payout.request.revise') }}" name="action" value="delete" id="payoutRemove">Remove selected</button>
-                            <button class="pay-go" type="submit" id="payoutButton" data-pay="1">Pay</button>
+                            <button class="pay-go js-pay-code" type="submit" id="payoutButton" data-pay="1">Pay</button>
                             @if($lines->where('status', 'pending')->count() > 0)
                                 <button class="pay-go" type="button" id="payoutRejectOpen" style="background:#fff;color:#9b1c1c;border:1px solid #f3c7c7">Reject Request</button>
                                 <button class="pay-go" type="submit" formaction="{{ route('payout.request.revise') }}" name="action" value="reject" id="payoutRejectSend" formnovalidate style="display:none;background:#9b1c1c;color:#fff;border:0">Reject and notify</button>
@@ -323,7 +314,6 @@
                 window.alert('Select the payments to approve and pay.');
                 return;
             }
-            if (!window.confirm('Approve and pay ' + ids.length + ' ' + (ids.length === 1 ? 'request' : 'requests') + '?')) return;
             approveForm.querySelectorAll('input[name="ids[]"]').forEach(function (input) { input.remove(); });
             ids.forEach(function (id) {
                 var input = document.createElement('input');
@@ -332,7 +322,7 @@
                 input.value = id;
                 approveForm.appendChild(input);
             });
-            approveForm.submit();
+            if (window.payoutAskCode) window.payoutAskCode(approveForm);
         });
     }
 })();
@@ -587,4 +577,5 @@
     });
 })();
 </script>
+@include('payout.partials.code', ['codeUrl' => route('payout.code'), 'codeField' => 'payout_code'])
 @endsection
