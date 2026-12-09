@@ -100,6 +100,7 @@
             <a href="#how">How it works</a>
             <a href="#pricing">Pricing</a>
             <a href="#questions">Questions</a>
+            <a href="{{ route('whatsapp.mai.docs') }}">Developers</a>
         </nav>
         <div class="bar-actions">
             <a class="ghost" href="{{ route('whatsapp.mai.open') }}">Log in</a>
@@ -254,7 +255,7 @@
     </section>
 </main>
 <footer>
-    <div class="wrap">Whats MAI · prices in CFA</div>
+    <div class="wrap">Whats MAI · prices in CFA · <a href="{{ route('whatsapp.mai.docs') }}">Wasender guide</a></div>
 </footer>
 <script>
 (function () {

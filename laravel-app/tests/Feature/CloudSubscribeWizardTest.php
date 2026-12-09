@@ -442,4 +442,21 @@ class CloudSubscribeWizardTest extends TestCase
         $this->get($parts['path'].'?'.$parts['query'])->assertRedirect('/whatsapp-mai/link');
         $this->get('/whatsapp-mai/home')->assertRedirect('/whatsapp-mai/link');
     }
+
+    public function test_mai_publishes_the_wasender_guide_for_any_language()
+    {
+        $page = $this->get('http://mai.beyondtechworld.com/whatsapp-mai/docs');
+        $page->assertOk()
+            ->assertSee('Hello from WasenderApi!')
+            ->assertSee('wasenderapi.com/api', false)
+            ->assertSee('send-message')
+            ->assertSee('your_api_key_here')
+            ->assertSee('X-Webhook-Signature')
+            ->assertSee('publicUrl')
+            ->assertSee('cleanedSenderPn');
+        $this->get('http://mai.beyondtechworld.com/')
+            ->assertOk()
+            ->assertSee('Developers');
+        $this->get('http://beyondtechworld.com/whatsapp-mai/docs')->assertNotFound();
+    }
 }

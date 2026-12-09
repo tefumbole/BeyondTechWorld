@@ -755,6 +755,13 @@ class CloudPortalController extends Controller
         return $this->maiEntry();
     }
 
+    public function whatsappMaiDocs()
+    {
+        return response()
+            ->view('cloud.portal.mai_wasender_docs')
+            ->header('Cache-Control', 'no-store, no-cache, must-revalidate');
+    }
+
     public function whatsappMaiHome()
     {
         if (! Auth::check()) {
