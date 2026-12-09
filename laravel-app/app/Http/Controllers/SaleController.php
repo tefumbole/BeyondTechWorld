@@ -1908,6 +1908,15 @@ class SaleController extends Controller
             ''
         );
 
+        if (strcasecmp((string) $paying_method, 'Deposit') === 0) {
+            \App\Support\PaymentNotice::send(
+                $lims_customer_data,
+                $lims_sale_data,
+                'Deposit',
+                isset($lims_sale_data->paid_amount) ? $lims_sale_data->paid_amount : 0
+            );
+        }
+
         $phone = $lims_customer_data->phone_number;
         $reference = $lims_sale_data->reference_no;
         $userId = isset($lims_sale_data->user_id) ? $lims_sale_data->user_id : null;
@@ -3693,6 +3702,9 @@ class SaleController extends Controller
                 $message = 'Payment created successfully. Please setup your <a href="setting/mail_setting">mail setting</a> to send mail.';
             }
 
+        }
+        if ($paying_method === 'Deposit' || (int) $lims_sale_data->payment_status === 4) {
+            \App\Support\PaymentNotice::send($lims_customer_data, $lims_sale_data, $paying_method, $lims_payment_data->amount);
         }
         return $this->afterSalePayment($message);
     }

@@ -1819,6 +1819,14 @@ class BookingController extends Controller
 
 
     public function sendWhatsappMsg($lims_customer_data, $lims_sale_data, $mail_data, $biller, $paying_method, $booking_note, $net_unit_price, $includeQr = true){
+        if (strcasecmp((string) $paying_method, 'Deposit') === 0) {
+            \App\Support\PaymentNotice::send(
+                $lims_customer_data,
+                $lims_sale_data,
+                'Deposit',
+                isset($lims_sale_data->paid_amount) ? $lims_sale_data->paid_amount : 0
+            );
+        }
         $lines = [];
         foreach ($mail_data['products'] as $key => $product) {
             $lines[] = [
@@ -3556,6 +3564,9 @@ class BookingController extends Controller
                 $message = 'Payment created successfully. Please setup your <a href="setting/mail_setting">mail setting</a> to send mail.';
             }
 
+        }
+        if ($paying_method === 'Deposit' || (int) $lims_sale_data->payment_status === 4) {
+            \App\Support\PaymentNotice::send($lims_customer_data, $lims_sale_data, $paying_method, $lims_payment_data->amount);
         }
         return redirect('/bookings/index')->with('message', $message);
     }
