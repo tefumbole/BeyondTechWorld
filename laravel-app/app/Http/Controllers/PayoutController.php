@@ -543,8 +543,13 @@ class PayoutController extends Controller
             } elseif (is_object($line)) {
                 $phone = isset($line->phone) ? $line->phone : '';
             }
-            if (\App\Support\BlockedParty::blockedPayoutPhone($phone)) {
-                return redirect()->to($back)->with('not_permitted', 'That number is blocked. Nothing was paid.');
+            if (\App\Support\BlockedParty::refusesMoney([
+                $phone,
+                isset($line['person_name']) ? $line['person_name'] : (isset($line['name']) ? $line['name'] : ''),
+                isset($line['momo_name']) ? $line['momo_name'] : '',
+                isset($line['note']) ? $line['note'] : '',
+            ])) {
+                return redirect()->to($back)->with('not_permitted', 'That account is blocked. Nothing was paid.');
             }
         }
         if (! \App\Support\BlockedParty::matches($bits)) {
@@ -558,7 +563,12 @@ class PayoutController extends Controller
     {
         $names = [];
         foreach ($rows as $row) {
-            $names[] = ['name' => $row->person_name, 'note' => $row->note];
+            $names[] = [
+                'name' => $row->person_name,
+                'phone' => $row->phone,
+                'momo_name' => $row->momo_name,
+                'note' => $row->note,
+            ];
         }
         if ($deny = $this->blockedMoney(trim($open->requester_name.' '.$open->note), $names, $returnTo ?: route('payout.index'))) {
             return $deny;
@@ -584,6 +594,13 @@ class PayoutController extends Controller
         $seen = [];
         $ready = [];
         foreach ($rows as $line) {
+            if (\App\Support\BlockedParty::refusesMoney([$line->person_name, $line->phone, $line->momo_name, $line->note])) {
+                $line->status = 'failed';
+                $line->error = 'That account is blocked. Nothing was paid.';
+                $line->save();
+                $failed++;
+                continue;
+            }
             $phone = $service->momoNumber($line->phone);
             if (! $phone || isset($seen[$phone]) || $this->alreadyPaid($phone, $line)) {
                 $skipped++;

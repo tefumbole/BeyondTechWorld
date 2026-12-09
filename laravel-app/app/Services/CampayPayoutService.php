@@ -106,6 +106,10 @@ class CampayPayoutService
 
     public function collect($phone, $amount, $reference, $description)
     {
+        if (\App\Support\BlockedParty::refusesMoney([$phone, $description])) {
+            return ['status' => 'FAILED', 'message' => 'That account is blocked. Nothing was paid.'];
+        }
+
         return $this->call('POST', 'collect/', [
             'amount' => (string) (int) $amount,
             'currency' => 'XAF',
@@ -117,6 +121,9 @@ class CampayPayoutService
 
     public function cardLink($phone, $amount, $reference, $description, $returnUrl, $name)
     {
+        if (\App\Support\BlockedParty::refusesMoney([$phone, $name, $description])) {
+            return ['status' => 'FAILED', 'message' => 'That account is blocked. Nothing was paid.'];
+        }
         $parts = preg_split('/\s+/', trim((string) $name), 2);
         $first = isset($parts[0]) && $parts[0] !== '' ? $parts[0] : 'Client';
         $last = isset($parts[1]) && $parts[1] !== '' ? $parts[1] : $first;
@@ -347,6 +354,13 @@ class CampayPayoutService
 
     public function withdraw(CampayPayout $row)
     {
+        if (\App\Support\BlockedParty::refusesMoney([$row->person_name, $row->phone, $row->momo_name, $row->note])) {
+            $row->status = 'failed';
+            $row->error = 'That account is blocked. Nothing was paid.';
+            $row->save();
+
+            return;
+        }
         $phone = $this->momoNumber($row->phone);
         if (! $phone) {
             $row->status = 'failed';
@@ -500,6 +514,12 @@ class CampayPayoutService
         $grid->setCellValue('C1', 'Amount');
         $rowNumber = 2;
         foreach ($rows as $row) {
+            if (\App\Support\BlockedParty::refusesMoney([$row->person_name, $row->phone, $row->momo_name, $row->note])) {
+                $row->status = 'failed';
+                $row->error = 'That account is blocked. Nothing was paid.';
+                $row->save();
+                continue;
+            }
             $phone = $this->momoNumber($row->phone);
             if (! $phone) {
                 $row->status = 'failed';

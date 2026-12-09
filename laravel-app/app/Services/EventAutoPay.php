@@ -589,6 +589,9 @@ class EventAutoPay
         if (! $phone) {
             return ['state' => 'failed', 'note' => $name.' was skipped because there is no MTN or Orange number.'];
         }
+        if (\App\Support\BlockedParty::refusesMoney([$name, $phone])) {
+            return ['state' => 'failed', 'note' => $name.' was not paid. That account is blocked.'];
+        }
         $payout = CampayPayout::create([
             'user_id' => $row->approved_by ?: $row->requested_by,
             'customer_id' => $profile ? $profile->customer_id : null,

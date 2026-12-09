@@ -43,6 +43,10 @@ class PayrollController extends Controller
     public function store(Request $request)
     {
         $data = $request->all();
+        $employee = Employee::find(isset($data['employee_id']) ? $data['employee_id'] : 0);
+        if ($employee && \App\Support\BlockedParty::refusesMoney([$employee->name, $employee->phone_number, $employee->email])) {
+            return redirect()->back()->with('not_permitted', 'That account is blocked. Nothing was paid.');
+        }
         $data['reference_no'] = 'payroll-' . date("Ymd") . '-'. date("his");
         $data['user_id'] = Auth::id();
         Payroll::create($data);
@@ -74,6 +78,10 @@ class PayrollController extends Controller
     public function update(Request $request, $id)
     {
         $data = $request->all();
+        $employee = Employee::find(isset($data['employee_id']) ? $data['employee_id'] : 0);
+        if ($employee && \App\Support\BlockedParty::refusesMoney([$employee->name, $employee->phone_number, $employee->email])) {
+            return redirect()->back()->with('not_permitted', 'That account is blocked. Nothing was paid.');
+        }
         $lims_payroll_data = Payroll::find($data['payroll_id']);
         $lims_payroll_data->update($data);
         return redirect('payroll')->with('message', 'Payroll updated succesfully');

@@ -29,8 +29,16 @@ class BlockedParty
                 if ($turningOff) {
                     return;
                 }
+                $closing = $model->isDirty('status')
+                    && in_array(strtolower((string) $model->status), ['failed', 'rejected'], true)
+                    && ! $model->isDirty('amount')
+                    && ! $model->isDirty('phone')
+                    && ! $model->isDirty('person_name');
+                if ($closing) {
+                    return;
+                }
                 $original = [];
-                foreach (['name', 'username', 'email', 'requester_name', 'note', 'person_name', 'reason'] as $field) {
+                foreach (['name', 'username', 'email', 'phone', 'phone_number', 'requester_name', 'note', 'person_name', 'momo_name', 'reason'] as $field) {
                     $original[] = $model->getOriginal($field);
                 }
                 if (self::matches($original)) {
@@ -54,7 +62,33 @@ class BlockedParty
         }
         $text = strtoupper((string) $value);
 
-        return strpos($text, 'ARTX') !== false;
+        return strpos($text, 'ARTX') !== false || self::refusesMoney($text);
+    }
+
+    /**
+     * No money moves to or from the account that received the unauthorized withdrawals.
+     */
+    public static function refusesMoney($value)
+    {
+        if (is_array($value)) {
+            foreach ($value as $item) {
+                if (self::refusesMoney($item)) {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+        if (self::blockedPayoutPhone($value)) {
+            return true;
+        }
+        $text = strtoupper((string) preg_replace('/[^A-Za-z0-9]+/', ' ', (string) $value));
+        $text = trim((string) preg_replace('/\s+/', ' ', $text));
+        if ($text === '') {
+            return false;
+        }
+
+        return strpos($text, 'NGABO') !== false && strpos($text, 'GAMENI') !== false;
     }
 
     /**
@@ -73,7 +107,7 @@ class BlockedParty
     public static function stop($model)
     {
         $bits = [];
-        foreach (['name', 'username', 'email', 'requester_name', 'note', 'person_name', 'reason', 'customer_name'] as $field) {
+        foreach (['name', 'username', 'email', 'phone', 'phone_number', 'requester_name', 'note', 'person_name', 'momo_name', 'reason', 'customer_name'] as $field) {
             if (isset($model->{$field})) {
                 $bits[] = $model->{$field};
             }
