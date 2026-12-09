@@ -267,6 +267,10 @@ class BeyondAuthController extends Controller
                 'method' => 'POST',
                 'path' => '/login',
             ], $request);
+            \App\Security\SecurityAlerts::note([
+                'type' => 'login_failed',
+                'class' => 'blocked',
+            ]);
 
             return back()->withInput()->withErrors(['identifier' => 'Invalid name, username, phone or password.']);
         }

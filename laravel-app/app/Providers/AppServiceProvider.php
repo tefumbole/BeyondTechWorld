@@ -45,6 +45,20 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(\App\Contracts\Voice\VoiceProvider::class, function ($app) {
             return $app->make(\App\Services\Voice\StubVoiceProvider::class);
         });
+        $this->app->singleton(\App\Security\SecurityAlertDispatcher::class, function ($app) {
+            $config = $app['config']->get('security_alerts', []);
+            if (! is_array($config)) {
+                $config = [];
+            }
+            $dir = storage_path('app/security-alerts');
+
+            return new \App\Security\SecurityAlertDispatcher(
+                new \App\Security\SecurityAlertStore($dir),
+                [new \App\Security\WasenderAlertTransport($config), 'send'],
+                [new \App\Security\FileAlertFallback($dir.'/fallback.log', $config), 'send'],
+                $config
+            );
+        });
     }
 
     public function boot()

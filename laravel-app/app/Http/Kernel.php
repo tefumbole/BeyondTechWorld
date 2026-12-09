@@ -15,6 +15,7 @@ class Kernel extends HttpKernel
      */
     protected $middleware = [
         \App\Http\Middleware\TrustProxies::class,
+        \App\Http\Middleware\SecurityHeaders::class,
         \App\Http\Middleware\ApplySiteSession::class,
         \App\Http\Middleware\SeparateMaiSite::class,
         \App\Http\Middleware\CheckForMaintenanceMode::class,

@@ -587,6 +587,9 @@ Route::post('/payout/request/{token}', 'PayoutController@publicStore')->where('t
 
 Route::group(['middleware' => 'auth'], function() {
 	Route::get('/dashboard', 'HomeController@dashboard');
+	Route::get('/security/incidents/{incident}', 'SecurityIncidentController@show')
+		->where('incident', 'SEC-[A-F0-9]+')
+		->name('security.incident');
 });
 
 Route::group(['middleware' => ['auth', 'cloud.member']], function () {

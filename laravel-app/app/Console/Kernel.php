@@ -81,6 +81,9 @@ class Kernel extends ConsoleKernel
         if (config('cloud.mai_customer.enabled')) {
             $schedule->command('mai:ingest-events')->everyMinute()->withoutOverlapping();
         }
+        if (config('security_alerts.enabled')) {
+            $schedule->command('security:pulse')->everyFiveMinutes()->withoutOverlapping();
+        }
     }
 
     /**

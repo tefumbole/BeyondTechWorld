@@ -109,6 +109,10 @@ class RoleController extends Controller
         }
         \App\Support\RolePermissionMenu::apply($role, $request);
         \App\Support\AdminPermissions::sync(true);
+        \App\Security\SecurityAlerts::note([
+            'type' => 'privilege_change',
+            'class' => 'suspected',
+        ]);
 
         return redirect('role')->with('message', 'Permission updated successfully');
     }

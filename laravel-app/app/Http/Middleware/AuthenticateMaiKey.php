@@ -15,14 +15,31 @@ class AuthenticateMaiKey
         }
         $header = $this->bearer($request);
         if (strpos($header, 'mai_') !== 0) {
+            if ($header !== '') {
+                \App\Security\SecurityAlerts::note([
+                    'type' => 'api_token_denied',
+                    'class' => 'blocked',
+                ]);
+            }
+
             return response()->json(['ok' => false, 'error' => 'Sign in with an API key.'], 401);
         }
         $key = MaiApiKey::where('key_hash', hash('sha256', $header))->whereNull('revoked_at')->first();
         $user = $key ? User::find($key->user_id) : null;
         if (! $key || ! $user) {
+            \App\Security\SecurityAlerts::note([
+                'type' => 'api_token_denied',
+                'class' => 'blocked',
+            ]);
+
             return response()->json(['ok' => false, 'error' => 'That API key is not active.'], 401);
         }
         if ($scope && ! $key->allows($scope)) {
+            \App\Security\SecurityAlerts::note([
+                'type' => 'api_token_denied',
+                'class' => 'blocked',
+            ]);
+
             return response()->json(['ok' => false, 'error' => 'This key cannot do that.'], 403);
         }
         $key->last_used_at = now();
