@@ -3683,11 +3683,19 @@
             momoLookupTimer = setTimeout(function () { lookupMomoName(value); }, 400);
         });
 
+        function choosePaidBy(id) {
+            var picker = $('select[name="paid_by_id_select"]');
+            picker.val(String(id));
+            if (picker.selectpicker) {
+                picker.selectpicker('val', String(id));
+            }
+            $('input[name="paid_by_id"]').val(String(id));
+        }
+
         $("#momo-btn").on("click",function() {
-            $('select[name="paid_by_id_select"]').val(8);
+            choosePaidBy(8);
             $('input[name="paid_amount"]').prop('readonly', false);
             $('input[name="paying_amount"]').prop('readonly', false);
-            $('.selectpicker').selectpicker('refresh');
             $('div.qc').show();
             $('div.debit').hide();
             $('div.credit').show();
@@ -3696,9 +3704,8 @@
         });
 
         $("#cash-btn").on("click",function() {
-            $('select[name="paid_by_id_select"]').val(1);
+            choosePaidBy(1);
             $('input[name="paid_amount"]').prop('readonly', false);
-            $('.selectpicker').selectpicker('refresh');
             $('div.qc').show();
             $('div.debit').hide();
             $('div.credit').show();
@@ -3706,10 +3713,9 @@
         });
 
         $("#pay-later-btn").on("click",function() {
-            $('select[name="paid_by_id_select"]').val(9);
+            choosePaidBy(9);
             $('input[name="paid_amount"]').val(0);
             $('input[name="paid_amount"]').prop('readonly', true);
-            $('.selectpicker').selectpicker('refresh');
             $('div.qc').hide();
             $('div.debit').hide();
             $('div.credit').show();
@@ -3717,7 +3723,7 @@
         });
 
         $("#credit-btn").on("click",function() {
-            $('select[name="paid_by_id_select"]').val(10);
+            choosePaidBy(10);
             $('select[name="paid_by_id_select"]').prop('disabled', true);
             $('input[name="paid_amount"]').prop('readonly', false);
             $('input[name="paid_amount"]').prop('readonly', true);
@@ -3729,7 +3735,7 @@
         });
 
         $("#group-credit-btn").on("click",function() {
-            $('select[name="paid_by_id_select"]').val(11);
+            choosePaidBy(11);
             $('select[name="paid_by_id_select"]').prop('disabled', true);
             $('input[name="paid_amount"]').prop('readonly', false);
             $('input[name="paid_amount"]').prop('readonly', true);
@@ -3741,9 +3747,8 @@
         });
 
         $("#deposit-btn").on("click",function() {
-            $('select[name="paid_by_id_select"]').val(6);
+            choosePaidBy(6);
             $('input[name="paid_amount"]').prop('readonly', false);
-            $('.selectpicker').selectpicker('refresh');
             $('div.debit').hide();
             // $('div.credit').hide();
             $('div.qc').hide();
@@ -3752,9 +3757,8 @@
         });
 
         $("#point-btn").on("click",function() {
-            $('select[name="paid_by_id_select"]').val(7);
+            choosePaidBy(7);
             $('input[name="paid_amount"]').prop('readonly', false);
-            $('.selectpicker').selectpicker('refresh');
             $('div.qc').hide();
             $('div.debit').hide();
             // $('div.credit').hide();
@@ -3764,6 +3768,7 @@
 
         $('select[name="paid_by_id_select"]').on("change", function() {
             var id = $(this).val();
+            $('input[name="paid_by_id"]').val(id);
             $(".payment-form").off("submit");
             $('input[name="paid_amount"]').prop('readonly', false);
 
@@ -4528,7 +4533,9 @@
                 alert('Paying amount cannot be bigger than recieved amount');
                 e.preventDefault();
             }
-            $('input[name="paid_by_id"]').val($('select[name="paid_by_id_select"]').val());
+            if (!$('input[name="paid_by_id"]').val()) {
+                $('input[name="paid_by_id"]').val($('select[name="paid_by_id_select"]').val() || '1');
+            }
             var checkoutKey = $('input[name="checkout_key"]');
             if (checkoutKey.length && !checkoutKey.val()) {
                 checkoutKey.val('pos-' + Date.now().toString(16) + Math.random().toString(16).slice(2));
