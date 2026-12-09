@@ -34,7 +34,7 @@
     </div>
 </div>
 <style>
-#xmas-santa{position:fixed;top:8px;left:0;z-index:100000;background:transparent;border:0;box-shadow:none;pointer-events:none;animation:xmas-walk 8.5s cubic-bezier(.42,0,.2,1) forwards}
+#xmas-santa{position:fixed;top:8px;left:0;z-index:2147483647;background:transparent;border:0;box-shadow:none;pointer-events:none;animation:xmas-walk 8.5s cubic-bezier(.42,0,.2,1) forwards}
 .xmas-walk{position:relative;display:flex;align-items:center;gap:8px;pointer-events:auto;background:transparent}
 .xmas-x{position:absolute;top:-2px;right:-14px;border:0;background:transparent;color:#a33b32;font-size:16px;line-height:1;cursor:pointer;padding:0 2px;text-shadow:0 1px 2px rgba(255,255,255,.9)}
 .xmas-fig{width:64px;height:80px;background:transparent}
@@ -55,6 +55,7 @@
 (function () {
     var el = document.getElementById('xmas-santa');
     if (!el) return;
+    if (document.body) document.body.appendChild(el);
     var now = new Date();
     var month = now.getMonth();
     var christmas, end;
