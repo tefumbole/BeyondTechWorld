@@ -278,5 +278,6 @@
     year.onclick = function () { show(true); };
 })();
 </script>
+@include('partials.christmas_santa')
 </body>
 </html>
