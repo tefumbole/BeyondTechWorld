@@ -96,8 +96,22 @@ class InternCompliance
     /**
      * Staff whose /admin "Dashboard" should be the intern task home (not the sales board).
      */
+    public static function hasPlacement(User $user)
+    {
+        if (! $user) {
+            return false;
+        }
+
+        return InternshipEnrolment::where('student_user_id', $user->id)
+            ->whereIn('status', ['pending', 'active', 'paused'])
+            ->exists();
+    }
+
     public static function shouldUseInternHome(User $user)
     {
+        if (self::hasPlacement($user)) {
+            return true;
+        }
         if (self::shouldUseSalesDashboard($user)) {
             return false;
         }
@@ -446,20 +460,24 @@ class InternCompliance
 
     public static function postLoginRedirect(User $user)
     {
-        if (! self::appliesTo($user)) {
+        if (! self::appliesTo($user) && ! self::hasPlacement($user)) {
             return null;
         }
 
-        if (! self::workingWeekConfigured($user)) {
-            return route('timesheet.working-week');
+        $open = InternshipEnrolment::where('student_user_id', $user->id)
+            ->whereIn('status', ['pending', 'active', 'paused'])
+            ->orderByDesc('id')
+            ->first();
+        if ($open) {
+            $assignment = $open->currentOpenAssignment();
+            if ($assignment && $assignment->status !== 'submitted') {
+                return url('/admin/internship/student/task/'.$assignment->id);
+            }
+
+            return route('internship.student.dashboard');
         }
 
-        $missing = self::missingTimesheetDate($user);
-        if ($missing) {
-            return route('timesheet.fill', ['date' => $missing, 'intern' => 1]);
-        }
-
-        return url('/admin');
+        return route('internship.student.dashboard');
     }
 
     /** Owner/Admin or staff who manage all internship programmes/enrolments. */

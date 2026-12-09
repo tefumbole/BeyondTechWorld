@@ -2,11 +2,10 @@
 
 return [
     /*
-    | Supervisor review service level, counted in the intern's own working days.
-    | A submission left unreviewed past this window is auto-accepted so the
-    | placement keeps moving. Set to 0 to disable auto-acceptance entirely
-    | (submissions then wait for a supervisor for as long as it takes).
+    | A submission left ungraded for 24 hours is marked 85% and the next task
+    | is sent. review_sla_working_days is only the supervisor reminder window.
     */
+    'review_sla_hours' => 24,
     'review_sla_working_days' => (int) env('INTERNSHIP_REVIEW_SLA_DAYS', 2),
 
     /*
@@ -16,10 +15,9 @@ return [
     'review_reminder_working_days' => (int) env('INTERNSHIP_REVIEW_REMINDER_DAYS', 1),
 
     /*
-    | Score recorded on an auto-accepted submission. Null uses the task pass mark,
-    | so an unreviewed day counts as a bare pass and never inflates a portfolio.
+    | Score recorded when nobody grades the submission within 24 hours.
     */
     'auto_accept_score' => env('INTERNSHIP_AUTO_ACCEPT_SCORE') !== null
         ? (int) env('INTERNSHIP_AUTO_ACCEPT_SCORE')
-        : null,
+        : 85,
 ];

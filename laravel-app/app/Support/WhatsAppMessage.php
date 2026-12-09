@@ -682,6 +682,18 @@ class WhatsAppMessage
         return $msg;
     }
 
+    public static function passwordResetLink($name, $url)
+    {
+        $msg = self::statusBlock('🔑', 'Reset your password');
+        $msg .= self::greeting($name ?: 'there');
+        $msg .= "Use this link to choose a new password for *".self::companyName()."*. It works for 24 hours.\n\n";
+        $msg .= self::actionLink('Reset password', $url);
+        $msg .= "\nAfter you save it, your student dashboard opens.\n";
+        $msg .= self::footer();
+
+        return $msg;
+    }
+
     /**
      * After a task assignee (or forgot-password) chooses a username and password.
      */

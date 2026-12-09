@@ -27,6 +27,7 @@ class Kernel extends ConsoleKernel
         Commands\InternshipImportCurriculum::class,
         Commands\InternshipTimesheetReminders::class,
         Commands\InternshipReviewSla::class,
+        Commands\InternshipSendResetLinks::class,
         Commands\InternshipNotifyIntern::class,
         Commands\InternshipNotifySubmission::class,
         Commands\WealthSyncIncome::class,

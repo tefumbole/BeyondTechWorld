@@ -11,11 +11,7 @@
             @include('internship.partials.supervisor_nav', ['ipNavHere' => 'queue', 'pendingGrades' => $pendingGrades ?? $submissions->total()])
         </div>
         @if(session('message'))<div class="alert alert-success">{{ session('message') }}</div>@endif
-        <p class="ip-meta">Every ungraded submission is listed here. A student receives their next task only after you accept the current work.
-            @if(($slaDays ?? 0) > 0)
-                Anything left unreviewed for {{ $slaDays }} working day{{ $slaDays == 1 ? '' : 's' }} is accepted automatically so the placement is not delayed.
-            @endif
-        </p>
+        <p class="ip-meta">Every ungraded submission is listed here. A student receives their next task when you accept the work. If it is still ungraded after 24 hours, it is marked 85% and the next task is sent.</p>
         <div class="ip-queue-cards">
             @forelse($submissions as $s)
                 @php $row = $sla[$s->id] ?? null; @endphp

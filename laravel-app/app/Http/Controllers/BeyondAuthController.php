@@ -325,7 +325,8 @@ class BeyondAuthController extends Controller
 
         $role = Role::find(Auth::user()->role_id);
         if ($role && (int) $role->id !== 5) {
-            $needsOtp = \App\Support\StaffLoginOtp::required($role);
+            $needsOtp = \App\Support\StaffLoginOtp::required($role)
+                && ! \App\Support\InternCompliance::hasPlacement(Auth::user());
             if ($needsOtp) {
                 $fresh = Auth::user()->fresh();
                 $sent = $fresh && $fresh->otp_time ? strtotime((string) $fresh->otp_time) : 0;
@@ -542,23 +543,144 @@ class BeyondAuthController extends Controller
             return back()->withErrors(['phone' => 'Invalid WhatsApp number on this account.']);
         }
 
-        $otp = $this->auth->createOtp($formatted, 'password_reset');
-        $send = $this->whatsapp->sendOtp($formatted, $otp['code'], 'password_reset');
-        if (empty($send['success'])) {
-            return back()->withErrors(['phone' => $send['error'] ?? 'Failed to send verification code.']);
+        $stored = array_map(function ($account) {
+            return [
+                'type' => $account['type'],
+                'id' => $account['id'],
+                'username' => isset($account['username']) ? $account['username'] : '',
+            ];
+        }, $accounts);
+        $name = $this->resetAccountName($accounts);
+        $token = \App\Support\StudentPasswordReset::remember($stored, $formatted, $name);
+        $link = \App\Support\StudentPasswordReset::send($formatted, $name, $token);
+        if (empty($link['success'])) {
+            return back()->withErrors(['phone' => isset($link['error']) ? $link['error'] : 'The reset link could not be sent to this WhatsApp number.']);
         }
 
-        session([
-            'password_reset_phone' => $otp['phone'],
-            'password_reset_masked' => $this->whatsapp->maskPhone($otp['phone']),
-            'password_reset_step' => 2,
-            'password_reset_accounts' => array_map(function ($account) {
-                return ['type' => $account['type'], 'id' => $account['id']];
-            }, $accounts),
-            'password_reset_current_username' => $accounts[0]['username'],
+        return redirect('/forgot-password')->with('success', 'A reset link was sent to your WhatsApp. Open it to choose a password and go to your dashboard.');
+    }
+
+    public function showPasswordResetLink($token)
+    {
+        $row = \App\Support\StudentPasswordReset::find($token);
+        if (! $row) {
+            return redirect('/forgot-password')->withErrors(['phone' => 'This reset link has expired. Request a new one.']);
+        }
+        $username = '';
+        if (! empty($row['accounts'][0]['username'])) {
+            $username = $row['accounts'][0]['username'];
+        }
+
+        return view('beyond.auth.reset-link', [
+            'token' => $token,
+            'name' => isset($row['name']) ? $row['name'] : '',
+            'username' => $username,
+        ]);
+    }
+
+    public function savePasswordResetLink(Request $request, $token)
+    {
+        $row = \App\Support\StudentPasswordReset::find($token);
+        if (! $row || empty($row['accounts']) || ! is_array($row['accounts'])) {
+            return redirect('/forgot-password')->withErrors(['phone' => 'This reset link has expired. Request a new one.']);
+        }
+
+        $request->validate([
+            'username' => 'required|string|min:3|max:100',
+            'password' => 'required|string|min:8|confirmed',
         ]);
 
-        return redirect('/forgot-password')->with('success', 'Verification code sent to your WhatsApp.');
+        $username = $this->auth->normalizeUsername($request->username);
+        if (strlen($username) < 3) {
+            return back()->withErrors([
+                'username' => 'Use at least 3 letters or numbers. Letters, numbers, dots, dashes and underscores are kept; spaces become dots.',
+            ]);
+        }
+
+        $ids = [];
+        foreach ($row['accounts'] as $account) {
+            $ids[$account['type']] = $account['id'];
+        }
+        if ($taken = $this->usernameTakenBy($username, $ids)) {
+            return back()->withErrors(['username' => 'The username "'.$username.'" is already used by '.$taken.'. Choose another one.']);
+        }
+
+        $staff = null;
+        foreach ($row['accounts'] as $account) {
+            if ($account['type'] === 'beyond') {
+                $user = BeyondUser::find($account['id']);
+                if (! $user) {
+                    continue;
+                }
+                $user->username = $username;
+                $user->password_hash = $this->auth->hashPassword($request->password);
+                $user->must_change_credentials = false;
+                if (isset($user->status) && $user->status !== 'active') {
+                    $user->status = 'active';
+                }
+                $user->save();
+                $this->auth->syncProfile($user);
+                continue;
+            }
+            $user = User::where('is_deleted', false)->find($account['id']);
+            if (! $user) {
+                continue;
+            }
+            if (Schema::hasColumn('users', 'username')) {
+                $user->username = $username;
+            }
+            $user->password = Hash::make($request->password);
+            $user->is_active = 1;
+            $user->otp_verify = 1;
+            if (Schema::hasColumn('users', 'must_set_password')) {
+                $user->must_set_password = 0;
+            }
+            $user->save();
+            $staff = $user;
+        }
+
+        \App\Support\StudentPasswordReset::forget($token);
+
+        if ($staff) {
+            if (Auth::guard('beyond')->check()) {
+                Auth::guard('beyond')->logout();
+            }
+            Auth::guard('web')->login($staff, true);
+
+            return redirect(\App\Support\AuthIntended::afterLogin($staff))
+                ->with('message', 'Password saved. This is your dashboard.');
+        }
+
+        $beyondUser = ! empty($ids['beyond']) ? BeyondUser::find($ids['beyond']) : null;
+        if ($beyondUser) {
+            Auth::guard('beyond')->login($beyondUser);
+            session(['beyond_otp_verified' => true]);
+
+            return redirect($this->loginRedirect($request, $beyondUser, BeyondProfile::find($beyondUser->id)))
+                ->with('message', 'Password saved.');
+        }
+
+        return redirect('/login')->with('status', 'Password saved. Sign in with your new username.');
+    }
+
+    protected function resetAccountName(array $accounts)
+    {
+        foreach ($accounts as $account) {
+            if ($account['type'] === 'web') {
+                $user = User::find($account['id']);
+                if ($user && trim((string) $user->name) !== '') {
+                    return $user->name;
+                }
+            }
+            if ($account['type'] === 'beyond') {
+                $user = BeyondUser::find($account['id']);
+                if ($user && trim((string) $user->name) !== '') {
+                    return $user->name;
+                }
+            }
+        }
+
+        return 'there';
     }
 
     public function confirmPasswordReset(Request $request)
@@ -745,8 +867,27 @@ class BeyondAuthController extends Controller
         }
         $tail = substr($digits, -9);
 
+        if (! $beyond) {
+            $profile = BeyondProfile::whereRaw(
+                "RIGHT(REPLACE(REPLACE(REPLACE(REPLACE(COALESCE(phone,''), '+', ''), ' ', ''), '-', ''), '(', ''), 9) = ?",
+                [$tail]
+            )->first();
+            if ($profile) {
+                $beyond = BeyondUser::find($profile->id);
+                if ($beyond) {
+                    $accounts[] = [
+                        'type' => 'beyond',
+                        'id' => $beyond->id,
+                        'phone' => $profile->phone ?: $beyond->phone,
+                        'username' => $beyond->username ?: $beyond->email,
+                    ];
+                }
+            }
+        }
+
         $staff = User::where('is_deleted', false)
-            ->where('is_active', 1)
+            ->orderByDesc('is_active')
+            ->orderByDesc('id')
             ->where(function ($q) use ($formatted, $digits, $tail) {
                 $q->where('phone', $formatted)
                     ->orWhere('phone', $digits)

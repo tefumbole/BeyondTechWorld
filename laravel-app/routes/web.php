@@ -400,6 +400,8 @@ Route::post('/otp-verification/resend', 'BeyondAuthController@resendOtp')->middl
 Route::get('/forgot-password', 'BeyondAuthController@showForgotPassword')->name('beyond.forgot');
 Route::post('/forgot-password', 'BeyondAuthController@requestPasswordReset')->middleware('throttle:5,10');
 Route::post('/forgot-password/confirm', 'BeyondAuthController@confirmPasswordReset');
+Route::get('/forgot-password/link/{token}', 'BeyondAuthController@showPasswordResetLink')->where('token', '[A-Za-z0-9]{40,64}');
+Route::post('/forgot-password/link/{token}', 'BeyondAuthController@savePasswordResetLink')->where('token', '[A-Za-z0-9]{40,64}');
 Route::get('/staff-otp-login', 'StaffPhoneAuthController@show')->name('staff.otp.login');
 Route::post('/staff-otp-login', 'StaffPhoneAuthController@requestOtp')->middleware('throttle:5,10');
 Route::post('/staff-otp-login/verify', 'StaffPhoneAuthController@verifyOtp')->middleware('throttle:10,10');

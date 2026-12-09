@@ -45,6 +45,9 @@ class InternshipStudentController extends Controller
 
     protected function allowStudent()
     {
+        if (InternCompliance::hasPlacement(Auth::user())) {
+            return;
+        }
         if (in_array('internship.student', $this->all_permission, true)
             || in_array('internship_module', $this->all_permission, true)
             || Auth::user()->role_id <= 2) {

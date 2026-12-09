@@ -415,6 +415,50 @@ class InternshipProgramService
         return $released;
     }
 
+    /**
+     * Grade work left for 24 hours, release a missing next task, and optionally
+     * send the current task again to students who are still on it.
+     *
+     * @return array{graded:int,released:int,resent:int}
+     */
+    public function catchUpPlacements($resendOpen = false)
+    {
+        $graded = $this->autoAcceptOverdueSubmissions();
+        $released = 0;
+        $resent = 0;
+        $enrolments = InternshipEnrolment::with(['student', 'program'])
+            ->where('status', 'active')
+            ->orderBy('id')
+            ->get();
+
+        foreach ($enrolments as $enrolment) {
+            try {
+                $open = $enrolment->currentOpenAssignment();
+                if ($open && $open->status === 'submitted') {
+                    continue;
+                }
+                if ($open && in_array($open->status, ['available', 'in_progress', 'revision_required'], true)) {
+                    if ($resendOpen) {
+                        $sent = $this->resendTaskReleased($open, false);
+                        if (! empty($sent['success']) && empty($sent['student']['skipped'])) {
+                            $resent++;
+                            usleep(5500000);
+                        }
+                    }
+                    continue;
+                }
+                if ($this->tryReleaseNext($enrolment, Carbon::today(), true, true, true, true)) {
+                    $released++;
+                    usleep(5500000);
+                }
+            } catch (\Throwable $e) {
+                Log::warning('Internship catch-up failed for enrolment '.$enrolment->id.': '.$e->getMessage());
+            }
+        }
+
+        return ['graded' => $graded, 'released' => $released, 'resent' => $resent];
+    }
+
     public function internHasSignedAcceptance(InternshipEnrolment $enrolment)
     {
         $application = $enrolment->relationLoaded('application')
@@ -577,12 +621,13 @@ class InternshipProgramService
             ->count();
         $isFirstTask = $releasedCount === 0;
 
-        if ($isFirstTask && ! $allowUnsignedFirst && ! $this->internHasSignedAcceptance($enrolment)) {
+        if (! $immediate && $isFirstTask && ! $allowUnsignedFirst && ! $this->internHasSignedAcceptance($enrolment)) {
             return false;
         }
 
-        // Every lesson, including the first, waits for the student's saved schedule.
-        if (! InternCompliance::workingWeekConfigured($student)) {
+        // Scheduled releases wait for the saved working week. A grade, or a
+        // catch-up after a missed grade, sends the next task immediately.
+        if (! $immediate && ! InternCompliance::workingWeekConfigured($student)) {
             return false;
         }
 
@@ -1176,21 +1221,26 @@ class InternshipProgramService
     }
 
     /**
-     * Nth working day (in the intern's own timetable) after a submission, at that
-     * day's end time. Null when auto-acceptance is switched off.
+     * When no working-day count is passed, the grade is due 24 hours after
+     * submission. A positive $workingDays is only for the supervisor reminder.
      *
      * @return \Carbon\Carbon|null
      */
     public function reviewDeadlineFor(InternshipSubmission $submission, $workingDays = null)
     {
-        $workingDays = $workingDays === null ? $this->reviewSlaWorkingDays() : (int) $workingDays;
-        if ($workingDays < 1) {
-            return null;
-        }
-
         $submittedAt = $submission->submitted_at
             ? Carbon::parse($submission->submitted_at)
             : Carbon::parse($submission->created_at ?: now());
+        if ($workingDays === null) {
+            $hours = max(1, (int) config('internship.review_sla_hours', 24));
+
+            return $submittedAt->copy()->addHours($hours);
+        }
+
+        $workingDays = (int) $workingDays;
+        if ($workingDays < 1) {
+            return null;
+        }
 
         $student = optional($submission->assignment)->enrolment
             ? optional($submission->assignment->enrolment)->student
@@ -1441,9 +1491,9 @@ class InternshipProgramService
      */
     public function autoAcceptOverdueSubmissions()
     {
-        if ($this->reviewSlaWorkingDays() < 1) {
-            return 0;
-        }
+        $this->healSubmittedSubmissions(
+            InternshipTaskAssignment::where('status', 'submitted')->pluck('id')
+        );
 
         $accepted = 0;
         $pending = InternshipSubmission::with([
@@ -1453,7 +1503,10 @@ class InternshipProgramService
         foreach ($pending as $submission) {
             $assignment = $submission->assignment;
             $enrolment = $assignment ? $assignment->enrolment : null;
-            if (! $assignment || ! $enrolment || $assignment->status !== 'submitted') {
+            if (! $assignment || ! $enrolment || in_array($assignment->status, ['passed', 'skipped'], true)) {
+                continue;
+            }
+            if ($assignment->status !== 'submitted' && $submission->status !== 'submitted') {
                 continue;
             }
 
@@ -1479,18 +1532,16 @@ class InternshipProgramService
         InternshipEnrolment $enrolment,
         Carbon $deadline
     ) {
-        $passMark = (int) (optional($assignment->task)->pass_mark ?: 60);
         $configured = config('internship.auto_accept_score');
-        $score = $configured === null ? $passMark : max(0, min(100, (int) $configured));
-        $slaDays = $this->reviewSlaWorkingDays();
+        $score = $configured === null ? 85 : max(0, min(100, (int) $configured));
+        $hours = max(1, (int) config('internship.review_sla_hours', 24));
 
         $grade = InternshipGrade::create([
             'submission_id' => $submission->id,
             'grader_id' => null,
             'score' => $score,
             'rubric_scores_json' => json_encode([]),
-            'feedback' => 'Auto-accepted: no supervisor review within '.$slaDays
-                .' working day'.($slaDays === 1 ? '' : 's').' of submission.',
+            'feedback' => 'Marked '.$score.'% because the work was not graded within '.$hours.' hours.',
             'decision' => 'pass',
             'graded_at' => now(),
             'auto_accepted' => true,
