@@ -1518,6 +1518,7 @@
                                                 <button type="button" class="pay-choice" data-paid-by="9"><strong>Send to payment</strong><small>Leave the bill due</small></button>
                                                 <button type="button" class="pay-choice" data-paid-by="1"><strong>Cash</strong><small>Submit</small></button>
                                                 <button type="button" class="pay-choice" data-paid-by="8"><strong>MoMo / OM</strong><small>Wait for the phone</small></button>
+                                                <button type="button" class="pay-choice" data-paid-by="6"><strong>Deposit</strong><small>Pay from their balance</small></button>
                                                 <button type="button" class="pay-choice" data-fill="full"><strong>Full amount</strong><small>Pay everything due</small></button>
                                                 <button type="button" class="pay-choice" data-fill="part"><strong>Partial</strong><small>Pay part now</small></button>
                                                 <button type="button" class="pay-choice is-wide" data-fill="split"><strong>Split</strong><small>Several numbers pay this bill</small></button>
@@ -3541,7 +3542,7 @@
             var paidBy = String($('select[name="paid_by_id_select"]').val());
             $('#pos-sheet-hint').text($('#pos-pay-mode').val() === 'split'
                 ? 'Each number pays its own amount.'
-                : (paidBy === '8' ? 'This waits for the phone to approve.' : (paidBy === '9' ? 'This sends the bill to payment and leaves it due.' : 'This records the cash payment.')));
+                : (paidBy === '8' ? 'This waits for the phone to approve.' : (paidBy === '9' ? 'This sends the bill to payment and leaves it due.' : (paidBy === '6' ? 'This pays from the client deposit. Cash is not collected.' : 'This records the cash payment.'))));
         }
         function posSplitRow(phone, amount) {
             var row = $('<tr>');

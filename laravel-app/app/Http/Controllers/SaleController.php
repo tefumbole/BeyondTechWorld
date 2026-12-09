@@ -466,6 +466,14 @@ class SaleController extends Controller
             if (in_array((int) $data['paid_by_id'], [3, 10, 11], true)) {
                 return back()->with('not_permitted', 'Use Cash, MoMo, Deposit, or Send to payment.');
             }
+            if ((int) $data['paid_by_id'] === 6) {
+                $depositCustomer = Customer::find($data['customer_id']);
+                $available = $depositCustomer ? ((float) $depositCustomer->deposit - (float) $depositCustomer->expense) : 0;
+                $depositPay = (float) str_replace(',', '', (string) (isset($data['paid_amount']) ? $data['paid_amount'] : 0));
+                if ($depositPay - $available > 0.01) {
+                    return back()->with('not_permitted', 'The deposit balance is '.number_format(max(0, $available), 0, '.', ' ').' XAF.');
+                }
+            }
             if(!isset($data['reference_no']))
                 $data['reference_no'] = 'posr-' . date("Ymd") . '-'. date("his");
 
@@ -3521,6 +3529,12 @@ class SaleController extends Controller
 
         $lims_sale_data = Sale::find($data['sale_id']);
         $lims_customer_data = Customer::find($lims_sale_data->customer_id);
+        if ((int) $data['paid_by_id'] === 6) {
+            $available = $lims_customer_data ? ((float) $lims_customer_data->deposit - (float) $lims_customer_data->expense) : 0;
+            if ((float) $data['amount'] - $available > 0.01) {
+                return back()->with('not_permitted', 'The deposit balance is '.number_format(max(0, $available), 0, '.', ' ').' XAF.');
+            }
+        }
         $lims_sale_data->paid_amount += $data['amount'];
         $balance = $lims_sale_data->grand_total - $lims_sale_data->paid_amount;
         $lims_sale_data->payment_status = $this->paymentStatusForBalance($lims_sale_data->paid_amount, $balance);

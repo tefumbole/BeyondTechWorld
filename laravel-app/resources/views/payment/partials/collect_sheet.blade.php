@@ -19,6 +19,7 @@
                 <div class="pay-sheet-grid">
                     <button type="button" class="pay-choice is-on" data-paid-by="1"><strong>Cash</strong><small>Submit</small></button>
                     <button type="button" class="pay-choice" data-paid-by="8"><strong>MoMo / OM</strong><small>Wait for the phone</small></button>
+                    <button type="button" class="pay-choice" data-paid-by="6"><strong>Deposit</strong><small>Pay from their balance</small></button>
                     <button type="button" class="pay-choice is-on" data-fill="full"><strong>Full amount</strong><small>Pay everything due</small></button>
                     <button type="button" class="pay-choice" data-fill="part"><strong>Partial</strong><small>Pay part now</small></button>
                     <button type="button" class="pay-choice is-wide" data-fill="split"><strong>Split</strong><small>Several numbers pay this bill</small></button>
@@ -89,9 +90,10 @@
         $('#pay-sheet-due').text(due.toLocaleString() + ' XAF');
         $('#pay-sheet-left').text('Left after this payment: ' + Math.max(0, due - paid).toLocaleString() + ' XAF');
         var momo = String($('#add-payment select[name="paid_by_id"]').val()) === '8';
+        var deposit = String($('#add-payment select[name="paid_by_id"]').val()) === '6';
         $('#pay-sheet-hint').text($('#pay-mode').val() === 'split'
             ? 'Each number pays its own amount.'
-            : (momo ? 'This waits for the phone to approve.' : 'This records the cash payment.'));
+            : (momo ? 'This waits for the phone to approve.' : (deposit ? 'This pays from the client deposit. Cash is not collected.' : 'This records the cash payment.')));
     }
     function row(phone, amount) {
         var tr = $('<tr>');
