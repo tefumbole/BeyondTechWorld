@@ -50,6 +50,9 @@
         .btn-info { background: #6c757d; }
         .btn-primary { background: #6449e7; }
         .btn-danger { background: #c0392b; }
+        .btn-whatsapp { background: #128C7E; }
+        .btn-whatsapp:disabled { opacity: 0.7; cursor: wait; }
+        .wa-note { margin: 0 12px 8px; padding: 8px 12px; background: #e7f6f1; color: #0b5345; }
         .sheet { position: relative; margin: 0 auto; padding: {{ $isBeyond ? '0' : '10px' }}; max-width: {{ $isBeyond ? '210mm' : '400px' }}; }
         .letter-header {
             display: block;
@@ -195,11 +198,21 @@
     @php $url = url()->previous(); @endphp
 @endif
 
+@if(session()->has('message'))
+    <div class="hidden-print wa-note">{{ session('message') }}</div>
+@endif
 <div class="hidden-print toolbar">
     <table>
         <tr>
             <td><a href="{{$url}}" class="btn btn-info"><i class="fa fa-arrow-left"></i> {{trans('file.Back')}}</a></td>
             <td><button type="button" onclick="window.print();" class="btn btn-primary"><i class="dripicons-print"></i> {{trans('file.Print')}}</button></td>
+            <td>
+                <form method="POST" action="{{ route('sale.sendwhatsapp') }}" style="display:inline" onsubmit="var button=this.querySelector('button'); if(button){ button.disabled=true; button.textContent='Sending…'; }">
+                    @csrf
+                    <input type="hidden" name="sale_id" value="{{ $lims_sale_data->id }}">
+                    <button type="submit" class="btn btn-whatsapp">WhatsApp</button>
+                </form>
+            </td>
             <td><a href="{{ route('sale.pos') }}" class="btn btn-danger"><i class="dripicons-cross"></i> Close</a></td>
         </tr>
     </table>
