@@ -140,6 +140,7 @@
                       <button type="button" class="sidebar-close-btn" id="sidebar-close-btn" aria-label="Close menu">&times;</button>
                   </div>
               </div>
+                @include('layout.partials.menu_search')
                 <div class="main-menu">
                     @php $__sideMenuOrder = \App\Support\SiteMenu::sideOrder(); @endphp
                     <style>
