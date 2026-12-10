@@ -1,0 +1,25 @@
+<?php
+
+return [
+    'chats' => 'Chats',
+    'updates' => 'Updates',
+    'calls' => 'Calls',
+    'update' => 'Update',
+    'announcements' => 'Announcements',
+    'dashboard' => 'Dashboard',
+    'ai_brief' => 'AI Brief',
+    'settings' => 'Settings',
+    'sign_out' => 'Sign out',
+    'sign_out_delete' => 'Sign out and delete',
+    'connected' => 'Connected',
+    'not_linked' => 'Not linked',
+    'back' => 'Back',
+    'back_to_chat' => 'Back to chat',
+    'schedule' => 'Schedule',
+    'schedule_message' => 'Schedule a message',
+    'schedule_post' => 'Schedule a post',
+    'multiple_schedules' => 'Multiple schedules',
+    'more' => 'More',
+    'dismiss' => 'Dismiss',
+    'language' => 'Language',
+];

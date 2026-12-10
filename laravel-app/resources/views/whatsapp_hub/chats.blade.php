@@ -659,6 +659,9 @@
     .chats-app.theme-black { background: #000; }
     .inbox-mark { display: flex; align-items: center; gap: 8px; min-width: 0; }
     .inbox-version { font-size: 13px; font-weight: 700; letter-spacing: .01em; color: #667781; white-space: nowrap; }
+    .inbox-lang { display: inline-flex; gap: 4px; margin-left: 8px; }
+    .inbox-lang a { min-width: 32px; padding: 2px 6px; border-radius: 8px; border: 1px solid #cfd6df; color: #3b4a54; font-size: 11px; font-weight: 800; text-align: center; text-decoration: none; }
+    .inbox-lang a.is-on { background: #0b3f90; color: #fff; border-color: #0b3f90; }
     .chats-app.theme-black .inbox-bar { display: grid; grid-template-columns: auto 1fr auto; grid-template-areas: "version . tools" "title title title"; align-items: center; }
     .chats-app.theme-black .inbox-mark { grid-area: version; }
     .chats-app.theme-black .inbox-version { color: #e9edef; font-size: 14px; font-weight: 600; }
@@ -790,17 +793,17 @@ try {
 } catch (e) {}
 </script>
     <nav class="chat-rail" aria-label="{{ !empty($personalHub) ? 'Whats MAI' : 'WhatsApp' }}">
-        <a class="{{ $pane === 'chats' || $pane === '' ? 'is-on' : '' }}" href="{{ route($hubRoute) }}">Chats</a>
-        <a class="{{ in_array($pane, ['schedules', 'schedule', 'schedule-message', 'scheduled'], true) ? 'is-on' : '' }}" href="{{ route($hubRoute, ['pane' => 'schedules']) }}">Schedule</a>
-        <a class="{{ $pane === 'calls' ? 'is-on' : '' }}" href="{{ route($hubRoute, ['pane' => 'calls']) }}">Calls</a>
-        <button type="button" class="js-mai-update">Update</button>
-        <a class="{{ $pane === 'announcements' ? 'is-on' : '' }}" href="{{ route($hubRoute, ['pane' => 'announcements']) }}">Announcements</a>
-        <a href="{{ $hubDashboard }}">Dashboard</a>
-        <a class="{{ $pane === 'briefing' ? 'is-on' : '' }}" href="{{ route($hubRoute, ['pane' => 'briefing']) }}">AI Brief</a>
-        <button type="button" class="js-hub-settings">Settings</button>
+        <a class="{{ $pane === 'chats' || $pane === '' ? 'is-on' : '' }}" href="{{ route($hubRoute) }}">{{ __('hub.chats') }}</a>
+        <a class="{{ in_array($pane, ['schedules', 'schedule', 'schedule-message', 'scheduled'], true) ? 'is-on' : '' }}" href="{{ route($hubRoute, ['pane' => 'schedules']) }}">{{ __('hub.schedule') }}</a>
+        <a class="{{ $pane === 'calls' ? 'is-on' : '' }}" href="{{ route($hubRoute, ['pane' => 'calls']) }}">{{ __('hub.calls') }}</a>
+        <button type="button" class="js-mai-update">{{ __('hub.update') }}</button>
+        <a class="{{ $pane === 'announcements' ? 'is-on' : '' }}" href="{{ route($hubRoute, ['pane' => 'announcements']) }}">{{ __('hub.announcements') }}</a>
+        <a href="{{ $hubDashboard }}">{{ __('hub.dashboard') }}</a>
+        <a class="{{ $pane === 'briefing' ? 'is-on' : '' }}" href="{{ route($hubRoute, ['pane' => 'briefing']) }}">{{ __('hub.ai_brief') }}</a>
+        <button type="button" class="js-hub-settings">{{ __('hub.settings') }}</button>
         <form method="POST" action="{{ url('/logout') }}">
             @csrf
-            <button type="submit">Sign out</button>
+            <button type="submit">{{ __('hub.sign_out') }}</button>
         </form>
         @if(!empty($personalHub))
         <form method="POST" action="{{ route('whatsapp.mai.session.delete') }}" onsubmit="return confirm('Sign out and delete this WhatsApp from the server?');">
@@ -825,14 +828,18 @@ try {
         <header class="inbox-bar">
             <div class="inbox-mark">
                 <span class="inbox-version">BCL V.{{ \App\Support\AppVersion::label() }}</span>
+                <span class="inbox-lang" aria-label="{{ __('hub.language') }}">
+                    <a href="{{ url('language_switch/en') }}" class="{{ app()->getLocale() === 'fr' ? '' : 'is-on' }}">EN</a>
+                    <a href="{{ url('language_switch/fr') }}" class="{{ app()->getLocale() === 'fr' ? 'is-on' : '' }}">FR</a>
+                </span>
                 <button type="button" class="inbox-icon" id="moreOpen" aria-label="More" aria-expanded="false" aria-controls="moreMenu">
                     <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="6" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="18" cy="12" r="1.7"/></svg>
                 </button>
             </div>
             <div class="inbox-brand">
                 <h1>{{ $pane === 'updates' ? 'Updates' : ((!empty($personalHub) && $ownerName !== '') ? $ownerName : (!empty($personalHub) ? 'Whats MAI' : 'WhatsApp')) }}</h1>
-                <p class="inbox-screen">{{ $pane === 'updates' ? 'Updates' : ($pane === 'calls' ? 'Calls' : (in_array($pane, ['schedules', 'schedule', 'schedule-message', 'scheduled'], true) ? 'Schedule' : ($pane === 'announcements' ? 'Announcements' : 'Chats'))) }}</p>
-                <p class="inbox-status {{ $statusOn ? 'is-on' : 'is-off' }}"><i></i> {{ $statusOn ? 'Connected' : 'Not linked' }} · {{ $statusPhone }}</p>
+                <p class="inbox-screen">{{ $pane === 'updates' ? __('hub.updates') : ($pane === 'calls' ? __('hub.calls') : (in_array($pane, ['schedules', 'schedule', 'schedule-message', 'scheduled'], true) ? __('hub.schedule') : ($pane === 'announcements' ? __('hub.announcements') : __('hub.chats')))) }}</p>
+                <p class="inbox-status {{ $statusOn ? 'is-on' : 'is-off' }}"><i></i> {{ $statusOn ? __('hub.connected') : __('hub.not_linked') }} · {{ $statusPhone }}</p>
             </div>
             <div class="inbox-tools">
                 <div class="inbox-who {{ $statusOn ? 'is-on' : 'is-off' }}">

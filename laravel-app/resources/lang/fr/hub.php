@@ -1,0 +1,25 @@
+<?php
+
+return [
+    'chats' => 'Discussions',
+    'updates' => 'Actualités',
+    'calls' => 'Appels',
+    'update' => 'Mettre à jour',
+    'announcements' => 'Annonces',
+    'dashboard' => 'Tableau de bord',
+    'ai_brief' => 'Brief IA',
+    'settings' => 'Paramètres',
+    'sign_out' => 'Se déconnecter',
+    'sign_out_delete' => 'Se déconnecter et supprimer',
+    'connected' => 'Connecté',
+    'not_linked' => 'Non lié',
+    'back' => 'Retour',
+    'back_to_chat' => 'Retour aux discussions',
+    'schedule' => 'Planification',
+    'schedule_message' => 'Planifier un message',
+    'schedule_post' => 'Planifier une publication',
+    'multiple_schedules' => 'Planifications multiples',
+    'more' => 'Plus',
+    'dismiss' => 'Fermer',
+    'language' => 'Langue',
+];

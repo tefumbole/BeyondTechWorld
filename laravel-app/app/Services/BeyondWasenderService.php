@@ -327,6 +327,7 @@ class BeyondWasenderService
             if ($stampReference) {
                 $message = \App\Support\LetterReference::applyToMessage((string) $message, 'whatsapp');
             }
+            $message = \App\Support\NoticeLocale::translateOutbound($phone, $message);
             $payload = ['to' => $to, 'text' => $message];
             if ($replyTo !== null && $replyTo !== '' && preg_match('/^\d+$/', (string) $replyTo)) {
                 $payload['replyTo'] = (int) $replyTo;

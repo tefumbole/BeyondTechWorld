@@ -19,7 +19,7 @@ export default function LanguageSwitcher({ className, variant = 'header' }) {
     >
       <button
         type="button"
-        onClick={() => i18n.changeLanguage('en')}
+        onClick={() => { i18n.changeLanguage('en'); fetch('/language_switch/en', { credentials: 'same-origin' }).catch(function () {}); }}
         className={cn(
           baseBtn,
           current === 'en'
@@ -33,7 +33,7 @@ export default function LanguageSwitcher({ className, variant = 'header' }) {
       </button>
       <button
         type="button"
-        onClick={() => i18n.changeLanguage('fr')}
+        onClick={() => { i18n.changeLanguage('fr'); fetch('/language_switch/fr', { credentials: 'same-origin' }).catch(function () {}); }}
         className={cn(
           baseBtn,
           current === 'fr'
