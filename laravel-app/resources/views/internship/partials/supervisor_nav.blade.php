@@ -4,7 +4,7 @@
     $ipActiveMap = [
         'home' => ['ip-sup-home', 'ip-admin-sup-home'],
         'students' => ['ip-my-students'],
-        'interns' => ['ip-interns', 'ip-sup-interns'],
+        'interns' => ['ip-interns'],
         'tasks' => ['ip-tasks-sup', 'ip-admin-tasks'],
         'queue' => ['ip-grade-queue', 'ip-admin-queue'],
         'dashboard' => ['ip-hub'],
@@ -16,9 +16,6 @@
     <a class="ip-btn {{ $ipNavHere === 'students' ? '' : 'ip-btn-outline' }}" href="{{ route('internship.supervisor.students') }}">
         {{ \App\Support\InternCompliance::isInternshipAdmin(auth()->user()) ? 'All Interns' : 'My Interns' }}
     </a>
-    @if(\App\Support\InternCompliance::isInternshipAdmin(auth()->user()))
-        <a class="ip-btn {{ $ipNavHere === 'interns' ? '' : 'ip-btn-outline' }}" href="{{ route('internship.interns') }}">Interns</a>
-    @endif
     <a class="ip-btn {{ $ipNavHere === 'tasks' ? '' : 'ip-btn-outline' }}" href="{{ route('internship.tasks') }}">Task Manager</a>
     <a class="ip-btn {{ $ipNavHere === 'queue' ? '' : 'ip-btn-outline' }}" href="{{ route('internship.supervisor.index') }}">
         Grade Queue

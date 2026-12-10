@@ -7,8 +7,6 @@
 @endphp
 <section class="forms">
     <div class="container-fluid ip-shell" style="max-width:1400px;">
-        @include('internship.partials.supervisor_nav', ['ipNavHere' => 'interns'])
-        <div class="mb-3"></div>
         <h1 class="ip-title">Interns</h1>
         <p class="ip-meta mb-3">Accepted or hired internship applicants. <strong>Already placed</strong> is anyone with an enrolment (program assigned). <strong>Ready to assign</strong>, <strong>Selected</strong>, and <strong>Hired</strong> only list people who are not placed yet, so the same intern does not appear in three tabs. If a working week is missing, send them the setup link again from the Working week column.</p>
 

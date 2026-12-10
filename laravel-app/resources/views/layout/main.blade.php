@@ -757,13 +757,14 @@
                                     || in_array('internship.programs.import', $all_permission ?? []);
                                 $internship_is_supervisor = $internship_supervise_active
                                     || in_array('internship.submissions.grade', $all_permission ?? []);
-                                $internship_show_supervisor_menu = $internship_is_supervisor || $internship_is_admin;
+                                $internship_show_supervisor_menu = $internship_is_supervisor && ! $internship_is_admin;
                             @endphp
                             @if($internship_is_admin)
                                 <li data-nav-key="internship"><a href="#internship-admin-module" data-nav-key="internship" aria-expanded="false" data-toggle="collapse"> <i class="fa fa-graduation-cap"></i><span>Internships</span></a>
                                     <ul id="internship-admin-module" class="collapse list-unstyled ">
                                         <li id="ip-hub"><a href="{{ route('internship.dashboard') }}">Dashboard</a></li>
                                         <li id="ip-interns"><a href="{{ route('internship.interns') }}">Interns</a></li>
+                                        <li id="ip-my-students"><a href="{{ route('internship.supervisor.students') }}">All Interns</a></li>
                                         <li id="ip-programs"><a href="{{ route('internship.programs') }}">Programs</a></li>
                                         <li id="ip-supervisors-admin"><a href="{{ route('internship.supervisors') }}">Supervisors</a></li>
                                         <li id="ip-admin-tasks"><a href="{{ route('internship.tasks') }}">Task Manager</a></li>
@@ -778,10 +779,7 @@
                                 <li data-nav-key="supervisor"><a href="#supervisor-module" data-nav-key="supervisor" aria-expanded="false" data-toggle="collapse"> <i class="fa fa-users"></i><span>Supervisor</span></a>
                                     <ul id="supervisor-module" class="collapse list-unstyled ">
                                         <li id="ip-sup-home"><a href="{{ route('internship.supervisor.dashboard') }}">Home</a></li>
-                                        <li id="ip-my-students"><a href="{{ route('internship.supervisor.students') }}">{{ $internship_is_admin ? 'All Interns' : 'My Interns' }}</a></li>
-                                        @if($internship_is_admin)
-                                            <li id="ip-sup-interns"><a href="{{ route('internship.interns') }}">Interns</a></li>
-                                        @endif
+                                        <li id="ip-my-students"><a href="{{ route('internship.supervisor.students') }}">My Interns</a></li>
                                         <li id="ip-tasks-sup"><a href="{{ route('internship.tasks') }}">Tasks</a></li>
                                         <li id="ip-grade-queue"><a href="{{ route('internship.supervisor.index') }}">Grade Queue</a></li>
                                     </ul>
