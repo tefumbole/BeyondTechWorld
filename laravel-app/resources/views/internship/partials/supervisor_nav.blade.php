@@ -10,7 +10,9 @@
         'dashboard' => ['ip-hub'],
     ];
     $ipActiveIds = $ipActiveIds ?? ($ipActiveMap[$ipNavHere] ?? []);
+    $ipShowSupervisorBar = ! \App\Support\InternCompliance::isInternshipAdmin(auth()->user());
 @endphp
+@if($ipShowSupervisorBar)
 <div class="ip-nav mb-0">
     <a class="ip-btn {{ $ipNavHere === 'home' ? '' : 'ip-btn-outline' }}" href="{{ route('internship.supervisor.dashboard') }}">Supervisor Home</a>
     <a class="ip-btn {{ $ipNavHere === 'students' ? '' : 'ip-btn-outline' }}" href="{{ route('internship.supervisor.students') }}">
@@ -24,6 +26,7 @@
         @endif
     </a>
 </div>
+@endif
 <script>
 (function () {
     var ids = @json($ipActiveIds);

@@ -80,23 +80,24 @@ class InternshipAdminController extends Controller
             'interns_ready' => (int) (app(\App\Services\ApplicationService::class)->internshipInternTabCounts()['ready'] ?? 0),
         ];
 
-        $byProgram = InternshipEnrolment::query()
+        $programs = InternshipProgram::where('status', 'published')->orderBy('name')->get();
+        if ($programs->isEmpty()) {
+            $programs = InternshipProgram::orderBy('name')->get();
+        }
+        $studentsByProgram = InternshipEnrolment::query()
             ->select('program_id', DB::raw('COUNT(*) as total'))
-            ->whereIn('status', ['active', 'paused', 'completed'])
+            ->whereIn('status', ['pending', 'active', 'paused', 'completed'])
             ->groupBy('program_id')
-            ->orderByDesc('total')
-            ->get();
-        $programNames = InternshipProgram::whereIn('id', $byProgram->pluck('program_id')->filter())
-            ->get()
-            ->keyBy('id');
+            ->pluck('total', 'program_id')
+            ->mapWithKeys(function ($total, $id) {
+                return [(int) $id => (int) $total];
+            });
         $programChart = [
-            'labels' => $byProgram->map(function ($row) use ($programNames) {
-                $p = $programNames->get($row->program_id);
-
-                return $p ? $p->displayName() : ('Program #'.$row->program_id);
+            'labels' => $programs->map(function ($program) {
+                return $program->displayName();
             })->values()->all(),
-            'values' => $byProgram->pluck('total')->map(function ($n) {
-                return (int) $n;
+            'values' => $programs->map(function ($program) use ($studentsByProgram) {
+                return (int) ($studentsByProgram[$program->id] ?? 0);
             })->values()->all(),
         ];
 
@@ -128,7 +129,7 @@ class InternshipAdminController extends Controller
     public function interns(Request $request)
     {
         $this->allow('internship.enrolments.view');
-        $status = $request->get('status', 'ready');
+        $status = $request->get('status', 'all');
         $q = $this->acceptedInternsQuery();
 
         $appService = app(ApplicationService::class);

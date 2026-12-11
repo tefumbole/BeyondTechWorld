@@ -764,12 +764,10 @@
                                     <ul id="internship-admin-module" class="collapse list-unstyled ">
                                         <li id="ip-hub"><a href="{{ route('internship.dashboard') }}">Dashboard</a></li>
                                         <li id="ip-interns"><a href="{{ route('internship.interns') }}">Interns</a></li>
-                                        <li id="ip-my-students"><a href="{{ route('internship.supervisor.students') }}">All Interns</a></li>
                                         <li id="ip-programs"><a href="{{ route('internship.programs') }}">Programs</a></li>
                                         <li id="ip-supervisors-admin"><a href="{{ route('internship.supervisors') }}">Supervisors</a></li>
                                         <li id="ip-admin-tasks"><a href="{{ route('internship.tasks') }}">Task Manager</a></li>
                                         <li id="ip-admin-queue"><a href="{{ route('internship.supervisor.index') }}">Grade Queue</a></li>
-                                        <li id="ip-admin-sup-home"><a href="{{ route('internship.supervisor.dashboard') }}">Supervisor Home</a></li>
                                         <li id="ip-enrolments"><a href="{{ route('internship.enrolments') }}">Enrolments</a></li>
                                         <li id="ip-reports"><a href="{{ route('internship.reports') }}">Reports</a></li>
                                     </ul>
@@ -3200,8 +3198,9 @@
                   var path = (window.location.pathname || '').replace(/\/+$/, '') || '/';
                   var pageQuery = queryOf(window.location.href);
                   var here = path + (window.location.search || '');
+                  var stayInInternships = path.indexOf('/admin/internship') === 0;
                   var $peopleSub = null;
-                  $('#people .people-sub a[href]').each(function () {
+                  if (!stayInInternships) $('#people .people-sub a[href]').each(function () {
                       var href = $(this).attr('href') || '';
                       var p = pathOf(href);
                       if (!p || !queryFits(queryOf(href), pageQuery)) return;
@@ -3220,7 +3219,7 @@
                       return;
                   }
                   var $peopleList = null;
-                  $('#people > li > a[href]').each(function () {
+                  if (!stayInInternships) $('#people > li > a[href]').each(function () {
                       var p = pathOf($(this).attr('href'));
                       if (p && path === p) {
                           $peopleList = $(this);
@@ -3245,6 +3244,7 @@
                   var best = null;
                   var bestScore = -1;
                   $('#side-main-menu ul.collapse > li > a[href]').each(function () {
+                      if (stayInInternships && $(this).closest('#people').length) return;
                       var href = $(this).attr('href') || '';
                       var p = pathOf(href);
                       if (!p || p === '/admin') return;

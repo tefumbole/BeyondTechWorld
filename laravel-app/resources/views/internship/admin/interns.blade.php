@@ -16,11 +16,11 @@
         <div class="ip-nav">
             @php $tabCounts = $tabCounts ?? []; @endphp
             @foreach([
+                'all' => 'All interns',
                 'ready' => 'Ready to assign',
                 'selected' => 'Selected',
                 'hired' => 'Hired',
                 'placed' => 'Already placed',
-                'all' => 'All accepted',
             ] as $key => $label)
                 {{-- Tab switch clears search so badges (full totals) match the unfiltered list --}}
                 <a class="ip-btn {{ ($status ?? '') === $key ? '' : 'ip-btn-outline' }}"

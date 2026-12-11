@@ -3,7 +3,6 @@
 @include('internship.partials.styles')
 <section class="forms">
     <div class="container-fluid ip-shell">
-        <a href="{{ route('internship.dashboard') }}" class="ip-btn ip-btn-outline mb-3">&larr; Internships</a>
         <h1 class="ip-title">Supervisors</h1>
         <p class="ip-meta mb-3">Internship supervisors and people currently assigned to active placements.</p>
 

@@ -3,56 +3,12 @@
 @include('internship.partials.styles')
 <section class="forms">
     <div class="container-fluid ip-shell" style="max-width:1180px;">
-        @include('internship.partials.supervisor_nav', ['ipNavHere' => 'dashboard'])
-        <h1 class="ip-title mt-3">Internships</h1>
-        <p class="ip-meta mb-4">Manage programs, supervisors, and accepted interns from one place.</p>
+        <h1 class="ip-title">Internships</h1>
+        <p class="ip-meta mb-4">Students on each program.</p>
 
         @if(session('message'))
             <div class="alert alert-success">{{ session('message') }}</div>
         @endif
-
-        <div class="row">
-            <div class="col-md-4 mb-3">
-                <a href="{{ route('internship.programs') }}" class="ip-hub-card ip-hub-teal">
-                    <div class="ip-hub-icon"><i class="fa fa-book"></i></div>
-                    <h3>Programs</h3>
-                    <p>View and edit the 180-day curriculum tracks.</p>
-                    <strong class="ip-hub-stat">{{ $stats['programs'] }} published</strong>
-                </a>
-            </div>
-            <div class="col-md-4 mb-3">
-                <a href="{{ route('internship.supervisors') }}" class="ip-hub-card ip-hub-amber">
-                    <div class="ip-hub-icon"><i class="fa fa-user-tie"></i></div>
-                    <h3>Supervisors</h3>
-                    <p>People assigned to supervise internship placements.</p>
-                    <strong class="ip-hub-stat">{{ $stats['supervisors'] }} supervisors</strong>
-                </a>
-            </div>
-            <div class="col-md-4 mb-3">
-                <a href="{{ route('internship.interns') }}" class="ip-hub-card ip-hub-violet">
-                    <div class="ip-hub-icon"><i class="fa fa-users"></i></div>
-                    <h3>Interns</h3>
-                    <p>Accepted or hired applicants — assign programs and supervisors.</p>
-                    <strong class="ip-hub-stat">{{ (int) ($stats['interns_ready'] ?? 0) }} ready to assign</strong>
-                </a>
-            </div>
-            <div class="col-md-4 mb-3">
-                <a href="{{ route('internship.supervisor.index') }}" class="ip-hub-card ip-hub-rose">
-                    <div class="ip-hub-icon"><i class="fa fa-check-square"></i></div>
-                    <h3>Grade submissions</h3>
-                    <p>Open the supervisor queue, review evidence, and accept work so the next task is released.</p>
-                    <strong class="ip-hub-stat">{{ (int) ($stats['pending_review'] ?? 0) }} awaiting review</strong>
-                </a>
-            </div>
-            <div class="col-md-4 mb-3">
-                <a href="{{ route('internship.supervisor.dashboard') }}" class="ip-hub-card ip-hub-teal">
-                    <div class="ip-hub-icon"><i class="fa fa-clipboard"></i></div>
-                    <h3>Supervisor home</h3>
-                    <p>Interns, open tasks, and recent submissions — the same workspace supervisors use.</p>
-                    <strong class="ip-hub-stat">Open supervisor workspace</strong>
-                </a>
-            </div>
-        </div>
 
         <div class="row">
             <div class="col-md-4 mb-3">
@@ -68,14 +24,20 @@
                 </div>
             </div>
             <div class="col-md-4 mb-3">
-                <a href="{{ route('internship.supervisor.index') }}" class="ip-stat-tile ip-stat-orange" style="display:block;text-decoration:none;color:#fff;">
+                <div class="ip-stat-tile ip-stat-orange">
                     <div class="ip-meta">Awaiting review</div>
                     <strong>{{ $stats['pending_review'] }}</strong>
-                </a>
+                </div>
             </div>
         </div>
 
         <div class="row">
+            <div class="col-12 mb-3">
+                <div class="ip-card mb-0">
+                    <h5 class="ip-chart-title">Students per program</h5>
+                    <div class="ip-chart-box" style="height:320px;"><canvas id="ip-program-chart"></canvas></div>
+                </div>
+            </div>
             <div class="col-lg-5 mb-3">
                 <div class="ip-card mb-0">
                     <h5 class="ip-chart-title">Placement status</h5>
@@ -84,26 +46,9 @@
             </div>
             <div class="col-lg-7 mb-3">
                 <div class="ip-card mb-0">
-                    <h5 class="ip-chart-title">Placements by program</h5>
-                    <div class="ip-chart-box"><canvas id="ip-program-chart" height="220"></canvas></div>
-                </div>
-            </div>
-            <div class="col-12 mb-3">
-                <div class="ip-card mb-0">
                     <h5 class="ip-chart-title">Task pipeline</h5>
-                    <div class="ip-chart-box" style="max-width:720px;margin:0 auto;"><canvas id="ip-task-chart" height="200"></canvas></div>
+                    <div class="ip-chart-box"><canvas id="ip-task-chart" height="220"></canvas></div>
                 </div>
-            </div>
-        </div>
-
-        <div class="ip-card mt-1">
-            <div class="ip-meta mb-2">More tools</div>
-            <div class="ip-nav mb-0">
-                <a class="ip-btn" href="{{ route('internship.tasks') }}">Task Manager</a>
-                <a class="ip-btn ip-btn-outline" href="{{ route('internship.enrolments') }}">Enrolments</a>
-                <a class="ip-btn ip-btn-outline" href="{{ route('internship.import') }}">Import curriculum</a>
-                <a class="ip-btn ip-btn-outline" href="{{ route('internship.supervisor.index') }}">Grade queue</a>
-                <a class="ip-btn ip-btn-outline" href="{{ route('internship.reports') }}">Reports</a>
             </div>
         </div>
     </div>
