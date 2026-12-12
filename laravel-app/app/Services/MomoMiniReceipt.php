@@ -31,7 +31,10 @@ class MomoMiniReceipt
         $copy = $receipt;
         $copy['phone'] = $admin;
         $copy['skip_admin_copy'] = true;
-        $this->deliver($copy);
+        $adminChannel = $this->deliver($copy);
+        if ($channel === 'none') {
+            return $adminChannel;
+        }
 
         return $channel;
     }

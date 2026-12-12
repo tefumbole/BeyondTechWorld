@@ -625,9 +625,7 @@ class PaymentController extends Controller
             ]);
             $this->rememberCollectionFee($deposit, $item);
             $this->applyDepositToSale($deposit);
-            if ($this->depositIsClientMoney($note)) {
-                $this->sendDepositNotice($deposit);
-            }
+            $this->sendDepositNotice($deposit);
         }
         Cache::put('btw.campay.imported', 1, now()->addMinutes(15));
     }
@@ -1243,7 +1241,6 @@ class PaymentController extends Controller
     protected function notifyUnsentDeposits()
     {
         $rows = Deposit::where('status', 1)
-            ->where('payment_method', 3)
             ->where(function ($query) {
                 $query->whereNull('paid_notice')->orWhere('paid_notice', 0);
             })
@@ -1251,29 +1248,8 @@ class PaymentController extends Controller
             ->limit(8)
             ->get();
         foreach ($rows as $deposit) {
-            if (! $this->depositIsClientMoney($deposit->note)) {
-                $deposit->paid_notice = 1;
-                $deposit->save();
-                continue;
-            }
-            $reference = trim((string) $deposit->campay_reference);
-            if ($reference !== '' && \App\Payment::where('payment_note', 'like', '%'.$reference.'%')->exists()) {
-                $deposit->paid_notice = 1;
-                $deposit->save();
-                continue;
-            }
             $this->sendDepositNotice($deposit);
         }
-    }
-
-    protected function depositIsClientMoney($note)
-    {
-        $note = strtolower(trim((string) $note));
-        if (strpos($note, 'ecobank') !== false || strpos($note, '[campay]') !== false) {
-            return false;
-        }
-
-        return true;
     }
 
     protected function rememberCollectionFee(Deposit $deposit, array $item)
@@ -1296,11 +1272,6 @@ class PaymentController extends Controller
     protected function sendDepositNotice(Deposit $deposit)
     {
         if ((int) $deposit->status !== 1 || (int) $deposit->paid_notice === 1) {
-            return;
-        }
-        $person = $deposit->customer_id ? Customer::find($deposit->customer_id) : null;
-        $phone = trim((string) ($deposit->mtn_number ?: ($person ? $person->phone_number : '')));
-        if ($phone === '') {
             return;
         }
         $channel = $this->sendDepositInvoice($deposit);
@@ -1348,7 +1319,6 @@ class PaymentController extends Controller
             'created_by' => $staff ? trim((string) $staff->name) : '',
             'title' => 'Payment Confirmation',
             'skip_pdf' => true,
-            'skip_admin_copy' => true,
         ];
 
         return app(\App\Services\MomoMiniReceipt::class)->send($receipt + ['phone' => $phone]);
