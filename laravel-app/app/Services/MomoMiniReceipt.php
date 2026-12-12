@@ -169,12 +169,17 @@ class MomoMiniReceipt
             return null;
         }
 
-        return number_format($total, 0, '.', ',');
+        return $this->ticketMoney($total);
     }
 
     protected function money($amount)
     {
         return number_format((float) $amount, 0, '.', ' ');
+    }
+
+    protected function ticketMoney($amount)
+    {
+        return number_format((float) $amount, 2, '.', ',');
     }
 
     protected function textDate($when)
@@ -330,11 +335,11 @@ class MomoMiniReceipt
             'requestedPhone' => isset($receipt['requested_phone']) ? trim((string) $receipt['requested_phone']) : '',
             'reason' => isset($receipt['reason']) ? trim((string) $receipt['reason']) : '',
             'description' => $description,
-            'amount' => number_format($amount, 0, '.', ','),
+            'amount' => $this->ticketMoney($amount),
             'invoiceTotal' => $this->invoiceTotal($receipt, $amount),
-            'fee' => $this->feeAmount($receipt) > 0 ? number_format($this->feeAmount($receipt), 0, '.', ',') : '',
+            'fee' => $this->feeAmount($receipt) > 0 ? $this->ticketMoney($this->feeAmount($receipt)) : '',
             'feeLabel' => $this->chargeLabel($receipt, isset($receipt['client_phone']) ? $receipt['client_phone'] : ''),
-            'pending' => $this->hasPending($receipt) ? number_format($this->pendingAmount($receipt), 0, '.', ',') : null,
+            'pending' => $this->hasPending($receipt) ? $this->ticketMoney($this->pendingAmount($receipt)) : null,
             'method' => $method,
             'createdBy' => $createdBy,
             'approvedBy' => $approvedBy,

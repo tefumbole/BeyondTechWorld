@@ -1304,7 +1304,7 @@ class PaymentController extends Controller
         $receipt = [
             'front' => true,
             'party' => 'CLIENT',
-            'description' => 'Payment',
+            'description' => 'Deposit',
             'name' => $name,
             'client_phone' => $phone,
             'amount' => $deposit->amount,
@@ -1318,7 +1318,8 @@ class PaymentController extends Controller
             'requested_phone' => $staffPhone,
             'created_by' => $staff ? trim((string) $staff->name) : '',
             'title' => 'Payment Confirmation',
-            'skip_pdf' => true,
+            'approved_by' => $staff ? trim((string) $staff->name) : '',
+            'approver_id' => $staff ? (int) $staff->id : 0,
         ];
 
         return app(\App\Services\MomoMiniReceipt::class)->send($receipt + ['phone' => $phone]);
