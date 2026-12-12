@@ -1535,6 +1535,8 @@
                                                 <input type="text" id="pos-paid-amount" name="paid_amount" class="form-control numkey" step="any">
                                             </div>
                                             <p class="pay-sheet-left" id="pos-sheet-left">Left after this payment: 0 XAF</p>
+                                            <label class="pay-sheet-label" for="pos-payment-note">Note</label>
+                                            <textarea id="pos-payment-note" name="payment_note" class="form-control" rows="2" placeholder="Add a note for this payment"></textarea>
                                             <input type="hidden" name="pay_mode" id="pos-pay-mode" value="">
                                             <div class="pay-legacy"><div class="row">
                                                 <div class="col-md-10">
@@ -1597,7 +1599,7 @@
                                                         </div>
                                                         <div class="form-group col-md-12">
                                                             <label>{{trans('file.Description')}}</label>
-                                                            <textarea id="payment_note" rows="2" class="form-control" name="payment_note"></textarea>
+                                                            <textarea id="payment_note" rows="2" class="form-control"></textarea>
                                                         </div>
                                                     </div>
                                                     <div class="row">
@@ -3539,7 +3541,11 @@
             $('#pos-sheet-ref').text($('input[name="reference_no"]').val() || '');
             $('#pos-sheet-due').text(due.toLocaleString() + ' XAF');
             $('#pos-sheet-left').text('Left after this payment: ' + Math.max(0, due - paid).toLocaleString() + ' XAF');
-            var paidBy = String($('select[name="paid_by_id_select"]').val());
+            var paidBy = String($('#add-payment input[name="paid_by_id"]').val() || $('select[name="paid_by_id_select"]').val() || '');
+            $('#add-payment .pay-choice[data-paid-by]').removeClass('is-on');
+            if (paidBy) {
+                $('#add-payment .pay-choice[data-paid-by="' + paidBy + '"]').addClass('is-on');
+            }
             $('#pos-sheet-hint').text($('#pos-pay-mode').val() === 'split'
                 ? 'Each number pays its own amount.'
                 : (paidBy === '8' ? 'This waits for the phone to approve.' : (paidBy === '9' ? 'This sends the bill to payment and leaves it due.' : (paidBy === '6' ? 'This pays from the client deposit. Cash is not collected.' : 'This records the cash payment.'))));
