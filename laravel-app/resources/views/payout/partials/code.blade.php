@@ -38,9 +38,25 @@
     if (tokenInput) token = tokenInput.value;
     var pendingForm = null;
     var pendingButton = null;
+    var pendingKey = '';
 
     function digits() {
         return (input.value || '').replace(/\D/g, '');
+    }
+    function transactionKey(form, button) {
+        var parts = ['action=' + (form.getAttribute('action') || '')];
+        if (button && button.name) {
+            parts.push('button=' + button.name + '=' + (button.value || ''));
+        }
+        var nodes = form.querySelectorAll('input[name], select[name], textarea[name]');
+        for (var i = 0; i < nodes.length; i++) {
+            var node = nodes[i];
+            var name = node.getAttribute('name');
+            if (!name || name === '_token' || name === 'payout_otp' || name === 'payout_code') continue;
+            if ((node.type === 'checkbox' || node.type === 'radio') && !node.checked) continue;
+            parts.push(name + '=' + (node.value || ''));
+        }
+        return parts.join('\n');
     }
     function paint() {
         go.disabled = digits().length < 4;
@@ -54,7 +70,7 @@
                 'Content-Type': 'application/json',
                 'X-CSRF-TOKEN': token
             },
-            body: '{}'
+            body: JSON.stringify({ transaction: pendingKey })
         }).then(function (response) {
             return response.json().then(function (data) {
                 return { ok: response.ok, data: data };
@@ -80,6 +96,7 @@
     window.payoutAskCode = function (form, button) {
         pendingForm = form;
         pendingButton = button || null;
+        pendingKey = transactionKey(form, button || null);
         input.value = '';
         paint();
         modal.hidden = false;

@@ -2130,8 +2130,16 @@ class PayoutController extends Controller
         if ($phone === '') {
             return response()->json(['ok' => false, 'message' => 'Add a WhatsApp number on your account before sending money. Nothing was paid.'], 422);
         }
-        if (! \App\Support\PayoutStepUp::send($request, $phone)) {
-            return response()->json(['ok' => false, 'message' => 'The withdrawal code could not be sent. Nothing was paid.'], 422);
+        $sent = \App\Support\PayoutStepUp::send($request, $phone);
+        if ($sent === 'kept') {
+            return response()->json(['ok' => true, 'message' => 'Use the code already sent to your WhatsApp. This payment does not get another code for 5 minutes.']);
+        }
+        if ($sent !== true) {
+            $message = is_string($sent) && $sent !== ''
+                ? $sent
+                : 'The withdrawal code could not be sent. Nothing was paid.';
+
+            return response()->json(['ok' => false, 'message' => $message], 422);
         }
 
         return response()->json(['ok' => true, 'message' => 'The code was sent to your WhatsApp. Enter it here. Nothing is paid until you approve.']);
