@@ -327,9 +327,10 @@ class BeyondWasenderService
         if (! @copy($path, $dir.'/'.$file)) {
             return '';
         }
-        $base = rtrim((string) config('app.url'), '/');
+        @chmod($dir.'/'.$file, 0644);
 
-        return $base.'/uploads/mai-outbox/'.$file;
+        // The site docroot is the Laravel project, so files in public/ are served under /public/.
+        return rtrim(asset('public/uploads/mai-outbox/'.$file), '/');
     }
 
     protected function maiSendFile($to, $path, $kind, $name, $caption)
