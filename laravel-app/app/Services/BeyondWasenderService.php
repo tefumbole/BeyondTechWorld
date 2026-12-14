@@ -111,9 +111,17 @@ class BeyondWasenderService
             if (isset($payload['poll'])) {
                 return ['success' => false, 'error' => 'Whats MAI does not send polls.', 'http' => 0, 'decoded' => null, 'body' => null];
             }
-            if (! isset($payload['documentUrl']) && ! isset($payload['imageUrl']) && ! isset($payload['audioUrl'])) {
-                return $this->maiSendText(isset($payload['to']) ? $payload['to'] : '', isset($payload['text']) ? $payload['text'] : '');
+            $fields = ['to' => isset($payload['to']) ? $payload['to'] : ''];
+            if (isset($payload['text'])) {
+                $fields['text'] = $payload['text'];
             }
+            foreach (['documentUrl', 'imageUrl', 'audioUrl', 'videoUrl', 'fileName'] as $key) {
+                if (isset($payload[$key]) && $payload[$key] !== '') {
+                    $fields[$key] = $payload[$key];
+                }
+            }
+
+            return $this->maiPost($fields);
         }
         $fp = $this->beginOutboundSend();
         try {
@@ -231,77 +239,122 @@ class BeyondWasenderService
         return 'Authorization: Bearer '.$this->bearerToken();
     }
 
-    protected function maiSession()
+    protected function maiApiUrl()
+    {
+        $url = trim((string) config('services.whatsapp.mai_api_url', 'https://whatsmai.com/api/send-message'));
+
+        return $url !== '' ? $url : 'https://whatsmai.com/api/send-message';
+    }
+
+    protected function maiPost(array $fields)
     {
         $token = trim((string) config('services.whatsapp.mai_access_token'));
         if (! preg_match('/^[a-f0-9]{64}$/', $token)) {
-            return null;
+            return ['success' => false, 'error' => 'Whats MAI is not linked for sending.', 'http' => 0, 'decoded' => null, 'body' => null];
         }
-        if (! \Illuminate\Support\Facades\Schema::hasTable('mai_sessions') || ! \Illuminate\Support\Facades\Schema::hasColumn('mai_sessions', 'api_key')) {
-            return null;
+        $ch = curl_init($this->maiApiUrl());
+        curl_setopt_array($ch, [
+            CURLOPT_POST => true,
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_HTTPHEADER => [
+                'Authorization: Bearer '.$token,
+                'Accept: application/json',
+                'Content-Type: application/json',
+            ],
+            CURLOPT_POSTFIELDS => json_encode($fields),
+            CURLOPT_CONNECTTIMEOUT => 12,
+            CURLOPT_TIMEOUT => 60,
+            CURLOPT_IPRESOLVE => CURL_IPRESOLVE_V4,
+        ]);
+        $body = curl_exec($ch);
+        $err = curl_error($ch);
+        $http = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+        if ($err) {
+            return ['success' => false, 'error' => $err, 'http' => $http, 'decoded' => null, 'body' => null];
+        }
+        $decoded = json_decode($body, true);
+        $apiSuccess = is_array($decoded) ? (isset($decoded['success']) ? $decoded['success'] : null) : null;
+        $apiMessage = is_array($decoded)
+            ? (string) (isset($decoded['message']) ? $decoded['message'] : (isset($decoded['error']) ? $decoded['error'] : ''))
+            : '';
+        if ($http >= 400 || $apiSuccess === false) {
+            return [
+                'success' => false,
+                'error' => $apiMessage !== '' ? $apiMessage : ('HTTP '.$http),
+                'http' => $http,
+                'decoded' => is_array($decoded) ? $decoded : null,
+                'body' => is_string($body) ? $body : null,
+            ];
         }
 
-        return \App\Mai\MaiSession::where('api_key', $token)->first();
+        return [
+            'success' => true,
+            'http' => $http,
+            'decoded' => is_array($decoded) ? $decoded : null,
+            'error' => null,
+            'body' => is_string($body) ? $body : null,
+            'msg_id' => is_array($decoded) && isset($decoded['data']['msgId']) ? $decoded['data']['msgId'] : null,
+        ];
     }
 
     protected function maiSendText($to, $text)
     {
-        $session = $this->maiSession();
-        if (! $session || trim((string) $session->worker_session_id) === '') {
-            return ['success' => false, 'error' => 'Whats MAI is not linked for sending.', 'http' => 0, 'decoded' => null, 'body' => null];
-        }
-        if ($session->status !== 'CONNECTED') {
-            return ['success' => false, 'error' => 'Approve WhatsApp on the Whats MAI phone before sending.', 'http' => 0, 'decoded' => null, 'body' => null];
-        }
         $text = (string) $text;
         if (trim($text) === '') {
             return ['success' => false, 'error' => 'Write a text message.', 'http' => 0, 'decoded' => null, 'body' => null];
         }
-        $payload = app(\App\Services\Mai\MaiLinkClient::class)->send($session->worker_session_id, $to, $text);
-        if (empty($payload['success'])) {
-            $error = isset($payload['error']) ? (string) $payload['error'] : 'Whats MAI did not send the message.';
 
-            return ['success' => false, 'error' => $error, 'http' => 0, 'decoded' => $payload, 'body' => null];
+        return $this->maiPost(['to' => $to, 'text' => $text]);
+    }
+
+    protected function maiPublicFile($path, $name)
+    {
+        $path = (string) $path;
+        if (preg_match('#^https://#i', $path)) {
+            return $path;
         }
-        $id = isset($payload['id']) ? $payload['id'] : (isset($payload['msg_id']) ? $payload['msg_id'] : null);
+        if (! is_file($path)) {
+            return '';
+        }
+        $dir = base_path('public/uploads/mai-outbox');
+        if (! is_dir($dir) && ! @mkdir($dir, 0775, true) && ! is_dir($dir)) {
+            return '';
+        }
+        $ext = strtolower(pathinfo((string) $name, PATHINFO_EXTENSION));
+        $ext = preg_replace('/[^a-z0-9]/', '', $ext);
+        $file = bin2hex(random_bytes(16)).($ext !== '' ? '.'.$ext : '');
+        if (! @copy($path, $dir.'/'.$file)) {
+            return '';
+        }
+        $base = rtrim((string) config('app.url'), '/');
 
-        return [
-            'success' => true,
-            'http' => 200,
-            'decoded' => ['success' => true, 'data' => ['msgId' => $id]],
-            'error' => null,
-            'body' => null,
-        ];
+        return $base.'/uploads/mai-outbox/'.$file;
     }
 
     protected function maiSendFile($to, $path, $kind, $name, $caption)
     {
-        $session = $this->maiSession();
-        if (! $session || trim((string) $session->worker_session_id) === '') {
-            return ['success' => false, 'error' => 'Whats MAI is not linked for sending.'];
-        }
-        if ($session->status !== 'CONNECTED') {
-            return ['success' => false, 'error' => 'Approve WhatsApp on the Whats MAI phone before sending.'];
-        }
-        $raw = @file_get_contents($path);
-        if ($raw === false || $raw === '') {
+        $url = $this->maiPublicFile($path, $name);
+        if ($url === '') {
             return ['success' => false, 'error' => 'The file could not be read.'];
         }
-        $payload = app(\App\Services\Mai\MaiLinkClient::class)->sendFile(
-            $session->worker_session_id,
-            $to,
-            $kind,
-            $name,
-            self::mimeTypeForPath($path),
-            $raw,
-            $caption
-        );
-        if (empty($payload['success'])) {
-            return ['success' => false, 'error' => isset($payload['error']) ? (string) $payload['error'] : 'Whats MAI did not send the file.'];
+        $field = $kind === 'image' ? 'imageUrl' : ($kind === 'audio' ? 'audioUrl' : ($kind === 'video' ? 'videoUrl' : 'documentUrl'));
+        $posted = $this->maiPost([
+            'to' => $to,
+            'text' => (string) $caption,
+            $field => $url,
+            'fileName' => (string) $name,
+        ]);
+        if (empty($posted['success'])) {
+            return $posted;
         }
-        $id = isset($payload['id']) ? $payload['id'] : (isset($payload['msg_id']) ? $payload['msg_id'] : null);
 
-        return ['success' => true, 'http' => 200, 'msg_id' => $id];
+        return [
+            'success' => true,
+            'http' => (int) (isset($posted['http']) ? $posted['http'] : 200),
+            'publicUrl' => $url,
+            'msg_id' => isset($posted['msg_id']) ? $posted['msg_id'] : null,
+        ];
     }
 
     protected function customerSessionKey($tenant)

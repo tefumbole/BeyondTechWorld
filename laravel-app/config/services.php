@@ -38,6 +38,7 @@ return [
         'provider' => env('WHATSAPP_PROVIDER', 'wasender'),
         'mai_access_token' => env('MAI_ACCESS_TOKEN', ''),
         'mai_webhook_secret' => env('MAI_WEBHOOK_SECRET', ''),
+        'mai_api_url' => env('MAI_API_URL', 'https://whatsmai.com/api/send-message'),
         'enabled' => env('MESSAGING_WHATSAPP_ENABLED', true),
         'wasender_api_key' => env('WASENDER_API_KEY'),
         'wasender_session_id' => env('WASENDER_SESSION_ID'),
