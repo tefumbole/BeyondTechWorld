@@ -85,7 +85,9 @@ class MaiOutboundService
 
             return $this->shape($held);
         }
-        $contact = $conversation->contact;
+        $contact = app(\App\Services\Cloud\CloudTenantContext::class)->withoutIsolation(function () use ($conversation) {
+            return $conversation->contact()->withoutGlobalScopes()->first();
+        });
         $to = $contact ? preg_replace('/\D+/', '', (string) $contact->normalized_phone) : '';
         $row = new MaiOutbound();
         $row->mai_session_id = $session->id;
