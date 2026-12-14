@@ -38,6 +38,7 @@ class VerifyCsrfToken extends Middleware
         // unreliable across cache/CDN and caused silent "Network error" sends.
         'api/website-chat/*',
         'cloud/billing/webhook/*',
+        'hooks/mai',
         'travel/payments/callback',
     ];
 }

@@ -42,13 +42,14 @@ class MaiLinkClient
         return $this->call('POST', '/sessions/'.$workerId.'/send', $body);
     }
 
-    public function sendFile($workerId, $to, $kind, $name, $mime, $raw)
+    public function sendFile($workerId, $to, $kind, $name, $mime, $raw, $caption = '')
     {
         return $this->call('POST', '/sessions/'.$workerId.'/send-file', [
             'to' => $to,
             'kind' => $kind,
             'name' => (string) $name,
             'mime' => (string) $mime,
+            'caption' => (string) $caption,
             'data' => base64_encode($raw),
         ]);
     }

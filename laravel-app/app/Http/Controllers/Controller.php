@@ -301,6 +301,15 @@ class Controller extends BaseController
 
     private function sendWasenderTextMessage($number, $msg)
     {
+        if (strtolower(trim((string) config('services.whatsapp.provider', 'wasender'))) === 'mai') {
+            $sent = app(\App\Services\BeyondWasenderService::class)->sendTextRaw($number, $msg, false, false);
+            if (empty($sent['success'])) {
+                throw new \Exception(isset($sent['error']) ? $sent['error'] : 'Whats MAI did not send the message.');
+            }
+            self::$lastWhatsAppSendType = 'text';
+
+            return json_encode(['success' => true]);
+        }
         $this->throttleWhatsAppSend();
         $this->assertWasenderConfigured();
 
@@ -728,6 +737,16 @@ class Controller extends BaseController
         // Announcement attachments always use Wasender (documents are not Twilio Content Templates).
         if (! $this->whatsappMessagingEnabled()) {
             \Log::info('[whatsapp] messaging disabled — skip announcement document');
+            return true;
+        }
+
+        if (strtolower(trim((string) config('services.whatsapp.provider', 'wasender'))) === 'mai') {
+            $phone = $lims_customer_data->phone_number ?? $lims_customer_data->phone ?? null;
+            $sent = app(\App\Services\BeyondWasenderService::class)->sendDocument($phone, $path, $filename, null, true);
+            if (empty($sent['success'])) {
+                throw new \Exception(isset($sent['error']) ? $sent['error'] : 'The document was not sent on WhatsApp.');
+            }
+
             return true;
         }
 

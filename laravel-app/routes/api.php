@@ -14,6 +14,7 @@ use Illuminate\Http\Request;
 */
 
 Route::post('/send-message', 'Mai\MaiApiController@sendMessage')->middleware('throttle:30,1');
+Route::post('/hooks/mai', 'MaiHookController@receive')->middleware('throttle:120,1');
 
 Route::middleware('auth:api')->get('/user', function (Request $request) {
     return $request->user();

@@ -107,6 +107,14 @@ class BeyondWasenderService
      */
     protected function postSendMessage(array $payload, $timeout = 30, $retryGateway = true)
     {
+        if ($this->usesMai()) {
+            if (isset($payload['poll'])) {
+                return ['success' => false, 'error' => 'Whats MAI does not send polls.', 'http' => 0, 'decoded' => null, 'body' => null];
+            }
+            if (! isset($payload['documentUrl']) && ! isset($payload['imageUrl']) && ! isset($payload['audioUrl'])) {
+                return $this->maiSendText(isset($payload['to']) ? $payload['to'] : '', isset($payload['text']) ? $payload['text'] : '');
+            }
+        }
         $fp = $this->beginOutboundSend();
         try {
             $result = $this->curlSendMessage($payload, $timeout);
@@ -178,8 +186,16 @@ class BeyondWasenderService
         ];
     }
 
+    public function usesMai()
+    {
+        return strtolower(trim((string) config('services.whatsapp.provider', 'wasender'))) === 'mai';
+    }
+
     public function isConfigured()
     {
+        if ($this->usesMai()) {
+            return preg_match('/^[a-f0-9]{64}$/', trim((string) config('services.whatsapp.mai_access_token'))) === 1;
+        }
         $key = $this->bearerToken();
         if ($key === '' || strpos($key, 'your_') === 0) {
             return false;
@@ -193,6 +209,9 @@ class BeyondWasenderService
 
     public function bearerToken()
     {
+        if ($this->usesMai()) {
+            return trim((string) config('services.whatsapp.mai_access_token'));
+        }
         $staff = trim((string) config('services.whatsapp.wasender_api_key'));
         $context = app(\App\Services\Cloud\CloudTenantContext::class);
         if (! $context->has()) {
@@ -210,6 +229,79 @@ class BeyondWasenderService
     public function authorizationHeader()
     {
         return 'Authorization: Bearer '.$this->bearerToken();
+    }
+
+    protected function maiSession()
+    {
+        $token = trim((string) config('services.whatsapp.mai_access_token'));
+        if (! preg_match('/^[a-f0-9]{64}$/', $token)) {
+            return null;
+        }
+        if (! \Illuminate\Support\Facades\Schema::hasTable('mai_sessions') || ! \Illuminate\Support\Facades\Schema::hasColumn('mai_sessions', 'api_key')) {
+            return null;
+        }
+
+        return \App\Mai\MaiSession::where('api_key', $token)->first();
+    }
+
+    protected function maiSendText($to, $text)
+    {
+        $session = $this->maiSession();
+        if (! $session || trim((string) $session->worker_session_id) === '') {
+            return ['success' => false, 'error' => 'Whats MAI is not linked for sending.', 'http' => 0, 'decoded' => null, 'body' => null];
+        }
+        if ($session->status !== 'CONNECTED') {
+            return ['success' => false, 'error' => 'Approve WhatsApp on the Whats MAI phone before sending.', 'http' => 0, 'decoded' => null, 'body' => null];
+        }
+        $text = (string) $text;
+        if (trim($text) === '') {
+            return ['success' => false, 'error' => 'Write a text message.', 'http' => 0, 'decoded' => null, 'body' => null];
+        }
+        $payload = app(\App\Services\Mai\MaiLinkClient::class)->send($session->worker_session_id, $to, $text);
+        if (empty($payload['success'])) {
+            $error = isset($payload['error']) ? (string) $payload['error'] : 'Whats MAI did not send the message.';
+
+            return ['success' => false, 'error' => $error, 'http' => 0, 'decoded' => $payload, 'body' => null];
+        }
+        $id = isset($payload['id']) ? $payload['id'] : (isset($payload['msg_id']) ? $payload['msg_id'] : null);
+
+        return [
+            'success' => true,
+            'http' => 200,
+            'decoded' => ['success' => true, 'data' => ['msgId' => $id]],
+            'error' => null,
+            'body' => null,
+        ];
+    }
+
+    protected function maiSendFile($to, $path, $kind, $name, $caption)
+    {
+        $session = $this->maiSession();
+        if (! $session || trim((string) $session->worker_session_id) === '') {
+            return ['success' => false, 'error' => 'Whats MAI is not linked for sending.'];
+        }
+        if ($session->status !== 'CONNECTED') {
+            return ['success' => false, 'error' => 'Approve WhatsApp on the Whats MAI phone before sending.'];
+        }
+        $raw = @file_get_contents($path);
+        if ($raw === false || $raw === '') {
+            return ['success' => false, 'error' => 'The file could not be read.'];
+        }
+        $payload = app(\App\Services\Mai\MaiLinkClient::class)->sendFile(
+            $session->worker_session_id,
+            $to,
+            $kind,
+            $name,
+            self::mimeTypeForPath($path),
+            $raw,
+            $caption
+        );
+        if (empty($payload['success'])) {
+            return ['success' => false, 'error' => isset($payload['error']) ? (string) $payload['error'] : 'Whats MAI did not send the file.'];
+        }
+        $id = isset($payload['id']) ? $payload['id'] : (isset($payload['msg_id']) ? $payload['msg_id'] : null);
+
+        return ['success' => true, 'http' => 200, 'msg_id' => $id];
     }
 
     protected function customerSessionKey($tenant)
@@ -496,6 +588,15 @@ class BeyondWasenderService
                 return ['success' => false, 'error' => 'Invalid WhatsApp number'];
             }
 
+            if ($this->usesMai()) {
+                $captionText = (string) ($caption !== null && $caption !== '' ? $caption : $fileName);
+                if (! $plain) {
+                    $captionText = \App\Support\LetterReference::applyToMessage($captionText, 'whatsapp');
+                }
+
+                return $this->maiSendFile($to, $localPath, 'document', $fileName, $captionText);
+            }
+
             $publicUrl = $this->uploadLocalFile($localPath);
             if (empty($publicUrl)) {
                 return ['success' => false, 'error' => 'Wasender upload did not return a public URL.'];
@@ -563,6 +664,15 @@ class BeyondWasenderService
                 return ['success' => false, 'error' => 'Invalid WhatsApp number'];
             }
 
+            if ($this->usesMai()) {
+                $captionText = $caption !== null ? (string) $caption : '';
+                if ($captionText !== '' && ! $plain) {
+                    $captionText = \App\Support\LetterReference::applyToMessage($captionText, 'whatsapp');
+                }
+
+                return $this->maiSendFile($to, $localPath, 'image', basename($localPath), $captionText);
+            }
+
             $publicUrl = $this->uploadLocalFile($localPath);
             if (empty($publicUrl)) {
                 return ['success' => false, 'error' => 'Wasender upload did not return a public URL.'];
@@ -622,6 +732,9 @@ class BeyondWasenderService
             $to = $this->formatPhone($phone);
             if (! $to) {
                 return ['success' => false, 'error' => 'Invalid WhatsApp number'];
+            }
+            if ($this->usesMai()) {
+                return $this->maiSendFile($to, $localPath, 'audio', basename($localPath), '');
             }
             $publicUrl = $this->uploadLocalFile($localPath);
             if (empty($publicUrl)) {
@@ -1366,6 +1479,9 @@ class BeyondWasenderService
             return ['success' => false, 'error' => 'Document file not found.'];
         }
         $fileName = $fileName ?: basename($localPath);
+        if ($this->usesMai()) {
+            return $this->maiSendFile((string) $groupJid, $localPath, 'document', $fileName, $caption !== null ? (string) $caption : $fileName);
+        }
         $publicUrl = $this->uploadLocalFile($localPath);
         if (empty($publicUrl)) {
             return ['success' => false, 'error' => 'Wasender upload did not return a public URL.'];

@@ -34,6 +34,10 @@ return [
         // WASENDER = WhatsApp texts/OTP/announcements/documents via WasenderAPI.
         // TWILIO = optional WhatsApp Content Templates; SMS still uses services.sms (Twilio).
         'service' => env('WHATSAPP_SERVICE', 'WASENDER'),
+        // mai sends through Whats MAI and leaves the Wasender methods in place.
+        'provider' => env('WHATSAPP_PROVIDER', 'wasender'),
+        'mai_access_token' => env('MAI_ACCESS_TOKEN', ''),
+        'mai_webhook_secret' => env('MAI_WEBHOOK_SECRET', ''),
         'enabled' => env('MESSAGING_WHATSAPP_ENABLED', true),
         'wasender_api_key' => env('WASENDER_API_KEY'),
         'wasender_session_id' => env('WASENDER_SESSION_ID'),

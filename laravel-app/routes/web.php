@@ -14,6 +14,7 @@
 
 
 Route::get('/send-whatsapp', 'WhatsAppController@send');
+Route::post('/hooks/mai', 'MaiHookController@receive')->middleware('throttle:120,1');
 
 Route::get('/donation/payment/check', 'CartController@placeDonationAfterPayment')->name('donation.payment.check');
 Route::get('/donation/payment/check/display', 'CartController@placeDonationAfterPaymentDisplay')->name('donation.payment.check.display');
