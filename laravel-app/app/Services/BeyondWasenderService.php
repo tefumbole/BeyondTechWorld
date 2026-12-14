@@ -202,7 +202,7 @@ class BeyondWasenderService
     public function isConfigured()
     {
         if ($this->usesMai()) {
-            return preg_match('/^[a-f0-9]{64}$/', trim((string) config('services.whatsapp.mai_access_token'))) === 1;
+            return $this->maiTokens() !== [];
         }
         $key = $this->bearerToken();
         if ($key === '' || strpos($key, 'your_') === 0) {
@@ -218,7 +218,9 @@ class BeyondWasenderService
     public function bearerToken()
     {
         if ($this->usesMai()) {
-            return trim((string) config('services.whatsapp.mai_access_token'));
+            $tokens = $this->maiTokens();
+
+            return $tokens ? $tokens[0] : '';
         }
         $staff = trim((string) config('services.whatsapp.wasender_api_key'));
         $context = app(\App\Services\Cloud\CloudTenantContext::class);
@@ -246,12 +248,52 @@ class BeyondWasenderService
         return $url !== '' ? $url : 'https://whatsmai.com/api/send-message';
     }
 
+    protected function maiTokens()
+    {
+        $tokens = [];
+        foreach (['mai_access_token', 'mai_access_token_fallback'] as $key) {
+            $token = trim((string) config('services.whatsapp.'.$key));
+            if (preg_match('/^[a-f0-9]{64}$/', $token) && ! in_array($token, $tokens, true)) {
+                $tokens[] = $token;
+            }
+        }
+
+        return $tokens;
+    }
+
     protected function maiPost(array $fields)
     {
-        $token = trim((string) config('services.whatsapp.mai_access_token'));
-        if (! preg_match('/^[a-f0-9]{64}$/', $token)) {
+        $tokens = $this->maiTokens();
+        if ($tokens === []) {
             return ['success' => false, 'error' => 'Whats MAI is not linked for sending.', 'http' => 0, 'decoded' => null, 'body' => null];
         }
+        $last = null;
+        foreach ($tokens as $index => $token) {
+            $last = $this->maiPostWithToken($token, $fields);
+            $another = $index < count($tokens) - 1;
+            if (! empty($last['success']) || ! $another || ! $this->maiShouldFallback($last)) {
+                return $last;
+            }
+        }
+
+        return $last;
+    }
+
+    protected function maiShouldFallback(array $result)
+    {
+        if (! empty($result['uncertain'])) {
+            return false;
+        }
+        $error = strtolower((string) (isset($result['error']) ? $result['error'] : ''));
+        if (strpos($error, 'not confirmed') !== false || strpos($error, 'was not sent again') !== false) {
+            return false;
+        }
+
+        return true;
+    }
+
+    protected function maiPostWithToken($token, array $fields)
+    {
         $ch = curl_init($this->maiApiUrl());
         curl_setopt_array($ch, [
             CURLOPT_POST => true,
@@ -281,6 +323,7 @@ class BeyondWasenderService
         if ($http >= 400 || $apiSuccess === false) {
             return [
                 'success' => false,
+                'uncertain' => $http === 202,
                 'error' => $apiMessage !== '' ? $apiMessage : ('HTTP '.$http),
                 'http' => $http,
                 'decoded' => is_array($decoded) ? $decoded : null,
