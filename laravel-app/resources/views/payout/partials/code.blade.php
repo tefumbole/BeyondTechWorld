@@ -59,7 +59,7 @@
         return parts.join('\n');
     }
     function paint() {
-        go.disabled = digits().length < 4;
+        go.disabled = digits().length < 6;
     }
     function send() {
         status.textContent = 'Sending a code to your WhatsApp…';
@@ -106,7 +106,7 @@
     cancel.addEventListener('click', close);
     again.addEventListener('click', send);
     go.addEventListener('click', function () {
-        if (!pendingForm || digits().length < 4) return;
+        if (!pendingForm || digits().length < 6) return;
         var form = pendingForm;
         var button = pendingButton;
         var code = digits();

@@ -120,6 +120,11 @@ class BeyondWasenderService
                     $fields[$key] = $payload[$key];
                 }
             }
+            if (isset($payload['purpose']) && $payload['purpose'] === 'otp') {
+                $fields['purpose'] = 'otp';
+                $fields['expires_in'] = 600;
+                $fields['referenceId'] = 'otp-'.bin2hex(random_bytes(8));
+            }
 
             return $this->maiPost($fields);
         }
@@ -271,6 +276,11 @@ class BeyondWasenderService
         foreach ($tokens as $index => $token) {
             $last = $this->maiPostWithToken($token, $fields);
             $another = $index < count($tokens) - 1;
+            $otp = isset($fields['purpose']) && $fields['purpose'] === 'otp';
+            if ($otp && $another && (empty($last['success']) || ! empty($last['queued'])) && $this->maiShouldFallback($last)) {
+                \Log::warning('[beyond-whatsapp] OTP sender was not ready, trying the next Whats MAI session');
+                continue;
+            }
             if (! empty($last['success']) || ! $another || ! $this->maiShouldFallback($last)) {
                 return $last;
             }
@@ -481,7 +491,7 @@ class BeyondWasenderService
         return (bool) preg_match('/verification code/i', (string) $message);
     }
 
-    public function sendTextRaw($phone, $message, $stampReference = true, $copyToAdmin = true, $timeout = 30, $retryGateway = true, $replyTo = null)
+    public function sendTextRaw($phone, $message, $stampReference = true, $copyToAdmin = true, $timeout = 30, $retryGateway = true, $replyTo = null, $purpose = '')
     {
         $blocked = $this->messagingBlocked();
         if ($blocked) {
@@ -518,6 +528,9 @@ class BeyondWasenderService
             }
             $message = \App\Support\NoticeLocale::translateOutbound($phone, $message);
             $payload = ['to' => $to, 'text' => $message];
+            if ($purpose === 'otp') {
+                $payload['purpose'] = 'otp';
+            }
             if ($replyTo !== null && $replyTo !== '' && preg_match('/^\d+$/', (string) $replyTo)) {
                 $payload['replyTo'] = (int) $replyTo;
             }

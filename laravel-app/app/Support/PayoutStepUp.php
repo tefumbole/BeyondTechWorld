@@ -4,6 +4,8 @@ namespace App\Support;
 
 use App\Services\Messaging\NotificationRouter;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 
 /**
  * A withdrawal needs a new WhatsApp code for that payment.
@@ -18,23 +20,24 @@ class PayoutStepUp
     public static function passes(Request $request)
     {
         $given = preg_replace('/\D+/', '', (string) $request->input('payout_code', ''));
-        $held = $request->session()->get(self::KEY);
-        if ($given === '' || ! is_array($held) || empty($held['hash']) || (int) $held['until'] < time()) {
+        if ($given === '') {
             return false;
         }
-        if (! hash_equals((string) $held['hash'], hash('sha256', $given))) {
+        $session = $request->session()->get(self::KEY);
+        $cached = self::cached();
+        if (! self::matches($session, $given) && ! self::matches($cached, $given)) {
             return false;
         }
-        $request->session()->forget(self::KEY);
+        self::forget($request);
 
         return true;
     }
 
     /**
-     * Send a code for this payment. The same payment does not get another code for 5 minutes.
+     * Send a new code for this payment. A code from a minute ago does not block this one.
      * Being logged in does not skip this, and a login code cannot be reused.
      *
-     * @return true|string|false true when sent, "kept" when the recent code still stands
+     * @return true|string|false
      */
     public static function send(Request $request, $phone, $transaction = null)
     {
@@ -43,46 +46,65 @@ class PayoutStepUp
         }
         $tx = self::transactionHash($transaction);
         $phoneDigits = preg_replace('/\D+/', '', (string) $phone);
-        if (self::fresh($request, $phoneDigits, $tx)) {
-            return 'kept';
-        }
         $code = MemorableOtp::code();
         $digits = preg_replace('/\D+/', '', (string) $code);
         $result = app(NotificationRouter::class)->sendWhatsAppOtp($phone, $code, 'payout', 10);
         if (empty($result['success'])) {
-            if (self::fresh($request, $phoneDigits, $tx)) {
-                return 'kept';
-            }
             $error = isset($result['error']) ? trim((string) $result['error']) : '';
 
             return $error !== '' ? $error : false;
         }
-        $request->session()->put(self::KEY, [
+        $payload = [
             'hash' => hash('sha256', $digits),
             'phone' => $phoneDigits,
             'tx' => $tx,
             'until' => time() + self::FRESH_SECONDS,
             'sent' => time(),
-        ]);
+        ];
+        $request->session()->put(self::KEY, $payload);
+        $request->session()->save();
+        $key = self::cacheKey();
+        if ($key !== '') {
+            Cache::put($key, $payload, now()->addSeconds(self::FRESH_SECONDS));
+        }
 
         return true;
     }
 
-    protected static function fresh(Request $request, $phone, $tx)
+    protected static function matches($held, $given)
     {
-        if ($tx === '') {
+        if (! is_array($held) || empty($held['hash']) || (int) $held['until'] < time()) {
             return false;
         }
-        $held = $request->session()->get(self::KEY);
-        if (! is_array($held) || empty($held['hash']) || empty($held['tx'])) {
-            return false;
-        }
-        if ((string) $held['phone'] !== $phone || (string) $held['tx'] !== $tx) {
-            return false;
-        }
-        $sent = isset($held['sent']) ? (int) $held['sent'] : 0;
 
-        return $sent >= time() - self::FRESH_SECONDS && (int) $held['until'] >= time();
+        return hash_equals((string) $held['hash'], hash('sha256', $given));
+    }
+
+    protected static function cached()
+    {
+        $key = self::cacheKey();
+        if ($key === '') {
+            return null;
+        }
+        $held = Cache::get($key);
+
+        return is_array($held) ? $held : null;
+    }
+
+    protected static function forget(Request $request)
+    {
+        $request->session()->forget(self::KEY);
+        $key = self::cacheKey();
+        if ($key !== '') {
+            Cache::forget($key);
+        }
+    }
+
+    protected static function cacheKey()
+    {
+        $id = Auth::id();
+
+        return $id ? 'payout-otp-user:'.(int) $id : '';
     }
 
     protected static function transactionHash($transaction)
