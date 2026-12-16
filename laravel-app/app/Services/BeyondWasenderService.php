@@ -277,9 +277,9 @@ class BeyondWasenderService
         foreach ($tokens as $index => $token) {
             $attempt = $fields;
             $another = $index < $count - 1;
-            // The backup line is only asked to send when this line did not deliver.
-            // Tell this line not to keep a copy, so the same notice cannot leave from both numbers.
-            if ($another) {
+            // The backup line is used only after the primary line fails, and neither
+            // line keeps a copy that could send the same notice again.
+            if ($another || $index > 0) {
                 $attempt['hold'] = 0;
             }
             $last = $this->maiPostWithToken($token, $attempt);
