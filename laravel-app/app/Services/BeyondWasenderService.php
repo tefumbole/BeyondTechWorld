@@ -273,20 +273,48 @@ class BeyondWasenderService
             return ['success' => false, 'error' => 'Whats MAI is not linked for sending.', 'http' => 0, 'decoded' => null, 'body' => null];
         }
         $last = null;
+        $count = count($tokens);
         foreach ($tokens as $index => $token) {
-            $last = $this->maiPostWithToken($token, $fields);
-            $another = $index < count($tokens) - 1;
-            $otp = isset($fields['purpose']) && $fields['purpose'] === 'otp';
-            if ($otp && $another && (empty($last['success']) || ! empty($last['queued'])) && $this->maiShouldFallback($last)) {
-                \Log::warning('[beyond-whatsapp] OTP sender was not ready, trying the next Whats MAI session');
-                continue;
+            $attempt = $fields;
+            $another = $index < $count - 1;
+            // The backup line is only asked to send when this line did not deliver.
+            // Tell this line not to keep a copy, so the same notice cannot leave from both numbers.
+            if ($another) {
+                $attempt['hold'] = 0;
             }
-            if (! empty($last['success']) || ! $another || ! $this->maiShouldFallback($last)) {
+            $last = $this->maiPostWithToken($token, $attempt);
+            if ($this->maiDelivered($last)) {
                 return $last;
             }
+            // A queued success means this line kept the message. Do not also send it from the backup.
+            if (! empty($last['success']) && $this->maiQueued($last)) {
+                return $last;
+            }
+            if (! $another || ! $this->maiShouldFallback($last)) {
+                return $last;
+            }
+            \Log::warning('[beyond-whatsapp] Primary WhatsApp line did not send, trying the backup line');
         }
 
         return $last;
+    }
+
+    protected function maiDelivered(array $result)
+    {
+        if (empty($result['success']) || ! empty($result['uncertain']) || ! empty($result['queued'])) {
+            return false;
+        }
+
+        return ! $this->maiQueued($result);
+    }
+
+    protected function maiQueued(array $result)
+    {
+        $decoded = isset($result['decoded']) && is_array($result['decoded']) ? $result['decoded'] : [];
+        $data = isset($decoded['data']) && is_array($decoded['data']) ? $decoded['data'] : [];
+        $status = isset($data['status']) ? strtolower((string) $data['status']) : '';
+
+        return $status === 'queued' || ! empty($decoded['queued']) || ! empty($data['queued']);
     }
 
     protected function maiShouldFallback(array $result)
