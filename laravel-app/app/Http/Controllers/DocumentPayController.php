@@ -297,6 +297,16 @@ class DocumentPayController extends Controller
 
     protected function tell(DocumentPaymentLink $link, $url, $note = '')
     {
+        $custom = $this->cleanNote($note);
+        if ($custom !== '') {
+            $msg = str_replace('{{PAY_LINK}}', $url, $custom);
+            if (strpos($msg, $url) === false && preg_match('#https?://[^\s]+/pay/[^\s]*#i', $msg)) {
+                $msg = preg_replace('#https?://[^\s]+/pay/[^\s]*#i', $url, $msg, 1);
+            }
+
+            return app(ClientNoticeService::class)->send($link->phone, $msg);
+        }
+
         $label = $this->label($link);
         $amount = number_format((int) $link->amount, 0, '.', ' ');
         $msg = WhatsAppMessage::statusBlock('💳', 'Payment Request');
@@ -307,10 +317,6 @@ class DocumentPayController extends Controller
             $msg .= 'Please pay *'.$amount.'* XAF for '.$label.' '.$link->reference_no.".\n\n";
         }
         $msg .= "Tap this link to pay:\n".$url."\n";
-        $note = $this->cleanNote($note);
-        if ($note !== '') {
-            $msg .= "\n*Note:*\n".$note."\n";
-        }
         if (trim((string) $link->requested_by) !== '') {
             $msg .= "\n".WhatsAppMessage::bullet('Requested by', $link->requested_by);
         }
@@ -331,10 +337,10 @@ class DocumentPayController extends Controller
             return '';
         }
         if (function_exists('mb_substr')) {
-            return mb_substr($note, 0, 400);
+            return mb_substr($note, 0, 900);
         }
 
-        return substr($note, 0, 400);
+        return substr($note, 0, 900);
     }
 
     protected function startSplit(Request $request, DocumentPaymentLink $link, $method, $due)
