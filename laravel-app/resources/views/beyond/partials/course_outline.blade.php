@@ -7,6 +7,9 @@
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
         @foreach($sections as $section)
             <div class="bg-white p-5 rounded-xl shadow-sm border border-gray-100">
+                @if(!empty($section['image']))
+                    <img src="{{ $section['image'] }}" alt="{{ $section['title'] }}" class="w-full h-40 object-cover rounded-lg mb-3" loading="lazy">
+                @endif
                 <h4 class="text-base font-bold text-brand-blue mb-3">{{ $section['title'] }}</h4>
                 <ul class="space-y-2 m-0 p-0 list-none">
                     @foreach(($section['items'] ?? []) as $item)

@@ -78,6 +78,32 @@ class PublicFuneralPledgeController extends Controller
         ]);
     }
 
+    public function mama(Request $request)
+    {
+        $this->guardEnabled();
+        $data = $this->pledges->pageData();
+        if (! $data) {
+            abort(404);
+        }
+        $gift = $this->pledges->openGiftItem();
+
+        return view('beyond.memorial.mama', [
+            'navActive' => 'remember',
+            'campaign' => $data['campaign'],
+            'funeralAt' => $data['funeral_at'],
+            'buriedAt' => $data['buried_at'],
+            'photos' => [$this->pledges->rememberPhotos()[0]],
+            'eulogies' => $data['eulogies'],
+            'countries' => CountryDialCodes::list(),
+            'lookupUrl' => route('funeral.pangwayu.lookup'),
+            'eulogyUrl' => route('funeral.pangwayu.eulogy'),
+            'pledgeUrl' => route('funeral.pangwayu.store'),
+            'giftItemId' => $gift ? $gift->id : null,
+            'flashEulogy' => $request->get('eulogy'),
+            'flashPay' => $request->get('pay'),
+        ]);
+    }
+
     public function biography()
     {
         $this->guardEnabled();

@@ -29,6 +29,7 @@ class CourseManagerService
     public function programsForFrontend()
     {
         $this->ensureSeeded();
+        $this->training->syncLiveSoundCourse();
         $courses = Course::where('status', 'active')->orderBy('sort_order')->orderBy('name')->get();
         if ($courses->isEmpty()) {
             return [];

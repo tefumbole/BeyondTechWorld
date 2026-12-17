@@ -1,0 +1,186 @@
+{
+  "title": "Live Sound Engineering",
+  "duration": "Up to 180 days",
+  "deliveryMode": "Paid internship",
+  "category": "Paid internship",
+  "color": "#DB2777",
+  "icon": "Mic",
+  "description": "A live-sound installation internship for a company like Beyond. Audio only. No lighting.",
+  "sections": [
+    {
+      "title": "Different types of sound engineers",
+      "image": "/training/live-sound/sound-engineer-roles.jpg",
+      "items": [
+        "FOH engineer: the mix the audience hears",
+        "Monitor engineer: wedges and in-ear mixes for the people on stage",
+        "System engineer: loudspeaker design, aiming, delay, and tuning",
+        "RF engineer: wireless microphones, in-ears, and a clean frequency plot",
+        "Playback engineer: tracks, click, and cues",
+        "Installation engineer: a building system that stays after the show leaves",
+        "A1 leads the audio crew. A2 patches, tests, and keeps the show running",
+        "House, festival, corporate, school, and house-of-worship engineers",
+        "What Beyond expects: safe work, a clear input list, and a system that is handed over"
+      ]
+    },
+    {
+      "title": "Introduction",
+      "items": [
+        "How a live-sound company wins, installs, and runs a job",
+        "A show day: load-in, patch, line check, soundcheck, show, strike",
+        "Hearing protection, SPL limits, and when to turn it down",
+        "Electrical safety, lifting, cable paths, and emergency mute",
+        "Signal flow from microphone to loudspeaker before any fader moves",
+        "This program is audio only. Lighting is a different trade"
+      ]
+    },
+    {
+      "title": "Sound, decibels, and the room",
+      "items": [
+        "Frequency, wavelength, amplitude, and phase",
+        "dBu, dBV, dBFS, and dB SPL, and why they are not the same",
+        "How loudness doubles, and why +6 dB is not twice as loud",
+        "Inverse square law and why the back row is quieter",
+        "Direct sound, reflections, echo, and reverberation",
+        "Speech intelligibility versus a music system"
+      ]
+    },
+    {
+      "title": "Types of microphones",
+      "image": "/training/live-sound/microphone-types.jpg",
+      "items": [
+        "Dynamic, condenser, and ribbon: how each makes a signal",
+        "Cardioid, supercardioid, hypercardioid, omni, figure-8, and shotgun",
+        "Handheld vocal, headset, lavalier, podium, boundary, and choir mics",
+        "Kick, snare, tom, overhead, guitar cab, bass, brass, and piano",
+        "Wired capsules and wireless capsules, and what changes on the belt pack",
+        "Placement, distance, and the 3-to-1 rule",
+        "Phantom power: when a condenser needs it, and what it can damage"
+      ]
+    },
+    {
+      "title": "Making an XLR cable",
+      "image": "/training/live-sound/make-xlr-cable.jpg",
+      "items": [
+        "Balanced audio and why pin 2 is hot",
+        "XLR pin 1 shield, pin 2 hot, pin 3 cold",
+        "Strip, tin, solder, strain relief, and the shell",
+        "Male and female ends, and which way the signal travels",
+        "Test for continuity, shorts, and a swapped pin 2 and pin 3",
+        "TRS, TS, Speakon, and etherCON, and when each one is wrong",
+        "Coil, label, and retire a cable that fails the tester"
+      ]
+    },
+    {
+      "title": "DI boxes, impedance, and grounding",
+      "items": [
+        "Why a keyboard, guitar, and phone need a DI",
+        "Active and passive DI boxes",
+        "Impedance: high-Z instruments into a mic input",
+        "Ground lift, hum, and a ground loop",
+        "Pad, merge, and a thru jack",
+        "When to lift the ground and when that is unsafe"
+      ]
+    },
+    {
+      "title": "Types of consoles",
+      "image": "/training/live-sound/console-types.jpg",
+      "items": [
+        "Analog desks: one knob, one job, the signal you can trace",
+        "Digital desks: preamp, channel, bus, matrix, and a show file",
+        "Powered mixers for a small speech or band job",
+        "Rack DSP and matrix mixers for a permanent installation",
+        "Stage boxes, gain sharing, and who owns the preamp",
+        "Channels, gain, trim, fader, pan, and the meters",
+        "Groups, auxes, matrices, DCAs, and VCAs",
+        "Headamp gain versus fader level"
+      ]
+    },
+    {
+      "title": "Gain, EQ, dynamics, and feedback",
+      "image": "/training/live-sound/feedback-loop.jpg",
+      "items": [
+        "Gain structure from the mic preamp to the amplifier",
+        "High-pass filters on every vocal and most instruments",
+        "Shelving and peaking EQ, and a narrow cut versus a wide boost",
+        "Gate, compressor, and limiter, and the job of each",
+        "Why feedback starts: gain, a mic in a speaker, and a ringing frequency",
+        "Ringing out a room and a monitor wedge",
+        "A lavalier on a lapel, a handheld, and a podium each feed back differently"
+      ]
+    },
+    {
+      "title": "Types of speakers",
+      "image": "/training/live-sound/speaker-types.jpg",
+      "items": [
+        "Point source, line array, and column speakers",
+        "Ceiling speakers and pendant speakers for a room that is always there",
+        "Floor monitors, side fills, and front fills",
+        "Subwoofers: cardioid, end-fire, and a simple left-right pair",
+        "Delay speakers so the back row hears the stage, not an echo",
+        "Passive cabinets and powered cabinets",
+        "Full-range, bi-amp, and tri-amp, and what the crossover does"
+      ]
+    },
+    {
+      "title": "Power, ohms, and Ohm's law",
+      "image": "/training/live-sound/ohms-law.jpg",
+      "items": [
+        "Voltage, current, resistance, and power in plain language",
+        "Ohm's law: V = I × R",
+        "Power: P = V × I, and P = V² / R",
+        "4 ohm, 8 ohm, and 16 ohm loudspeakers",
+        "Series and parallel: what the amplifier actually sees",
+        "Matching an amplifier to a cabinet, and what a too-low load does",
+        "70 V and 100 V lines for a long installation run",
+        "Mains circuits, earth, balanced power draw, and not tripping the hall"
+      ]
+    },
+    {
+      "title": "Designing a sound installation",
+      "image": "/training/live-sound/sound-installation.jpg",
+      "items": [
+        "Walk the room: length, height, noise, and where people sit",
+        "Interpreting a specification, a drawing, and a technical rider",
+        "Speech system, music system, or both",
+        "Zones: sanctuary, overflow, foyer, cry room, and outdoors",
+        "Ceiling grid, delays, and a mix position that can hear the room",
+        "Rack layout, labels, a patch sheet, and a handover the client can use",
+        "A design note that says what was installed and how to turn it on"
+      ]
+    },
+    {
+      "title": "Solving sound for events",
+      "items": [
+        "Turn a rider into an input list, a mic plot, and a stage plot",
+        "Corporate speech, a choir, a band, an outdoor rally, and a conference",
+        "What changes when the room, the act, or the power is not what was promised",
+        "Monitor world: wedges, in-ears, and a split that does not fight FOH",
+        "Soundcheck order and a line check that finds a dead channel early",
+        "Playback, click, and a spare microphone that is already patched",
+        "A calm way to find hum, a drop-out, or a channel with no signal"
+      ]
+    },
+    {
+      "title": "Rigging audio",
+      "items": [
+        "Speaker stands, poles, and a ground stack",
+        "What a hang may carry, and the safety factor you do not guess",
+        "Aim, height, and a delay that matches the mains",
+        "Cable ramps, stage edges, and a path that people will not trip on",
+        "Stop and call a rigger when the point, the weight, or the building is unclear",
+        "Audio rigging only. This course does not cover lighting"
+      ]
+    },
+    {
+      "title": "Wireless, networks, and company practice",
+      "items": [
+        "A frequency scan and a coordinated wireless plot",
+        "Antennas, paddles, and why bodies block a belt pack",
+        "Dante and AES67 enough to patch a stage box and find a subscription",
+        "Show files, a scene, and a virtual soundcheck",
+        "Spares, a repair log, and a case that is packed the same way every time",
+        "Capstone: design one installation, then run one live event on it"
+      ]
+    }
+  ]
+}

@@ -14,8 +14,47 @@ class TrainingService
     public function courses()
     {
         $this->ensureCoursesSeeded();
+        $this->syncLiveSoundCourse();
 
         return Course::where('status', 'active')->orderBy('sort_order')->orderBy('name')->get();
+    }
+
+    public function syncLiveSoundCourse()
+    {
+        $path = config_path('live-sound-module.json');
+        if (! is_file($path)) {
+            return;
+        }
+        $module = json_decode(file_get_contents($path), true);
+        if (! is_array($module) || empty($module['title']) || empty($module['sections'])) {
+            return;
+        }
+        $curriculum = json_encode($module['sections']);
+        $course = Course::where('name', $module['title'])->first();
+        $fields = [
+            'description' => isset($module['description']) ? $module['description'] : null,
+            'duration' => isset($module['duration']) ? $module['duration'] : 'Up to 180 days',
+            'delivery_mode' => isset($module['deliveryMode']) ? $module['deliveryMode'] : 'Paid internship',
+            'category' => isset($module['category']) ? $module['category'] : 'Paid internship',
+            'icon' => isset($module['icon']) ? $module['icon'] : 'Mic',
+            'color' => isset($module['color']) ? $module['color'] : '#DB2777',
+            'curriculum_json' => $curriculum,
+            'status' => 'active',
+        ];
+        if (! $course) {
+            $fields['id'] = (string) Str::uuid();
+            $fields['name'] = $module['title'];
+            $fields['slug'] = Str::slug($module['title']);
+            $fields['price'] = 0;
+            $fields['sort_order'] = ((int) Course::max('sort_order')) + 1;
+            Course::create($fields);
+
+            return;
+        }
+        if ((string) $course->curriculum_json === $curriculum && $course->status === 'active') {
+            return;
+        }
+        $course->fill($fields)->save();
     }
 
     public function ensureCoursesSeeded()

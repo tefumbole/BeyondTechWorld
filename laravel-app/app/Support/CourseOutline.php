@@ -86,7 +86,9 @@ class CourseOutline
                 ];
             }
             $sections = self::sectionsForName($program->displayName(), $program->code);
-            if (! $sections) {
+            if ($sections) {
+                $weeks = [];
+            } else {
                 $sections = self::sectionsFromPhases($phases);
             }
             $out[(string) $program->id] = [
@@ -243,6 +245,7 @@ class CourseOutline
     protected static function alias($name, $code = null)
     {
         $map = [
+            'LIVE_SOUND_ENGINEERING' => 'Live Sound Engineering',
             'NETWORKING' => 'Network Infrastructure Design',
             'CYBER_SECURITY' => 'Cyber Security',
             'CLOUD_COMPUTING' => 'Cloud Computing',
@@ -267,8 +270,25 @@ class CourseOutline
             return $modules = [];
         }
         $decoded = json_decode(file_get_contents($path), true);
+        $modules = is_array($decoded) ? $decoded : [];
+        $extra = config_path('live-sound-module.json');
+        if (is_file($extra)) {
+            $one = json_decode(file_get_contents($extra), true);
+            if (is_array($one) && ! empty($one['title'])) {
+                $replaced = false;
+                foreach ($modules as $index => $module) {
+                    if (self::key(isset($module['title']) ? $module['title'] : '') === self::key($one['title'])) {
+                        $modules[$index] = $one;
+                        $replaced = true;
+                    }
+                }
+                if (! $replaced) {
+                    $modules[] = $one;
+                }
+            }
+        }
 
-        return $modules = is_array($decoded) ? $decoded : [];
+        return $modules;
     }
 
     protected static function normalize($sections)
@@ -286,10 +306,14 @@ class CourseOutline
             if (! is_array($items)) {
                 $items = [];
             }
-            $out[] = [
+            $row = [
                 'title' => (string) (isset($section['title']) ? $section['title'] : 'Outline'),
                 'items' => array_values(array_filter(array_map('strval', $items))),
             ];
+            if (! empty($section['image'])) {
+                $row['image'] = (string) $section['image'];
+            }
+            $out[] = $row;
         }
 
         return $out;

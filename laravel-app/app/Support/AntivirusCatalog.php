@@ -135,11 +135,9 @@ class AntivirusCatalog
             'Anti Virus Approval Request',
             $row->requester_name,
             'Your request for Anti Virus licences has been sent for approval.',
-            [
-                'Station' => $row->station,
+            self::requestFacts($row, [
                 'Approver' => $approverLine,
-                'Number of licences' => (string) $row->quantity,
-            ],
+            ]),
             'After approval it will be sent to the Chief of Administration and Finance.',
             $row->reference
         );
@@ -149,16 +147,27 @@ class AntivirusCatalog
     {
         $name = trim((string) $row->requester_name);
         $role = trim((string) self::roleLabel('requester', $row->requester_role, $row->requester_role_other));
-        $station = trim((string) $row->station);
         $who = $name !== '' ? $name : 'A staff member';
         if ($role !== '' && strcasecmp($role, (string) $row->requester_role) !== 0) {
             $who .= ', '.$role;
         }
-        if ($station !== '') {
-            $who .= ' at '.$station;
-        }
 
         return $who;
+    }
+
+    public static function requestFacts(AntivirusRequest $row, array $extra = [])
+    {
+        $facts = [
+            'Requested by' => self::requesterLine($row),
+            'Number of Anti Viruses' => (string) max(0, (int) $row->quantity),
+            'Station' => trim((string) $row->station),
+            'Region' => trim((string) $row->region),
+        ];
+        foreach ($extra as $label => $value) {
+            $facts[$label] = $value;
+        }
+
+        return $facts;
     }
 
     public static function approverInviteMessage(AntivirusRequest $row, $link, $approverName = '')
@@ -172,10 +181,7 @@ class AntivirusCatalog
             'Anti Virus Approval',
             $dear,
             $qty.' '.$noun.' been requested by *'.$who.'*.',
-            [
-                'Requested by' => $who,
-                'Number of Anti Viruses' => (string) $qty,
-            ],
+            self::requestFacts($row),
             "The link below is for your approval.\n".$link,
             $row->reference
         );
@@ -189,11 +195,7 @@ class AntivirusCatalog
             'Anti Virus Request',
             $dear,
             'Your signature is on this request. A copy is attached.',
-            [
-                'Requested by' => $row->requester_name,
-                'Number of Anti Viruses' => (string) $row->quantity,
-                'Station' => $row->station,
-            ],
+            self::requestFacts($row),
             '',
             $row->reference
         );
@@ -205,10 +207,7 @@ class AntivirusCatalog
             'Anti Virus Request',
             $row->requester_name,
             'A signed copy of your Anti Virus request is attached.',
-            [
-                'Station' => $row->station,
-                'Number of Anti Viruses' => (string) $row->quantity,
-            ],
+            self::requestFacts($row),
             '',
             $row->reference
         );
@@ -220,10 +219,7 @@ class AntivirusCatalog
             'Anti Virus Approval',
             $row->requester_name,
             'Your Anti Virus request has received station approval.',
-            [
-                'Station' => $row->station,
-                'Number of licences' => (string) $row->quantity,
-            ],
+            self::requestFacts($row),
             'It will be sent to the Chief of Administration and Finance.',
             $row->reference
         );
@@ -235,11 +231,7 @@ class AntivirusCatalog
             'Anti Virus Approval Request',
             'Chief of Administration and Finance',
             $row->requester_name.' at '.$row->station.' requested Anti Virus licences. Station approval is complete.',
-            [
-                'Station' => $row->station,
-                'Requester' => $row->requester_name,
-                'Number of licences' => (string) $row->quantity,
-            ],
+            self::requestFacts($row),
             "The link below is for your approval.\n".$dashboardUrl,
             $row->reference
         );
@@ -253,10 +245,7 @@ class AntivirusCatalog
             'Anti Virus Approval',
             $dear,
             'The Chief of Administration and Finance has approved this Anti Virus request.',
-            [
-                'Station' => $row->station,
-                'Number of licences' => (string) $row->quantity,
-            ],
+            self::requestFacts($row),
             "View the signed approval:\n".$link,
             $row->reference
         );
@@ -268,10 +257,7 @@ class AntivirusCatalog
             'Anti Virus Receipt',
             $row->requester_name,
             'Please confirm how many Anti Virus licences '.$row->station.' received.',
-            [
-                'Station' => $row->station,
-                'Approved quantity' => (string) $row->quantity,
-            ],
+            self::requestFacts($row),
             "Confirm here:\n".$link,
             $row->reference
         );
@@ -283,10 +269,9 @@ class AntivirusCatalog
             'Anti Virus Request Declined',
             $row->requester_name,
             'Your Anti Virus request was declined.',
-            [
-                'Station' => $row->station,
+            self::requestFacts($row, [
                 'Reason' => (string) $row->decline_reason,
-            ],
+            ]),
             '',
             $row->reference
         );

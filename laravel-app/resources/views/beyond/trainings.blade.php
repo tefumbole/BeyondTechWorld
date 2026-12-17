@@ -81,6 +81,9 @@
                             <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-6">
                                 @foreach (($module['sections'] ?? []) as $section)
                                     <div class="bg-white p-5 rounded-xl shadow-sm border border-gray-100">
+                                        @if(!empty($section['image']))
+                                            <img src="{{ $section['image'] }}" alt="{{ $section['title'] }}" class="w-full h-40 object-cover rounded-lg mb-3" loading="lazy">
+                                        @endif
                                         <h4 class="text-base font-bold text-brand-blue mb-3 flex items-center gap-2">
                                             <span class="w-2 h-2 rounded-full flex-shrink-0" style="background-color: {{ $color }}"></span>
                                             {{ $section['title'] }}

@@ -1,0 +1,17 @@
+{
+  "appId": "com.beyondtechworld.hub",
+  "appName": "Beyond Hub",
+  "webDir": "www",
+  "server": {
+    "url": "https://beyondtechworld.com/admin/whatsapp/chats",
+    "cleartext": false,
+    "allowNavigation": [
+      "beyondtechworld.com",
+      "*.beyondtechworld.com"
+    ]
+  },
+  "ios": {
+    "contentInset": "automatic",
+    "backgroundColor": "#0b3d91"
+  }
+}

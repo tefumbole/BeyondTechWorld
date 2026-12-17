@@ -7,6 +7,16 @@ alwaysApply: true
 
 Production site is **Laravel** at `/var/www/beyondtechworld/laravel-app` (not only the Node API deploy).
 
+## SSH from this Mac
+
+`ssh myvps` logs in as root with `~/.ssh/id_ed25519_vps`. That key has no passphrase and is the one the server accepts. Do not use `~/.ssh/id_ed25519` (its passphrase is lost) or `~/.ssh/hostinger_beyond` (the server rejects it).
+
+If a command bypasses SSH config, use:
+
+```bash
+ssh -F /dev/null -o IdentitiesOnly=yes -o IdentityFile="$HOME/.ssh/id_ed25519_vps" -o BatchMode=yes root@187.124.2.238
+```
+
 ## When the user asks to deploy Laravel / beyondtechworld.com features
 
 Use this (after push), not ad-hoc root `php artisan` alone:

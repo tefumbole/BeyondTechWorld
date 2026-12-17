@@ -40,10 +40,10 @@
                         @foreach ($courses as $course)
                             <label x-show="matches(@js($course->name))"
                                    class="flex items-start gap-3 p-4 rounded-xl border-2 cursor-pointer transition-all"
-                                   :class="selected.includes(@js($course->id)) ? 'border-brand-gold bg-amber-50 shadow-md' : 'border-gray-100 hover:border-blue-200'">
+                                   :class="selected.map(String).includes(String(@js($course->id))) ? 'border-brand-gold bg-amber-50 shadow-md' : 'border-gray-100 hover:border-blue-200'">
                                 <input type="checkbox" name="course_ids[]" class="mt-1" value="{{ $course->id }}"
                                        @change="toggle(@js($course->id))"
-                                       :checked="selected.includes(@js($course->id))">
+                                       :checked="selected.map(String).includes(String(@js($course->id)))">
                                 <div>
                                     <p class="font-bold text-brand-blue">{{ $course->name }}</p>
                                     <p class="text-sm text-gray-500">{{ $course->duration }} · {{ $course->delivery_mode }}</p>
@@ -101,16 +101,17 @@
 <script>
 function registerForm() {
     const params = new URLSearchParams(window.location.search);
-    const preselectName = params.get('module');
+    const preselectName = (params.get('module') || '').trim();
     const courseMap = @json($courses->pluck('name', 'id'));
     let initial = [];
-    if (preselectName) {
+    const wanted = preselectName.toLowerCase();
+    if (wanted) {
         for (const [id, name] of Object.entries(courseMap)) {
-            if (name === preselectName) initial.push(id);
+            if (String(name).trim().toLowerCase() === wanted) initial.push(String(id));
         }
     }
     return {
-        search: '',
+        search: preselectName,
         selected: initial,
         error: '',
         matches(name) {
@@ -118,8 +119,9 @@ function registerForm() {
             return name.toLowerCase().includes(this.search.toLowerCase());
         },
         toggle(id) {
-            if (this.selected.includes(id)) {
-                this.selected = this.selected.filter(x => x !== id);
+            id = String(id);
+            if (this.selected.map(String).includes(id)) {
+                this.selected = this.selected.filter(x => String(x) !== id);
             } else {
                 this.selected.push(id);
             }
