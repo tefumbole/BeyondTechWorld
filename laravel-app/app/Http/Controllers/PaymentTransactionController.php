@@ -26,37 +26,32 @@ class PaymentTransactionController extends Controller
         if (! Auth::check() || ! in_array((int) Auth::user()->role_id, [1, 2], true)) {
             abort(403);
         }
-        $message = trim((string) $request->input('message', ''));
-        if ($message === '') {
+        $template = trim(preg_replace("/\r\n?/", "\n", (string) $request->input('message', '')));
+        if ($template === '') {
             return redirect()->route('payment.transactions')->with('not_permitted', 'Write the message to send.');
         }
-        if (mb_strlen($message) > 900) {
+        if (mb_strlen($template) > 900) {
             return redirect()->route('payment.transactions')->with('not_permitted', 'Keep the message under 900 characters.');
         }
-        $raw = (array) $request->input('phones', []);
-        $phones = [];
-        foreach ($raw as $phone) {
-            $digits = preg_replace('/\D+/', '', (string) $phone);
-            if (strlen($digits) < 8 || strlen($digits) > 15) {
-                continue;
-            }
-            $phones[$digits] = $digits;
-        }
-        $phones = array_values($phones);
-        if (count($phones) < 1) {
+        $recipients = $this->messageRecipients($request);
+        if (count($recipients) < 1) {
             return redirect()->route('payment.transactions')->with('not_permitted', 'Select at least one number with a phone.');
         }
-        if (count($phones) > 30) {
+        if (count($recipients) > 30) {
             return redirect()->route('payment.transactions')->with('not_permitted', 'Select up to 30 numbers at a time.');
         }
         $sent = 0;
         $failed = 0;
         $notice = app(ClientNoticeService::class);
-        foreach ($phones as $index => $phone) {
+        foreach ($recipients as $index => $person) {
             if ($index > 0) {
                 usleep(5500000);
             }
-            $result = $notice->send($phone, $message, false);
+            $body = $this->personalizeMessage($template, $person);
+            if (mb_strlen($body) > 1000) {
+                $body = function_exists('mb_substr') ? mb_substr($body, 0, 1000) : substr($body, 0, 1000);
+            }
+            $result = $notice->send($person['phone'], $body, false);
             if ($result === 'none') {
                 $failed++;
             } else {
@@ -72,6 +67,64 @@ class PaymentTransactionController extends Controller
         }
 
         return redirect()->route('payment.transactions')->with('message', $text);
+    }
+
+    protected function messageRecipients(Request $request)
+    {
+        $out = [];
+        $raw = (array) $request->input('recipients', []);
+        foreach ($raw as $row) {
+            if (! is_array($row)) {
+                continue;
+            }
+            $digits = preg_replace('/\D+/', '', (string) (isset($row['phone']) ? $row['phone'] : ''));
+            if (strlen($digits) < 8 || strlen($digits) > 15) {
+                continue;
+            }
+            $name = trim((string) (isset($row['name']) ? $row['name'] : ''));
+            $amount = (int) round((float) (isset($row['amount']) ? $row['amount'] : 0));
+            $type = trim((string) (isset($row['type']) ? $row['type'] : ''));
+            $note = trim((string) (isset($row['note']) ? $row['note'] : ''));
+            $out[$digits] = [
+                'phone' => $digits,
+                'name' => $name !== '' ? $name : 'Client',
+                'amount' => $amount,
+                'type' => $type !== '' ? $type : 'Transaction',
+                'note' => $note,
+            ];
+        }
+        if ($out) {
+            return array_values($out);
+        }
+        foreach ((array) $request->input('phones', []) as $phone) {
+            $digits = preg_replace('/\D+/', '', (string) $phone);
+            if (strlen($digits) < 8 || strlen($digits) > 15) {
+                continue;
+            }
+            $out[$digits] = [
+                'phone' => $digits,
+                'name' => 'Client',
+                'amount' => 0,
+                'type' => 'Transaction',
+                'note' => '',
+            ];
+        }
+
+        return array_values($out);
+    }
+
+    protected function personalizeMessage($template, array $person)
+    {
+        $amount = number_format((int) $person['amount'], 0, '.', ' ');
+        $map = [
+            '{{NAME}}' => (string) $person['name'],
+            '{{PHONE}}' => (string) $person['phone'],
+            '{{AMOUNT}}' => $amount.' XAF',
+            '{{TYPE}}' => (string) $person['type'],
+            '{{REASON}}' => (string) $person['note'],
+        ];
+
+        return strtr((string) $template, $map);
     }
 
     protected function rows()
@@ -233,6 +286,8 @@ class PaymentTransactionController extends Controller
         return [
             'sort' => $at ? $at->timestamp : 0,
             'when' => $at ? $at->format('M j, Y H:i') : '',
+            'when_day' => $at ? $at->format('M j, Y') : '',
+            'when_time' => $at ? $at->format('H:i') : '',
             'type' => $type,
             'direction' => $direction,
             'person' => trim((string) $person) !== '' ? $person : '—',

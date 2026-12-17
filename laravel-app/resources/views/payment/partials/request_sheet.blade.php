@@ -23,10 +23,10 @@
                         <input type="text" inputmode="numeric" name="amount" id="request-payment-amount" class="form-control" required autocomplete="off">
                         <p class="pay-sheet-left" id="request-payment-left">Left after this request: 0 XAF</p>
                     </div>
-                    <p class="pay-sheet-hint" id="request-payment-bulk-hint" hidden>Each selected sale gets its own WhatsApp with the full amount still due. Edit the message once; the pay link is filled in for each client.</p>
+                    <p class="pay-sheet-hint" id="request-payment-bulk-hint" hidden>Each selected contact gets their own WhatsApp. Keep <code>@{{NAME}}</code>, <code>@{{AMOUNT}}</code>, <code>@{{REF}}</code>, and <code>@{{PAY_LINK}}</code> — they are filled in per person.</p>
                     <label class="pay-sheet-label" for="request-payment-note">Message that will be sent</label>
                     <textarea name="note" id="request-payment-note" class="form-control pay-sheet-message" rows="8" maxlength="900" required placeholder="Edit the WhatsApp message"></textarea>
-                    <p class="pay-sheet-hint">Leave <code>@{{PAY_LINK}}</code> in the message. It is replaced with the real pay link when sending.</p>
+                    <p class="pay-sheet-hint" id="request-payment-single-hint">Leave <code>@{{PAY_LINK}}</code> in the message. It is replaced with the real pay link when sending.</p>
                 </div>
                 <div class="modal-footer">
                     <button type="submit" class="pay-sheet-submit">Send request</button>
@@ -78,11 +78,9 @@
         return $('#request-payment-form').attr('data-mode') === 'bulk';
     }
     function buildMessage() {
-        var name = ($('#request-payment-who').text() || 'Client').trim() || 'Client';
-        var ref = ($('#request-payment-ref').text() || '').trim() || 'invoice';
-        var amount = isBulk()
-            ? 'the amount still due'
-            : (moneyLabel($('#request-payment-amount').val()) + ' XAF');
+        var name = isBulk() ? '@{{NAME}}' : (($('#request-payment-who').text() || 'Client').trim() || 'Client');
+        var ref = isBulk() ? '@{{REF}}' : (($('#request-payment-ref').text() || '').trim() || 'invoice');
+        var amount = isBulk() ? '@{{AMOUNT}}' : (moneyLabel($('#request-payment-amount').val()) + ' XAF');
         var lines = [];
         lines.push('💳 *PAYMENT REQUEST*');
         lines.push('━━━━━━━━━━━━━━━━');
@@ -151,6 +149,7 @@
         $('#request-payment-form').attr('data-mode', 'single');
         $('#request-payment-due-wrap, #request-payment-choices, #request-payment-amount-wrap').prop('hidden', false);
         $('#request-payment-bulk-hint').prop('hidden', true);
+        $('#request-payment-single-hint').prop('hidden', false);
         $('#request-payment-amount').prop('required', true).prop('disabled', false);
         $('#request-payment-due').attr('data-due', due).text(due.toLocaleString() + ' XAF');
         $('#request-payment .pay-choice').removeClass('is-on');
@@ -163,9 +162,10 @@
         $('#request-payment-form').attr('data-mode', 'bulk');
         $('#request-payment-due-wrap, #request-payment-choices, #request-payment-amount-wrap').prop('hidden', true);
         $('#request-payment-bulk-hint').prop('hidden', false);
+        $('#request-payment-single-hint').prop('hidden', true);
         $('#request-payment-amount').prop('required', false).prop('disabled', true).val('');
-        $('#request-payment-who').text(count + (count === 1 ? ' sale' : ' sales'));
-        $('#request-payment-ref').text('each selected invoice');
+        $('#request-payment-who').text(count + (count === 1 ? ' contact' : ' contacts'));
+        $('#request-payment-ref').text('each selected contact');
         paintRequest(true);
     };
 })();

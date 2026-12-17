@@ -398,15 +398,21 @@
 
         function awaitingIds() {
             var ids = [];
+            var seen = {};
             $('#biller-table tbody input.dt-checkboxes:checked').each(function () {
                 var row = $(this).closest('tr');
                 var raw = String(row.attr('data-sale-ids') || row.data('id') || '');
                 raw.split(',').forEach(function (part) {
                     part = $.trim(part);
-                    if (part) ids.push(part);
+                    if (!part || seen[part]) return;
+                    seen[part] = true;
+                    ids.push(part);
                 });
             });
             return ids;
+        }
+        function awaitingContactCount() {
+            return $('#biller-table tbody input.dt-checkboxes:checked').closest('tr').length;
         }
         function postAwaiting(formId, ids) {
             var form = document.getElementById(formId);
@@ -455,7 +461,7 @@
             fillRequestPayment(due);
             $('#request-payment').modal('show');
         }
-        function openBulkRequest(ids) {
+        function openBulkRequest(ids, contactCount) {
             var form = document.getElementById('request-payment-form');
             clearRequestExtras(form);
             form.action = @json(route('payment.request_selection'));
@@ -466,7 +472,7 @@
                 input.value = id;
                 form.appendChild(input);
             });
-            fillBulkRequestPayment(ids.length);
+            fillBulkRequestPayment(contactCount || ids.length);
             $('#request-payment').modal('show');
         }
         $(document).on('click', '.request-payment', function () {
@@ -474,12 +480,16 @@
         });
         $('#awaiting-request').on('click', function () {
             var ids = awaitingIds();
-            if (!ids.length) { alert('Select one payment to choose the amount.'); return; }
-            if (ids.length > 1) {
-                openBulkRequest(ids);
+            var contacts = awaitingContactCount();
+            if (!ids.length) { alert('Select at least one contact to request payment.'); return; }
+            if (contacts > 1) {
+                openBulkRequest(ids, contacts);
                 return;
             }
             var button = document.querySelector('#biller-table tbody tr[data-id="' + ids[0] + '"] .request-payment');
+            if (!button) {
+                button = $('#biller-table tbody input.dt-checkboxes:checked').first().closest('tr').find('.request-payment').get(0) || null;
+            }
             if (!button) { alert('That sale has no whole amount of at least 100 XAF left to request.'); return; }
             openRequest(button);
         });

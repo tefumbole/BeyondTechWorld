@@ -120,19 +120,47 @@ class DocumentPayController extends Controller
         $sent = 0;
         $skipped = 0;
         $note = $this->cleanNote($note);
-        foreach ($ids as $id) {
-            $document = Sale::with('customer')->find((int) $id);
-            if (! $document || (int) $document->payment_status === 4) {
+        $sales = Sale::with('customer')->whereIn('id', array_map('intval', $ids))->get();
+        $groups = [];
+        foreach ($sales as $sale) {
+            if ((int) $sale->payment_status === 4) {
                 $skipped++;
                 continue;
             }
-            $due = (float) $document->grand_total - (float) $document->paid_amount;
-            $amount = (int) round($due);
-            if (abs($due - $amount) > 0.001 || $amount < 100) {
+            $due = (float) $sale->grand_total - (float) $sale->paid_amount;
+            $whole = (int) round($due);
+            if ($whole < 1 || abs($due - $whole) > 0.001) {
                 $skipped++;
                 continue;
             }
-            if ($this->queueRequest('sale', $document, $amount, 'Invoice', [], $note) !== null) {
+            $key = (int) $sale->customer_id > 0 ? 'c:'.$sale->customer_id : 's:'.$sale->id;
+            if (! isset($groups[$key])) {
+                $groups[$key] = ['ids' => [], 'sum' => 0, 'anchor' => null];
+            }
+            $groups[$key]['ids'][] = (int) $sale->id;
+            $groups[$key]['sum'] += $whole;
+            if (! $groups[$key]['anchor'] && $sale->customer && trim((string) $sale->customer->phone_number) !== '') {
+                $groups[$key]['anchor'] = $sale;
+            }
+        }
+        foreach ($groups as $group) {
+            $anchor = $group['anchor'];
+            $kept = array_values(array_unique($group['ids']));
+            $sum = (int) $group['sum'];
+            if (! $anchor || $sum < 100) {
+                $skipped += max(1, count($kept));
+                continue;
+            }
+            if ($sent > 0) {
+                usleep(5500000);
+            }
+            if (count($kept) > 1) {
+                $anchor->reference_no = count($kept).' invoices';
+                $error = $this->queueRequest('sale', $anchor, $sum, 'Invoice', $kept, $note);
+            } else {
+                $error = $this->queueRequest('sale', $anchor, $sum, 'Invoice', [], $note);
+            }
+            if ($error !== null) {
                 $skipped++;
                 continue;
             }
@@ -299,7 +327,14 @@ class DocumentPayController extends Controller
     {
         $custom = $this->cleanNote($note);
         if ($custom !== '') {
-            $msg = str_replace('{{PAY_LINK}}', $url, $custom);
+            $amount = number_format((int) $link->amount, 0, '.', ' ');
+            $msg = strtr($custom, [
+                '{{PAY_LINK}}' => $url,
+                '{{NAME}}' => (string) $link->person_name,
+                '{{AMOUNT}}' => $amount.' XAF',
+                '{{REF}}' => (string) $link->reference_no,
+                '{{PHONE}}' => (string) $link->phone,
+            ]);
             if (strpos($msg, $url) === false && preg_match('#https?://[^\s]+/pay/[^\s]*#i', $msg)) {
                 $msg = preg_replace('#https?://[^\s]+/pay/[^\s]*#i', $url, $msg, 1);
             }
