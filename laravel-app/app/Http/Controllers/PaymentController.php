@@ -355,7 +355,7 @@ class PaymentController extends Controller
         if (count($ids) > 30) {
             return redirect()->route('payment.index')->with('not_permitted', 'Select up to 30 payments at a time.');
         }
-        $result = app(DocumentPayController::class)->requestMany($ids);
+        $result = app(DocumentPayController::class)->requestMany($ids, $request->input('note', ''));
         $sent = (int) $result['sent'];
         $skipped = (int) $result['skipped'];
         if ($sent < 1) {

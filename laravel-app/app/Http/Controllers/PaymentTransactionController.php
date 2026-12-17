@@ -7,6 +7,9 @@ use App\Deposit;
 use App\Payment;
 use App\PublicDonation;
 use App\Sale;
+use App\Services\ClientNoticeService;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Schema;
 
 class PaymentTransactionController extends Controller
@@ -16,6 +19,59 @@ class PaymentTransactionController extends Controller
         $rows = $this->rows();
 
         return view('payment.transactions', compact('rows'));
+    }
+
+    public function sendMessage(Request $request)
+    {
+        if (! Auth::check() || ! in_array((int) Auth::user()->role_id, [1, 2], true)) {
+            abort(403);
+        }
+        $message = trim((string) $request->input('message', ''));
+        if ($message === '') {
+            return redirect()->route('payment.transactions')->with('not_permitted', 'Write the message to send.');
+        }
+        if (mb_strlen($message) > 900) {
+            return redirect()->route('payment.transactions')->with('not_permitted', 'Keep the message under 900 characters.');
+        }
+        $raw = (array) $request->input('phones', []);
+        $phones = [];
+        foreach ($raw as $phone) {
+            $digits = preg_replace('/\D+/', '', (string) $phone);
+            if (strlen($digits) < 8 || strlen($digits) > 15) {
+                continue;
+            }
+            $phones[$digits] = $digits;
+        }
+        $phones = array_values($phones);
+        if (count($phones) < 1) {
+            return redirect()->route('payment.transactions')->with('not_permitted', 'Select at least one number with a phone.');
+        }
+        if (count($phones) > 30) {
+            return redirect()->route('payment.transactions')->with('not_permitted', 'Select up to 30 numbers at a time.');
+        }
+        $sent = 0;
+        $failed = 0;
+        $notice = app(ClientNoticeService::class);
+        foreach ($phones as $index => $phone) {
+            if ($index > 0) {
+                usleep(5500000);
+            }
+            $result = $notice->send($phone, $message, false);
+            if ($result === 'none') {
+                $failed++;
+            } else {
+                $sent++;
+            }
+        }
+        if ($sent < 1) {
+            return redirect()->route('payment.transactions')->with('not_permitted', 'No message was delivered.');
+        }
+        $text = $sent.' message'.($sent === 1 ? ' was' : 's were').' sent.';
+        if ($failed > 0) {
+            $text .= ' '.$failed.' failed.';
+        }
+
+        return redirect()->route('payment.transactions')->with('message', $text);
     }
 
     protected function rows()
@@ -36,11 +92,19 @@ class PaymentTransactionController extends Controller
                 }
                 $paid = (int) $deposit->status === 1;
                 $waiting = (int) $deposit->status === 0;
+                $phone = '';
+                if (Schema::hasColumn('deposits', 'mtn_number')) {
+                    $phone = trim((string) $deposit->mtn_number);
+                }
+                if ($phone === '' && $deposit->customer) {
+                    $phone = trim((string) $deposit->customer->phone_number);
+                }
                 $rows[] = $this->line(
                     $deposit->created_at,
                     'Deposit',
                     'in',
                     optional($deposit->customer)->name ?: 'Deposit',
+                    $phone,
                     (int) round((float) $deposit->amount),
                     $paid ? 'Paid' : ($waiting ? 'Pending' : 'Not paid'),
                     $paid ? 'ok' : ($waiting ? 'wait' : 'no'),
@@ -68,6 +132,7 @@ class PaymentTransactionController extends Controller
                     'Deposit',
                     'in',
                     $name !== '' ? $name : 'Donation',
+                    trim((string) $donation->phone),
                     (int) round((float) $donation->amount),
                     'Paid',
                     'ok',
@@ -93,6 +158,7 @@ class PaymentTransactionController extends Controller
                 }
                 $sale = $sales->get($payment->sale_id);
                 $person = ($sale && $sale->customer) ? $sale->customer->name : 'Sale';
+                $phone = ($sale && $sale->customer) ? trim((string) $sale->customer->phone_number) : '';
                 $note = $sale ? 'Sale '.$sale->reference_no : 'Sale payment';
                 $method = trim((string) $payment->paying_method);
                 if ($method !== '') {
@@ -103,6 +169,7 @@ class PaymentTransactionController extends Controller
                     'Payment',
                     'in',
                     $person,
+                    $phone,
                     (int) round((float) $payment->amount),
                     'Paid',
                     'ok',
@@ -124,6 +191,7 @@ class PaymentTransactionController extends Controller
                     'Withdrawal',
                     'out',
                     $name !== '' ? $name : 'Withdrawal',
+                    trim((string) $payout->phone),
                     (int) $payout->amount,
                     $paid ? 'Paid' : ($waiting ? 'Pending' : 'Not paid'),
                     $paid ? 'ok' : ($waiting ? 'wait' : 'no'),
@@ -157,14 +225,18 @@ class PaymentTransactionController extends Controller
         return strpos($note, 'campay') !== false || strpos($note, 'mobile money') !== false;
     }
 
-    protected function line($at, $type, $direction, $person, $amount, $status, $tone, $note)
+    protected function line($at, $type, $direction, $person, $phone, $amount, $status, $tone, $note)
     {
+        $digits = preg_replace('/\D+/', '', (string) $phone);
+        $display = $digits !== '' ? $digits : '';
+
         return [
             'sort' => $at ? $at->timestamp : 0,
             'when' => $at ? $at->format('M j, Y H:i') : '',
             'type' => $type,
             'direction' => $direction,
             'person' => trim((string) $person) !== '' ? $person : '—',
+            'phone' => $display,
             'amount' => (int) $amount,
             'status' => $status,
             'tone' => $tone,

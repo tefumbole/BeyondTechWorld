@@ -1052,7 +1052,9 @@
             $('#request-payment-form').attr('action', @json(url('sales')) + '/' + id + '/request-payment');
             $('#request-payment-who').text(name);
             $('#request-payment-ref').text(ref);
-            fillRequestPayment(due);
+            if (typeof fillRequestPayment === 'function') {
+                fillRequestPayment(due);
+            }
             $('#request-payment').modal('show');
         });
 

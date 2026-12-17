@@ -425,6 +425,13 @@
             if (!confirm('Delete ' + ids.length + (ids.length === 1 ? ' payment?' : ' payments?'))) return;
             postAwaiting('awaiting-delete-form', ids);
         });
+        function clearRequestExtras(form) {
+            Array.prototype.slice.call(form.querySelectorAll('input[name="ids[]"]')).forEach(function (node) {
+                node.parentNode.removeChild(node);
+            });
+            var cover = document.getElementById('request-payment-covers');
+            if (cover) cover.value = '';
+        }
         function openRequest(button) {
             var due = parseInt(button.getAttribute('data-due'), 10) || 0;
             var name = button.getAttribute('data-name') || '';
@@ -432,6 +439,7 @@
             var id = button.getAttribute('data-id');
             var ids = button.getAttribute('data-ids') || '';
             var form = document.getElementById('request-payment-form');
+            clearRequestExtras(form);
             form.action = @json(url('sales')) + '/' + id + '/request-payment';
             var cover = document.getElementById('request-payment-covers');
             if (!cover) {
@@ -447,6 +455,20 @@
             fillRequestPayment(due);
             $('#request-payment').modal('show');
         }
+        function openBulkRequest(ids) {
+            var form = document.getElementById('request-payment-form');
+            clearRequestExtras(form);
+            form.action = @json(route('payment.request_selection'));
+            ids.forEach(function (id) {
+                var input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = 'ids[]';
+                input.value = id;
+                form.appendChild(input);
+            });
+            fillBulkRequestPayment(ids.length);
+            $('#request-payment').modal('show');
+        }
         $(document).on('click', '.request-payment', function () {
             openRequest(this);
         });
@@ -454,8 +476,7 @@
             var ids = awaitingIds();
             if (!ids.length) { alert('Select one payment to choose the amount.'); return; }
             if (ids.length > 1) {
-                if (!confirm('Send the full amount still due for ' + ids.length + ' sales?')) return;
-                postAwaiting('awaiting-request-form', ids);
+                openBulkRequest(ids);
                 return;
             }
             var button = document.querySelector('#biller-table tbody tr[data-id="' + ids[0] + '"] .request-payment');

@@ -50,7 +50,7 @@ class DocumentPayController extends Controller
             return back()->with('not_permitted', 'Enter a whole amount from 100 XAF up to the '.$whole.' XAF still due.');
         }
 
-        return $this->sendRequest('sale', $document, $asked, 'Invoice');
+        return $this->sendRequest('sale', $document, $asked, 'Invoice', $this->requestNote($request));
     }
 
     protected function requestedSaleIds(Request $request, $id)
@@ -106,7 +106,7 @@ class DocumentPayController extends Controller
             return back()->with('not_permitted', 'Enter a whole amount from 100 XAF up to the '.$sum.' XAF still due.');
         }
         $anchor->reference_no = count($kept).' invoices';
-        $error = $this->queueRequest('sale', $anchor, $asked, 'Invoice', $kept);
+        $error = $this->queueRequest('sale', $anchor, $asked, 'Invoice', $kept, $this->requestNote($request));
         if ($error) {
             return back()->with('not_permitted', $error);
         }
@@ -114,11 +114,12 @@ class DocumentPayController extends Controller
         return back()->with('message', 'Payment link sent to '.$anchor->customer->name.' for '.number_format($asked, 0, '.', ' ').' XAF.');
     }
 
-    public function requestMany(array $ids)
+    public function requestMany(array $ids, $note = '')
     {
         $this->guard();
         $sent = 0;
         $skipped = 0;
+        $note = $this->cleanNote($note);
         foreach ($ids as $id) {
             $document = Sale::with('customer')->find((int) $id);
             if (! $document || (int) $document->payment_status === 4) {
@@ -131,7 +132,7 @@ class DocumentPayController extends Controller
                 $skipped++;
                 continue;
             }
-            if ($this->queueRequest('sale', $document, $amount, 'Invoice') !== null) {
+            if ($this->queueRequest('sale', $document, $amount, 'Invoice', [], $note) !== null) {
                 $skipped++;
                 continue;
             }
@@ -247,9 +248,9 @@ class DocumentPayController extends Controller
         ]);
     }
 
-    protected function sendRequest($kind, $document, $amount, $label)
+    protected function sendRequest($kind, $document, $amount, $label, $note = '')
     {
-        $error = $this->queueRequest($kind, $document, $amount, $label);
+        $error = $this->queueRequest($kind, $document, $amount, $label, [], $note);
         if ($error) {
             return back()->with('not_permitted', $error);
         }
@@ -257,7 +258,7 @@ class DocumentPayController extends Controller
         return back()->with('message', 'Payment link sent to '.$document->customer->name.'. They can open it and pay.');
     }
 
-    protected function queueRequest($kind, $document, $amount, $label, array $coverIds = [])
+    protected function queueRequest($kind, $document, $amount, $label, array $coverIds = [], $note = '')
     {
         $customer = $document->customer;
         if (! $customer || trim((string) $customer->phone_number) === '') {
@@ -286,7 +287,7 @@ class DocumentPayController extends Controller
         $link->save();
         Cache::forget('docpay:'.$link->id);
         $url = url('/pay/'.$link->token);
-        $sent = $this->tell($link, $url);
+        $sent = $this->tell($link, $url, $this->cleanNote($note));
         if ($sent === 'none') {
             return 'The payment link could not be sent to this phone.';
         }
@@ -294,7 +295,7 @@ class DocumentPayController extends Controller
         return null;
     }
 
-    protected function tell(DocumentPaymentLink $link, $url)
+    protected function tell(DocumentPaymentLink $link, $url, $note = '')
     {
         $label = $this->label($link);
         $amount = number_format((int) $link->amount, 0, '.', ' ');
@@ -306,12 +307,34 @@ class DocumentPayController extends Controller
             $msg .= 'Please pay *'.$amount.'* XAF for '.$label.' '.$link->reference_no.".\n\n";
         }
         $msg .= "Tap this link to pay:\n".$url."\n";
+        $note = $this->cleanNote($note);
+        if ($note !== '') {
+            $msg .= "\n*Note:*\n".$note."\n";
+        }
         if (trim((string) $link->requested_by) !== '') {
             $msg .= "\n".WhatsAppMessage::bullet('Requested by', $link->requested_by);
         }
         $msg .= WhatsAppMessage::footer();
 
         return app(ClientNoticeService::class)->send($link->phone, $msg);
+    }
+
+    protected function requestNote(Request $request)
+    {
+        return $this->cleanNote($request->input('note', ''));
+    }
+
+    protected function cleanNote($note)
+    {
+        $note = trim(preg_replace("/\r\n?/", "\n", (string) $note));
+        if ($note === '') {
+            return '';
+        }
+        if (function_exists('mb_substr')) {
+            return mb_substr($note, 0, 400);
+        }
+
+        return substr($note, 0, 400);
     }
 
     protected function startSplit(Request $request, DocumentPaymentLink $link, $method, $due)
