@@ -454,7 +454,7 @@ class DocumentPayController extends Controller
         ];
     }
 
-    protected function refresh(DocumentPaymentLink $link)
+    public function refresh(DocumentPaymentLink $link)
     {
         if ($link->status === 'paid') {
             return;
@@ -559,11 +559,8 @@ class DocumentPayController extends Controller
     {
         $amount = (int) $amount;
         $reference = (string) $reference;
-        if ($amount < 1 || ($reference !== '' && Cache::has('docpay-done:'.$reference))) {
+        if ($amount < 1 || ($reference !== '' && ! Cache::add('docpay-done:'.$reference, 1, now()->addDays(14)))) {
             return;
-        }
-        if ($reference !== '') {
-            Cache::put('docpay-done:'.$reference, 1, now()->addDays(14));
         }
         $amount = min($amount, (int) $link->amount);
         if ($amount < 1) {

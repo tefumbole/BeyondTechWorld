@@ -48,6 +48,7 @@ class Kernel extends ConsoleKernel
      */
     protected function schedule(Schedule $schedule)
     {
+        $schedule->command('payments:settle')->everyMinute()->withoutOverlapping(2);
         $schedule->command('reminder:cron')->everyMinute();
         $schedule->command('announcements:send-scheduled')->everyMinute();
         $schedule->command('letters:send-scheduled')->everyMinute();

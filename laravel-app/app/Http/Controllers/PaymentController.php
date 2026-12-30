@@ -187,6 +187,10 @@ class PaymentController extends Controller
 
     public function index()
     {
+        try {
+            app(\App\Services\ReceivedMomoSettlement::class)->settle();
+        } catch (\Throwable $e) {
+        }
         $sales = $this->unpaidSales()->limit(250)->get();
         $bills = $this->clientBills($sales);
         $lims_account_list = Account::with('departments')->orderByDesc('id')->get();
@@ -543,7 +547,7 @@ class PaymentController extends Controller
         return 'Payment was not completed';
     }
 
-    protected function settleConfirmedMoneySoon()
+    public function settleConfirmedMoneySoon()
     {
         if (! Cache::has('btw.campay.settled')) {
             $this->settleWaitingDeposits();
@@ -559,6 +563,7 @@ class PaymentController extends Controller
         $this->settleWaitingDeposits();
         $this->importConfirmedCollections();
         $this->applySaleCollections();
+        $this->notifyUnsentDeposits();
     }
 
     public function applyConfirmedSalePayments()
@@ -927,7 +932,7 @@ class PaymentController extends Controller
 
     protected function settleWaitingDeposits()
     {
-        $waiting = Deposit::where('status', 0)->whereNotNull('campay_reference')->orderBy('id')->limit(8)->get();
+        $waiting = Deposit::where('status', 0)->whereNotNull('campay_reference')->orderBy('id')->limit(20)->get();
         foreach ($waiting as $deposit) {
             $this->settleOne($deposit);
         }

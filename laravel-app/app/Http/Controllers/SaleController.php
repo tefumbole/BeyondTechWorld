@@ -105,6 +105,10 @@ class SaleController extends Controller
 
     public function index(Request $request)
     {
+        try {
+            app(\App\Services\ReceivedMomoSettlement::class)->settle();
+        } catch (\Throwable $e) {
+        }
         $role = Role::find(Auth::user()->role_id);
         if($role->hasPermissionTo('sales-index')) {
             $permissions = Role::findByName($role->name)->permissions;
@@ -938,7 +942,7 @@ class SaleController extends Controller
                     'amount' => $amount,
                     'external' => $external,
                     'checkout_key' => $checkoutKey,
-                ], now()->addMinutes(30));
+                ], now()->addHours(6));
 
                 return redirect()->route('pos.momo.wait', ['id' => $lims_sale_data->id]);
             }
@@ -1478,6 +1482,73 @@ class SaleController extends Controller
         return response()->json(['status' => 'pending']);
     }
 
+    public function settlePendingPosMomo(Sale $sale)
+    {
+        if (! $sale || (int) $sale->payment_status === 4) {
+            return;
+        }
+        $pending = Cache::get('pos_momo:'.$sale->id);
+        if (! is_array($pending)) {
+            $pending = $this->pendingFromAttempt($sale);
+        }
+        if (! is_array($pending) || ! empty($pending['failed'])) {
+            return;
+        }
+        if (! empty($pending['lines']) && is_array($pending['lines'])) {
+            $this->posSplitStatus($sale, $pending);
+
+            return;
+        }
+        if (empty($pending['reference'])) {
+            return;
+        }
+        $campay = app(CampayPayoutService::class);
+        $pattern = ! empty($pending['external']) ? '/^'.preg_quote($pending['external'], '/').'$/' : null;
+        $outcome = $campay->collectionOutcome($pending['reference'], $pending['amount'], $pending['phone'], $pattern);
+        if ($outcome['state'] === 'paid' && ! empty($outcome['confirmed'])) {
+            $pending = $this->posBillPortion($pending, $outcome);
+            $this->recordPosMomoPayment($sale, $pending);
+            $note = 'Campay '.$pending['reference'];
+            if (Payment::where('sale_id', $sale->id)->where('payment_note', $note)->exists()) {
+                Cache::forget('pos_momo:'.$sale->id);
+            }
+
+            return;
+        }
+        if ($outcome['state'] === 'failed') {
+            $message = $this->posFailureMessage(isset($outcome['reason']) ? $outcome['reason'] : '', $pending['amount']);
+            $this->markPosMomoFailed($sale, $pending, $message);
+        }
+    }
+
+    protected function pendingFromAttempt(Sale $sale)
+    {
+        if (! \Illuminate\Support\Facades\Schema::hasTable('payment_attempts')) {
+            return null;
+        }
+        $attempt = \App\PaymentAttempt::where('sale_id', $sale->id)
+            ->whereIn('status', ['pending', 'unknown'])
+            ->whereNotNull('provider_reference')
+            ->orderByDesc('id')
+            ->first();
+        if (! $attempt) {
+            return null;
+        }
+        $payload = is_array($attempt->request_payload) ? $attempt->request_payload : [];
+        $phone = isset($payload['phone']) ? $payload['phone'] : (isset($payload['momo_phone']) ? $payload['momo_phone'] : '');
+        $pending = [
+            'reference' => (string) $attempt->provider_reference,
+            'phone' => $phone,
+            'amount' => (int) $attempt->amount,
+            'external' => (string) $attempt->external_reference,
+            'checkout_key' => (string) $attempt->checkout_key,
+            'keep_sale' => true,
+        ];
+        Cache::put('pos_momo:'.$sale->id, $pending, now()->addHours(6));
+
+        return $pending;
+    }
+
     protected function posSplitLines(Request $request)
     {
         $phones = (array) $request->input('split_phone', []);
@@ -1576,7 +1647,7 @@ class SaleController extends Controller
             'external' => $first['external'],
             'checkout_key' => ! empty($checkoutClaim['key']) ? $checkoutClaim['key'] : null,
             'return_to' => request()->input('after_payment') === 'payment' ? 'payment' : null,
-        ], now()->addMinutes(30));
+        ], now()->addHours(6));
 
         return redirect()->route('pos.momo.wait', ['id' => $sale->id]);
     }
@@ -1621,7 +1692,7 @@ class SaleController extends Controller
             $waiting = true;
         }
         $pending['lines'] = $lines;
-        Cache::put('pos_momo:'.$sale->id, $pending, now()->addMinutes(30));
+        Cache::put('pos_momo:'.$sale->id, $pending, now()->addHours(6));
         if ($waiting) {
             return response()->json(['status' => 'pending']);
         }
@@ -1683,14 +1754,14 @@ class SaleController extends Controller
                 $locked->paid_amount = (float) $locked->paid_amount + $amount;
                 $balance = (float) $locked->grand_total - (float) $locked->paid_amount;
                 $locked->payment_status = $this->paymentStatusForBalance($locked->paid_amount, $balance);
-                $cashRegister = CashRegister::where([
+                $cashRegister = Auth::id() ? CashRegister::where([
                     ['user_id', Auth::id()],
                     ['warehouse_id', $locked->warehouse_id],
                     ['status', true],
-                ])->first();
+                ])->first() : null;
                 $account = Account::where('is_default', true)->first();
                 $payment = new Payment();
-                $payment->user_id = Auth::id();
+                $payment->user_id = Auth::id() ?: ($locked->user_id ?: 1);
                 $payment->sale_id = $locked->id;
                 if ($cashRegister) {
                     $payment->cash_register_id = $cashRegister->id;
@@ -3413,6 +3484,13 @@ class SaleController extends Controller
         if (!$lims_sale_data) {
             return redirect()->route('sales.index')->with('not_permitted', 'Sale not found.');
         }
+        if ((int) $lims_sale_data->payment_status !== 4) {
+            try {
+                app(\App\Services\ReceivedMomoSettlement::class)->settleSale($lims_sale_data);
+            } catch (\Throwable $e) {
+            }
+            $lims_sale_data = $lims_sale_data->fresh() ?: $lims_sale_data;
+        }
         $lims_product_sale_data = Product_Sale::where('sale_id', $id)->get();
         $lims_biller_data = Biller::find($lims_sale_data->biller_id);
         $lims_warehouse_data = Warehouse::find($lims_sale_data->warehouse_id);
@@ -3480,7 +3558,7 @@ class SaleController extends Controller
             'external' => $external,
             'checkout_key' => null,
             'return_to' => $request->input('after_payment') === 'payment' ? 'payment' : null,
-        ], now()->addMinutes(30));
+        ], now()->addHours(6));
 
         return redirect()->route('pos.momo.wait', ['id' => $sale->id]);
     }

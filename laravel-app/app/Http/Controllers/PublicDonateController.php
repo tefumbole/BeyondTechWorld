@@ -283,7 +283,7 @@ class PublicDonateController extends Controller
         ]);
     }
 
-    protected function refresh(PublicDonation $donation)
+    public function refresh(PublicDonation $donation)
     {
         if ($donation->status === 'paid' || ! $donation->campay_reference) {
             return;
