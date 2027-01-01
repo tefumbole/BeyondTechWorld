@@ -554,7 +554,7 @@ class AnnouncementManagerController extends Controller
                 'pane' => 'contacts',
                 'q' => $request->get('q'),
                 'page' => $request->get('page'),
-                'group' => $request->get('group'),
+                'contact_group' => $request->get('contact_group', $request->get('group')),
             ]));
         }
         $book = app(\App\Services\ContactNameBook::class);

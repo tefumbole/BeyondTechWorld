@@ -434,7 +434,7 @@ class WhatsAppHubController extends Controller
         $group = null;
         $groupMessages = collect();
         $jid = trim((string) $request->get('group', ''));
-        if ($jid !== '') {
+        if ($jid !== '' && (string) $request->get('pane', '') !== 'contacts') {
             foreach ($groups as $row) {
                 if ((string) $row['jid'] === $jid) {
                     $group = $row;
@@ -579,7 +579,7 @@ class WhatsAppHubController extends Controller
                 (int) $personal->id,
                 (int) $request->get('page', 1),
                 80,
-                (string) $request->get('group', '')
+                (string) $request->get('contact_group', '')
             );
             $contactGroups = app(\App\Services\ContactNameBook::class)->groups((int) $personal->id);
         }
