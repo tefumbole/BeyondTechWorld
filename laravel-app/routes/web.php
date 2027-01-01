@@ -569,6 +569,7 @@ Route::post('/whatsapp-mai/inbox/{id}/reply', 'WhatsApp\WhatsAppHubController@ch
 Route::post('/whatsapp-mai/inbox/group', 'WhatsApp\WhatsAppHubController@chatsGroupReply')->name('whatsapp.mai.inbox.group');
 Route::post('/whatsapp-mai/announcements', 'AnnouncementManagerController@store')->name('whatsapp.mai.announcements.store');
 Route::post('/whatsapp-mai/announcements/{id}/cancel', 'AnnouncementManagerController@cancel')->name('whatsapp.mai.announcements.cancel');
+Route::get('/whatsapp-mai/announcements/contacts/search', 'AnnouncementManagerController@searchContacts')->name('whatsapp.mai.announcements.contacts.search');
 Route::post('/whatsapp-mai/announcements/contacts', 'AnnouncementManagerController@saveContact')->name('whatsapp.mai.announcements.contacts.save');
 Route::post('/whatsapp-mai/announcements/contacts/save-all', 'AnnouncementManagerController@saveContacts')->name('whatsapp.mai.announcements.contacts.save_all');
 Route::post('/whatsapp-mai/announcements/contacts/delete', 'AnnouncementManagerController@deleteContacts')->name('whatsapp.mai.announcements.contacts.delete');
@@ -884,6 +885,7 @@ Route::group(['middleware' => ['auth', 'active', 'intern.compliance']], function
 
     // WhatsApp Announcements Manager (AlphaBridge-style)
     Route::get('/admin/announcements/contacts', 'AnnouncementManagerController@contacts')->name('announcements.contacts');
+    Route::get('/admin/announcements/contacts/search', 'AnnouncementManagerController@searchContacts')->name('announcements.contacts.search');
     Route::post('/admin/announcements/contacts', 'AnnouncementManagerController@saveContact')->name('announcements.contacts.save');
     Route::post('/admin/announcements/contacts/save-all', 'AnnouncementManagerController@saveContacts')->name('announcements.contacts.save_all');
     Route::post('/admin/announcements/contacts/delete', 'AnnouncementManagerController@deleteContacts')->name('announcements.contacts.delete');

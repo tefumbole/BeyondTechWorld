@@ -174,6 +174,11 @@ class ContactRearrangeTest extends TestCase
         $ordered = array_column($book->directory('', 0, 1, 80)['rows'], 'phone');
         $this->assertSame('237670000002', $ordered[0]);
         $this->assertSame('237670000004', $ordered[1]);
+
+        $found = array_column($book->directory('saved on', 0, 1, 80)['rows'], 'phone');
+        $this->assertSame(['237670000002'], $found);
+        $byNumber = array_column($book->directory('000004', 0, 1, 80)['rows'], 'phone');
+        $this->assertSame(['237670000004'], $byNumber);
     }
 
     public function test_send_list_keeps_selected_contacts_for_this_account()

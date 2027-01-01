@@ -23,7 +23,7 @@
             <input type="hidden" name="pane" value="contacts">
             <input type="hidden" name="view" value="group">
             @include('announcement_manager.partials.contact_group_picker', ['pickerName' => 'contact_group', 'pickerGroups' => ($contactGroups ?? []), 'pickerValue' => request('contact_group')])
-            <input type="search" name="q" value="{{ request('q') }}" placeholder="Search name or number">
+            <input type="search" name="q" value="{{ request('q') }}" placeholder="Search name or number" autocomplete="off" data-contact-live-search>
             <button type="submit">Show</button>
         </form>
         @if(request('contact_group'))
@@ -37,7 +37,7 @@
         <form method="GET" action="{{ route($hubRoute) }}">
             <input type="hidden" name="pane" value="contacts">
             <input type="hidden" name="view" value="{{ $contactView }}">
-            <input type="search" name="q" value="{{ request('q') }}" placeholder="Search name or number">
+            <input type="search" name="q" value="{{ request('q') }}" placeholder="Search name or number" autocomplete="off" data-contact-live-search>
             <button type="submit">Show</button>
         </form>
     @endif
@@ -51,9 +51,10 @@
                 <input type="hidden" name="list" value="{{ $contactSendListId }}">
             @endif
             @include('announcement_manager.partials.contact_group_picker', ['pickerName' => 'contact_group', 'pickerGroups' => ($contactGroups ?? []), 'pickerValue' => request('contact_group'), 'pickerAllowAll' => true])
-            <input type="search" name="q" value="{{ request('q') }}" placeholder="Search name or number">
+            <input type="search" name="q" value="{{ request('q') }}" placeholder="Search name or number" autocomplete="off" data-contact-live-search>
             <button type="submit">Show</button>
         </form>
+        <p class="mai-hint" id="mai-contact-count">{{ number_format(isset($contactDirectory['total']) ? $contactDirectory['total'] : count($rows)) }} WhatsApp contacts. Contacts with names are listed first.</p>
         @if($contactSendLists)
             <div class="an-search-select" data-search-select>
                 <button type="button" class="an-search-select-btn" data-search-toggle>Choose a send list</button>
@@ -83,13 +84,14 @@
             @if($contactSendListId)
                 <input type="hidden" name="list" value="{{ $contactSendListId }}">
             @else
-                <input type="text" name="name" maxlength="191" placeholder="Name this send list" required>
+                <input type="text" name="name" maxlength="191" placeholder="Name this send list" required autocomplete="off">
             @endif
             <button type="submit">{{ $contactSendListId ? 'Add selected to send list' : 'Create send list with selected contacts' }}</button>
             @if(request('contact_group'))
                 <button type="submit" name="from_group" value="1">{{ $contactSendListId ? 'Add this WhatsApp group' : 'Create send list from this WhatsApp group' }}</button>
             @endif
             <label><input type="checkbox" id="mai-contact-all"> Select all</label>
+            <div id="mai-contact-rows">
             @forelse($rows as $row)
                 <div class="letter-card" style="margin-top:10px;">
                     <label><input type="checkbox" name="phones[]" value="{{ $row['phone'] }}" class="mai-contact-pick"> {{ $row['name'] }} · +{{ $row['phone'] }}</label>
@@ -97,6 +99,7 @@
             @empty
                 <p class="mai-hint">No WhatsApp contacts in this view.</p>
             @endforelse
+            </div>
         </form>
     @elseif($contactView === 'group' && ! request('contact_group'))
         <p class="mai-hint">Search and choose a WhatsApp group, then edit and save the contacts in that group.</p>
@@ -107,6 +110,7 @@
             <label><input type="checkbox" id="mai-contact-all"> Select all</label>
             <button type="submit">Save all</button>
             <button type="submit" formaction="{{ route('whatsapp.mai.announcements.contacts.delete') }}" onclick="return confirm('Delete the selected contacts from this list?');">Delete selected</button>
+            <div id="mai-contact-rows">
             @forelse($rows as $row)
                 <div class="letter-card" style="margin-top:10px;">
                     <label><input type="checkbox" name="phones[]" value="{{ $row['phone'] }}" class="mai-contact-pick"> +{{ $row['phone'] }}</label>
@@ -116,6 +120,7 @@
             @empty
                 <p class="mai-hint">No WhatsApp contacts in this view.</p>
             @endforelse
+            </div>
         </form>
     @endif
 </div>
@@ -129,4 +134,10 @@
 .an-search-select-options { max-height:240px; overflow:auto; }
 .an-search-select-option { display:block; padding:8px; color:#1f2937; text-decoration:none; border:0; background:#fff; }
 </style>
-@include('announcement_manager.partials.contact_rearrange_script')
+@include('announcement_manager.partials.contact_rearrange_script', [
+    'contactSearchUrl' => route('whatsapp.mai.announcements.contacts.search'),
+    'contactSearchView' => $contactView,
+    'contactSearchGroup' => request('contact_group'),
+    'contactSearchEditable' => $contactView !== 'lists',
+    'contactSearchHub' => true,
+])

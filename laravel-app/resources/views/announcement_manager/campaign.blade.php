@@ -27,6 +27,7 @@
                         <tr><th>Sent</th><td>{{ number_format($progress['sent']) }}</td></tr>
                         <tr><th>Failed</th><td>{{ number_format($progress['failed']) }}</td></tr>
                         <tr><th>Excluded</th><td>{{ number_format($progress['excluded']) }}</td></tr>
+                        <tr><th>Send parts</th><td>Part {{ (int) ($progress['part'] ?? 1) }} of {{ (int) ($progress['parts'] ?? 1) }} · {{ (int) ($progress['part_size'] ?? 50) }} messages per part</td></tr>
                     </tbody>
                 </table>
             </div>
@@ -34,6 +35,9 @@
                 <div class="progress-bar" role="progressbar" style="width:{{ (int) $progress['percent'] }}%;">{{ (int) $progress['percent'] }}%</div>
             </div>
             <p>Estimated completion: {{ $progress['eta'] }}</p>
+            @if(!empty($progress['rest_seconds']))
+                <p class="text-muted">Safety pause: {{ (int) $progress['rest_seconds'] }} seconds before the next part.</p>
+            @endif
             <form method="POST" action="{{ !empty($clientBook) ? route('whatsapp.mai.announcements.campaign.action', $item->id) : route('announcements.campaign.action', $item->id) }}" class="d-flex flex-wrap" style="gap:8px;">
                 @csrf
                 <button class="an-btn-outline" name="action" value="pause">Pause</button>

@@ -41,13 +41,18 @@ class SendWaAnnouncementBatchJob implements ShouldQueue
             $fresh = $announcement->fresh();
             if (\Illuminate\Support\Facades\Schema::hasTable('wa_announcement_deliveries')
                 && \Illuminate\Support\Facades\DB::table('wa_announcement_deliveries')->where('announcement_id', $fresh->id)->exists()) {
-                app(\App\Services\AnnouncementCampaignQueue::class)->drainOne($fresh, 6);
+                $queue = app(\App\Services\AnnouncementCampaignQueue::class);
+                $queue->drainOne($fresh, 6);
                 $left = \Illuminate\Support\Facades\DB::table('wa_announcement_deliveries')
                     ->where('announcement_id', $fresh->id)
                     ->whereIn('status', ['queued', 'retry'])
                     ->count();
                 if ($left > 0 && ! in_array((string) $fresh->fresh()->campaign_status, ['paused', 'cancelled', 'suspended'], true)) {
-                    static::dispatch($this->announcementId)->onConnection('database')->onQueue('whatsapp');
+                    $wait = $queue->restSecondsLeft($fresh->fresh());
+                    $next = static::dispatch($this->announcementId)->onConnection('database')->onQueue('whatsapp');
+                    if ($wait > 0) {
+                        $next->delay(now()->addSeconds($wait));
+                    }
                 }
 
                 return;

@@ -386,7 +386,7 @@ class AnnouncementService
             $people[] = $person;
         }
         $this->markGroupsSent($recipients);
-        if (count($people) > 5 && \Illuminate\Support\Facades\Schema::hasTable('wa_announcement_deliveries')) {
+        if (count($people) > 1 && \Illuminate\Support\Facades\Schema::hasTable('wa_announcement_deliveries')) {
             app(\App\Services\AnnouncementCampaignQueue::class)->enqueue($announcement->fresh(), $people, $announcement->ccRecipients());
             \App\Jobs\SendWaAnnouncementBatchJob::dispatch($announcement->id)
                 ->onConnection('database')

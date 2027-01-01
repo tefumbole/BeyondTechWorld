@@ -327,7 +327,7 @@
                         <button type="button" class="an-pill mt-2" id="an-personalize-btn">Personalize each message</button>
                         <input type="checkbox" name="personalized" id="an-personalized" value="1" class="d-none">
                         <div class="an-info" id="an-personalize-help">Each person is greeted as Dear and their name. Turn this on to add a title in the preview, for example Pastor John or Dr. Bolla.</div>
-                        <div class="an-info">Messages go out one person every 5 seconds so WhatsApp does not block the account.</div>
+                        <div class="an-info">Large sends go out in parts of 50. Each message waits 6 seconds, then the next part starts after a 2-minute safety pause so WhatsApp is less likely to block the number.</div>
                         <button type="button" class="an-btn-outline mt-2" id="an-preview-btn" style="display:none;">Preview messages</button>
                         <div class="mt-3">
                             <div class="an-send-opt active" data-mode="now">✈ Send immediately</div>

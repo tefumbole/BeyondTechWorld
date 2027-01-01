@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Support\CameroonPhone;
 use App\WaAnnouncement;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
@@ -11,7 +12,9 @@ use Illuminate\Support\Facades\Schema;
 class AnnouncementCampaignQueue
 {
     const BATCH = 6;
-    const PACE_SECONDS = 5;
+    const PART = 50;
+    const PACE_SECONDS = 6;
+    const REST_SECONDS = 120;
     const MAX_ATTEMPTS = 3;
 
     public function enqueue(WaAnnouncement $announcement, array $people, array $ccs = [])
@@ -72,8 +75,10 @@ class AnnouncementCampaignQueue
         $announcement->whatsapp_status = 'sending';
         $announcement->campaign_status = 'queued';
         $announcement->is_scheduled = false;
-        $announcement->campaign_note = 'Selected '.$selected.', eligible '.$eligible.', excluded '.$skipped;
+        $parts = max(1, (int) ceil($eligible / self::PART));
+        $announcement->campaign_note = 'Selected '.$selected.', eligible '.$eligible.', excluded '.$skipped.'. Sending in '.$parts.' part'.($parts === 1 ? '' : 's').' of '.self::PART.', with a safety pause between parts.';
         $announcement->save();
+        Cache::forget($this->partKey($announcement->id));
 
         return true;
     }
@@ -115,6 +120,16 @@ class AnnouncementCampaignQueue
         }
         if ($this->restricted()) {
             $this->suspend($announcement, 'WhatsApp restricted delivery on this line.');
+
+            return 0;
+        }
+        if ($this->resting($announcement)) {
+            return 0;
+        }
+        $state = $this->partState($announcement->id);
+        $limit = min($limit, max(0, self::PART - $state['sent_in_part']));
+        if ($limit < 1) {
+            $this->beginRest($announcement);
 
             return 0;
         }
@@ -179,9 +194,25 @@ class AnnouncementCampaignQueue
                 sleep(self::PACE_SECONDS);
             }
         }
+        $this->advancePart($announcement->fresh(), $done);
         $this->refresh($announcement->fresh());
 
         return $done;
+    }
+
+    public function restSecondsLeft(WaAnnouncement $announcement)
+    {
+        $state = $this->partState($announcement->id);
+        $left = $state['rest_until'] - time();
+
+        return $left > 0 ? $left : 0;
+    }
+
+    public function clearRest(WaAnnouncement $announcement)
+    {
+        $state = $this->partState($announcement->id);
+        $state['rest_until'] = 0;
+        Cache::put($this->partKey($announcement->id), $state, 86400);
     }
 
     public function pause($id)
@@ -278,8 +309,15 @@ class AnnouncementCampaignQueue
         $done = $counts['sent'] + $counts['failed'] + $counts['excluded'] + $counts['cancelled'];
         $counts['percent'] = $counts['selected'] > 0 ? (int) floor(($done / $counts['selected']) * 100) : 0;
         $left = $counts['queued'];
-        $counts['eta_seconds'] = $left * self::PACE_SECONDS;
-        $counts['eta'] = $left < 1 ? 'Done' : gmdate($left * self::PACE_SECONDS >= 3600 ? 'H:i:s' : 'i:s', $left * self::PACE_SECONDS);
+        $partsLeft = $left > 0 ? (int) ceil($left / self::PART) : 0;
+        $restsLeft = max(0, $partsLeft - 1);
+        $counts['part_size'] = self::PART;
+        $counts['parts'] = $counts['eligible'] > 0 ? (int) ceil($counts['eligible'] / self::PART) : 0;
+        $counts['part'] = min($counts['parts'], (int) floor($counts['sent'] / self::PART) + ($left > 0 ? 1 : 0));
+        $state = $this->partState($id);
+        $counts['rest_seconds'] = max(0, $state['rest_until'] - time());
+        $counts['eta_seconds'] = ($left * self::PACE_SECONDS) + ($restsLeft * self::REST_SECONDS) + $counts['rest_seconds'];
+        $counts['eta'] = $left < 1 ? 'Done' : gmdate($counts['eta_seconds'] >= 3600 ? 'H:i:s' : 'i:s', $counts['eta_seconds']);
 
         return $counts;
     }
@@ -293,6 +331,61 @@ class AnnouncementCampaignQueue
         return DB::table('wa_announcement_deliveries')->where('announcement_id', $id)->orderBy('id')->get();
     }
 
+    protected function partKey($id)
+    {
+        return 'announcement.campaign.part.'.$id;
+    }
+
+    protected function partState($id)
+    {
+        $state = Cache::get($this->partKey($id), []);
+        if (! is_array($state)) {
+            $state = [];
+        }
+
+        return [
+            'part' => isset($state['part']) ? max(1, (int) $state['part']) : 1,
+            'sent_in_part' => isset($state['sent_in_part']) ? max(0, (int) $state['sent_in_part']) : 0,
+            'rest_until' => isset($state['rest_until']) ? (int) $state['rest_until'] : 0,
+        ];
+    }
+
+    protected function resting(WaAnnouncement $announcement)
+    {
+        return $this->restSecondsLeft($announcement) > 0;
+    }
+
+    protected function beginRest(WaAnnouncement $announcement)
+    {
+        $state = $this->partState($announcement->id);
+        $state['part'] = $state['part'] + 1;
+        $state['sent_in_part'] = 0;
+        $state['rest_until'] = time() + self::REST_SECONDS;
+        Cache::put($this->partKey($announcement->id), $state, 86400);
+    }
+
+    protected function advancePart(WaAnnouncement $announcement, $done)
+    {
+        if ($done < 1) {
+            return;
+        }
+        $state = $this->partState($announcement->id);
+        $state['sent_in_part'] += (int) $done;
+        $left = 0;
+        if (Schema::hasTable('wa_announcement_deliveries')) {
+            $left = DB::table('wa_announcement_deliveries')
+                ->where('announcement_id', $announcement->id)
+                ->whereIn('status', ['queued', 'retry'])
+                ->count();
+        }
+        if ($state['sent_in_part'] >= self::PART && $left > 0) {
+            $state['part'] = $state['part'] + 1;
+            $state['sent_in_part'] = 0;
+            $state['rest_until'] = time() + self::REST_SECONDS;
+        }
+        Cache::put($this->partKey($announcement->id), $state, 86400);
+    }
+
     protected function refresh(WaAnnouncement $announcement)
     {
         $progress = $this->progress($announcement->id);
@@ -301,6 +394,13 @@ class AnnouncementCampaignQueue
             $announcement->status = 'sending';
             $announcement->whatsapp_status = 'sending';
             $announcement->campaign_status = $announcement->campaign_status === 'paused' ? 'paused' : 'sending';
+            $note = 'Part '.$progress['part'].' of '.$progress['parts'].'. Sent '.$progress['sent'].', queued '.$progress['queued'].'.';
+            if ($progress['rest_seconds'] > 0) {
+                $note .= ' Safety pause '.$progress['rest_seconds'].'s before the next part.';
+            } else {
+                $note .= ' '.self::PART.' messages per part, then a pause before the next part.';
+            }
+            $announcement->campaign_note = substr($note, 0, 255);
             $announcement->save();
 
             return;

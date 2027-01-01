@@ -12,7 +12,7 @@
                 @if($editable)<th></th>@endif
             </tr>
         </thead>
-        <tbody>
+        <tbody id="an-contact-rows">
             @forelse($directory['rows'] as $row)
                 <tr>
                     <td><input type="checkbox" name="phones[]" value="{{ $row['phone'] }}" class="an-contact-pick"></td>

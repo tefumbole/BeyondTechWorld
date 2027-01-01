@@ -121,4 +121,42 @@ class AnnouncementCampaignQueueTest extends TestCase
         $this->assertSame(100, $progress['percent']);
         $this->assertSame('completed', $row->fresh()->campaign_status);
     }
+
+    public function test_large_campaign_stops_after_fifty_and_waits_before_the_next_part()
+    {
+        $row = new WaAnnouncement();
+        $row->id = (string) Str::uuid();
+        $row->subject = 'Split campaign';
+        $row->body = 'Simulation';
+        $row->status = 'sending';
+        $row->whatsapp_status = 'sending';
+        $row->send_whatsapp = true;
+        $row->simulate = true;
+        $row->reference = 'SIM/SPLIT';
+        $people = [];
+        for ($i = 1; $i <= 60; $i++) {
+            $people[] = [
+                'kind' => 'contact',
+                'name' => 'Person '.$i,
+                'phone' => '23767001'.str_pad((string) $i, 4, '0', STR_PAD_LEFT),
+            ];
+        }
+        $row->recipients_json = json_encode($people);
+        $row->save();
+
+        $queue = app(AnnouncementCampaignQueue::class);
+        $queue->enqueue($row, $people);
+        $this->assertSame(50, $queue->drainOne($row->fresh(), 80));
+        $progress = $queue->progress($row->id);
+        $this->assertSame(50, $progress['sent']);
+        $this->assertSame(10, $progress['queued']);
+        $this->assertSame(2, $progress['parts']);
+        $this->assertGreaterThan(0, $queue->restSecondsLeft($row->fresh()));
+        $this->assertSame(0, $queue->drainOne($row->fresh(), 80));
+
+        $queue->clearRest($row);
+        $this->assertSame(10, $queue->drainOne($row->fresh(), 80));
+        $this->assertSame(60, $queue->progress($row->id)['sent']);
+        $this->assertSame('completed', $row->fresh()->campaign_status);
+    }
 }

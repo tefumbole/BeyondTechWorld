@@ -36,7 +36,13 @@ class SimulateAnnouncementCampaign extends Command
         $row->recipients_json = json_encode($people);
         $row->save();
         $queue->enqueue($row, $people);
-        $queue->drainOne($row->fresh(), $count);
+        $guard = 0;
+        do {
+            $queue->clearRest($row);
+            $queue->drainOne($row->fresh(), AnnouncementCampaignQueue::PART);
+            $progress = $queue->progress($row->id);
+            $guard++;
+        } while ($progress['queued'] > 0 && $guard < 200);
         $progress = $queue->progress($row->id);
         $this->info('Simulated '.$count.' recipients. Sent '.$progress['sent'].', failed '.$progress['failed'].'.');
 

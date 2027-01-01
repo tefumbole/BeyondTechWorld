@@ -584,7 +584,31 @@ class AnnouncementManagerController extends Controller
             'sendListId' => $listId,
             'sendListMembers' => $listId ? $lists->members($listId, 0) : [],
             'clientBook' => false,
+            'contactSearchUrl' => route('announcements.contacts.search'),
         ]);
+    }
+
+    public function searchContacts(Request $request)
+    {
+        if (! Auth::check()) {
+            abort(403);
+        }
+        $this->authorizeAnnouncements('announcements.view');
+        $sessionId = $this->personalSessionId();
+        $view = $this->contactView($request);
+        $group = in_array($view, ['group', 'lists'], true)
+            ? (string) $request->get('group', $request->get('contact_group', ''))
+            : '';
+        $directory = app(\App\Services\ContactNameBook::class)->directory(
+            $request->get('q', ''),
+            $sessionId ?: 0,
+            1,
+            200,
+            $group,
+            in_array($view, ['named', 'unnamed'], true) ? $view : ''
+        );
+
+        return response()->json($directory);
     }
 
     protected function contactView(Request $request)
