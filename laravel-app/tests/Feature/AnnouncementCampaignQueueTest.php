@@ -159,4 +159,105 @@ class AnnouncementCampaignQueueTest extends TestCase
         $this->assertSame(60, $queue->progress($row->id)['sent']);
         $this->assertSame('completed', $row->fresh()->campaign_status);
     }
+
+    public function test_resume_continues_with_people_still_waiting()
+    {
+        $row = new WaAnnouncement();
+        $row->id = (string) Str::uuid();
+        $row->subject = 'Resume campaign';
+        $row->body = 'Simulation';
+        $row->status = 'sending';
+        $row->whatsapp_status = 'sending';
+        $row->send_whatsapp = true;
+        $row->simulate = true;
+        $row->reference = 'SIM/RESUME';
+        $people = [];
+        for ($i = 1; $i <= 8; $i++) {
+            $people[] = [
+                'kind' => 'contact',
+                'name' => 'Person '.$i,
+                'phone' => '23767002'.str_pad((string) $i, 4, '0', STR_PAD_LEFT),
+            ];
+        }
+        $row->recipients_json = json_encode($people);
+        $row->save();
+
+        $queue = app(AnnouncementCampaignQueue::class);
+        $queue->enqueue($row, $people);
+        $this->assertSame(3, $queue->drainOne($row->fresh(), 3));
+        $queue->pause($row->id);
+        $this->assertSame(0, $queue->drainOne($row->fresh(), 10));
+        $this->assertSame(3, $queue->progress($row->id)['sent']);
+        $this->assertSame(5, $queue->progress($row->id)['queued']);
+
+        $queue->resume($row->id);
+        $this->assertSame(5, $queue->drainOne($row->fresh(), 10));
+        $progress = $queue->progress($row->id);
+        $this->assertSame(8, $progress['sent']);
+        $this->assertSame(0, $progress['queued']);
+        $this->assertSame('completed', $row->fresh()->campaign_status);
+        $this->assertSame(8, \Illuminate\Support\Facades\DB::table('wa_announcement_deliveries')->where('announcement_id', $row->id)->where('status', 'sent')->count());
+    }
+
+    public function test_a_claimed_delivery_is_not_sent_again()
+    {
+        $row = new WaAnnouncement();
+        $row->id = (string) Str::uuid();
+        $row->subject = 'Claim campaign';
+        $row->body = 'Simulation';
+        $row->status = 'sending';
+        $row->whatsapp_status = 'sending';
+        $row->send_whatsapp = true;
+        $row->simulate = true;
+        $row->reference = 'SIM/CLAIM';
+        $people = [
+            ['kind' => 'contact', 'name' => 'One', 'phone' => '237670030001'],
+            ['kind' => 'contact', 'name' => 'Two', 'phone' => '237670030002'],
+        ];
+        $row->recipients_json = json_encode($people);
+        $row->save();
+
+        $queue = app(AnnouncementCampaignQueue::class);
+        $queue->enqueue($row, $people);
+        $first = \Illuminate\Support\Facades\DB::table('wa_announcement_deliveries')
+            ->where('announcement_id', $row->id)
+            ->orderBy('id')
+            ->first();
+        \Illuminate\Support\Facades\DB::table('wa_announcement_deliveries')
+            ->where('id', $first->id)
+            ->update(['status' => 'sending', 'updated_at' => date('Y-m-d H:i:s')]);
+
+        $this->assertSame(1, $queue->drainOne($row->fresh(), 10));
+        $this->assertSame('sending', \Illuminate\Support\Facades\DB::table('wa_announcement_deliveries')->where('id', $first->id)->value('status'));
+        $this->assertSame(1, $queue->progress($row->id)['sent']);
+        $this->assertSame(1, $queue->progress($row->id)['queued']);
+    }
+
+    public function test_a_second_drain_waits_while_the_campaign_is_locked()
+    {
+        $row = new WaAnnouncement();
+        $row->id = (string) Str::uuid();
+        $row->subject = 'Locked campaign';
+        $row->body = 'Simulation';
+        $row->status = 'sending';
+        $row->whatsapp_status = 'sending';
+        $row->send_whatsapp = true;
+        $row->simulate = true;
+        $row->reference = 'SIM/LOCK';
+        $people = [
+            ['kind' => 'contact', 'name' => 'One', 'phone' => '237670040001'],
+        ];
+        $row->recipients_json = json_encode($people);
+        $row->save();
+
+        $queue = app(AnnouncementCampaignQueue::class);
+        $queue->enqueue($row, $people);
+        \Illuminate\Support\Facades\Cache::add('announcement.campaign.drain.'.$row->id, time(), 240);
+        $this->assertTrue($queue->drainLocked($row->id));
+        $this->assertSame(0, $queue->drainOne($row->fresh(), 10));
+        $this->assertSame(0, $queue->progress($row->id)['sent']);
+        \Illuminate\Support\Facades\Cache::forget('announcement.campaign.drain.'.$row->id);
+        $this->assertSame(1, $queue->drainOne($row->fresh(), 10));
+        $this->assertSame(1, $queue->progress($row->id)['sent']);
+    }
 }

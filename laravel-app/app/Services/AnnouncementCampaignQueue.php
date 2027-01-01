@@ -16,6 +16,8 @@ class AnnouncementCampaignQueue
     const PACE_SECONDS = 6;
     const REST_SECONDS = 120;
     const MAX_ATTEMPTS = 3;
+    const DRAIN_LOCK_SECONDS = 240;
+    const STALE_SENDING_SECONDS = 180;
 
     public function enqueue(WaAnnouncement $announcement, array $people, array $ccs = [])
     {
@@ -115,9 +117,32 @@ class AnnouncementCampaignQueue
     public function drainOne(WaAnnouncement $announcement, $limit = null)
     {
         $limit = $limit === null ? self::BATCH : max(1, (int) $limit);
-        if (in_array((string) $announcement->campaign_status, ['paused', 'cancelled', 'suspended'], true)) {
+        $announcement = $announcement->fresh() ?: $announcement;
+        if ($this->stopped($announcement)) {
             return 0;
         }
+        if (! $this->acquireDrainLock($announcement->id)) {
+            return 0;
+        }
+        try {
+            return $this->drainClaimed($announcement, $limit);
+        } finally {
+            $this->releaseDrainLock($announcement->id);
+        }
+    }
+
+    public function drainLocked($id)
+    {
+        return Cache::has($this->drainLockKey($id));
+    }
+
+    protected function drainClaimed(WaAnnouncement $announcement, $limit)
+    {
+        $announcement = $announcement->fresh() ?: $announcement;
+        if ($this->stopped($announcement)) {
+            return 0;
+        }
+        $this->reclaimStaleSending($announcement->id);
         if ($this->restricted()) {
             $this->suspend($announcement, 'WhatsApp restricted delivery on this line.');
 
@@ -134,6 +159,7 @@ class AnnouncementCampaignQueue
             return 0;
         }
         $announcement->campaign_status = 'sending';
+        $announcement->status = 'sending';
         $announcement->save();
         $rows = DB::table('wa_announcement_deliveries')
             ->where('announcement_id', $announcement->id)
@@ -144,8 +170,15 @@ class AnnouncementCampaignQueue
         $notify = app(AnnouncementNotificationService::class);
         $done = 0;
         foreach ($rows as $row) {
+            $announcement = $announcement->fresh() ?: $announcement;
+            if ($this->stopped($announcement)) {
+                break;
+            }
             if ($this->priorityTrafficWaiting()) {
                 break;
+            }
+            if (! $this->claim($row->id)) {
+                continue;
             }
             $person = [
                 'id' => 'wa:'.$row->phone,
@@ -185,8 +218,10 @@ class AnnouncementCampaignQueue
                 ]);
                 if ($this->restricted($error)) {
                     $this->suspend($announcement, $error);
+                    $this->advancePart($announcement->fresh(), $done + 1);
+                    $this->refresh($announcement->fresh());
 
-                    return $done;
+                    return $done + 1;
                 }
             }
             $done++;
@@ -226,9 +261,19 @@ class AnnouncementCampaignQueue
         if (! $row) {
             return null;
         }
+        $this->reclaimStaleSending($id);
         $row->campaign_status = 'queued';
         $row->status = 'sending';
-        $row->campaign_note = null;
+        $left = 0;
+        if (Schema::hasTable('wa_announcement_deliveries')) {
+            $left = DB::table('wa_announcement_deliveries')
+                ->where('announcement_id', $id)
+                ->whereIn('status', ['queued', 'retry', 'sending'])
+                ->count();
+        }
+        $row->campaign_note = $left > 0
+            ? substr('Continuing with '.$left.' still waiting. Already sent messages stay sent.', 0, 255)
+            : $row->campaign_note;
         $row->save();
 
         return $row;
@@ -331,6 +376,52 @@ class AnnouncementCampaignQueue
         return DB::table('wa_announcement_deliveries')->where('announcement_id', $id)->orderBy('id')->get();
     }
 
+    protected function stopped(WaAnnouncement $announcement)
+    {
+        return in_array((string) $announcement->campaign_status, ['paused', 'cancelled', 'suspended'], true);
+    }
+
+    protected function drainLockKey($id)
+    {
+        return 'announcement.campaign.drain.'.$id;
+    }
+
+    protected function acquireDrainLock($id)
+    {
+        return Cache::add($this->drainLockKey($id), time(), self::DRAIN_LOCK_SECONDS);
+    }
+
+    protected function releaseDrainLock($id)
+    {
+        Cache::forget($this->drainLockKey($id));
+    }
+
+    protected function claim($id)
+    {
+        return DB::table('wa_announcement_deliveries')
+            ->where('id', $id)
+            ->whereIn('status', ['queued', 'retry'])
+            ->update([
+                'status' => 'sending',
+                'updated_at' => date('Y-m-d H:i:s'),
+            ]) > 0;
+    }
+
+    protected function reclaimStaleSending($id)
+    {
+        if (! Schema::hasTable('wa_announcement_deliveries')) {
+            return;
+        }
+        DB::table('wa_announcement_deliveries')
+            ->where('announcement_id', $id)
+            ->where('status', 'sending')
+            ->where('updated_at', '<', date('Y-m-d H:i:s', time() - self::STALE_SENDING_SECONDS))
+            ->update([
+                'status' => 'queued',
+                'updated_at' => date('Y-m-d H:i:s'),
+            ]);
+    }
+
     protected function partKey($id)
     {
         return 'announcement.campaign.part.'.$id;
@@ -375,7 +466,7 @@ class AnnouncementCampaignQueue
         if (Schema::hasTable('wa_announcement_deliveries')) {
             $left = DB::table('wa_announcement_deliveries')
                 ->where('announcement_id', $announcement->id)
-                ->whereIn('status', ['queued', 'retry'])
+                ->whereIn('status', ['queued', 'retry', 'sending'])
                 ->count();
         }
         if ($state['sent_in_part'] >= self::PART && $left > 0) {
@@ -388,12 +479,18 @@ class AnnouncementCampaignQueue
 
     protected function refresh(WaAnnouncement $announcement)
     {
+        $announcement = $announcement->fresh() ?: $announcement;
         $progress = $this->progress($announcement->id);
         $announcement->sent_count = $progress['sent'];
+        if ($this->stopped($announcement)) {
+            $announcement->save();
+
+            return;
+        }
         if ($progress['queued'] > 0) {
             $announcement->status = 'sending';
             $announcement->whatsapp_status = 'sending';
-            $announcement->campaign_status = $announcement->campaign_status === 'paused' ? 'paused' : 'sending';
+            $announcement->campaign_status = 'sending';
             $note = 'Part '.$progress['part'].' of '.$progress['parts'].'. Sent '.$progress['sent'].', queued '.$progress['queued'].'.';
             if ($progress['rest_seconds'] > 0) {
                 $note .= ' Safety pause '.$progress['rest_seconds'].'s before the next part.';

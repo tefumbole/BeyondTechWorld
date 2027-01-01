@@ -846,7 +846,9 @@ class AnnouncementManagerController extends Controller
             $queue->pause($row->id);
         } elseif ($action === 'resume') {
             $queue->resume($row->id);
-            \App\Jobs\SendWaAnnouncementBatchJob::dispatch($row->id)->onConnection('database')->onQueue('whatsapp');
+            if (! $queue->drainLocked($row->id)) {
+                \App\Jobs\SendWaAnnouncementBatchJob::dispatch($row->id)->onConnection('database')->onQueue('whatsapp');
+            }
         } elseif ($action === 'cancel') {
             $queue->cancel($row->id);
         } elseif ($action === 'retry') {
