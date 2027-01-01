@@ -154,15 +154,49 @@ class ContactNameBook
         list($tenant, $session) = $this->scope($sessionId);
         if ($session) {
             $row = \App\Mai\MaiSession::find($session);
+            $groups = $row ? app(\App\Services\Mai\PersonalHub::class)->groups($row) : [];
 
-            return $row ? app(\App\Services\Mai\PersonalHub::class)->groups($row) : [];
+            return $this->uniqueListedGroups($groups, $session);
         }
 
         try {
-            return app(\App\Services\WhatsApp\GroupContactExportService::class)->announcementGroups();
+            $groups = app(\App\Services\WhatsApp\GroupContactExportService::class)->announcementGroups();
         } catch (\Throwable $e) {
-            return [];
+            $groups = [];
         }
+
+        return $this->uniqueListedGroups($groups, 0);
+    }
+
+    public function uniqueListedGroups(array $groups, $sessionId = null)
+    {
+        $kept = [];
+        $seenJid = [];
+        $seenCopy = [];
+        foreach ($groups as $group) {
+            if (! is_array($group)) {
+                continue;
+            }
+            $jid = trim((string) (isset($group['jid']) ? $group['jid'] : ''));
+            if ($jid === '' || isset($seenJid[$jid])) {
+                continue;
+            }
+            $seenJid[$jid] = true;
+            $name = strtolower(trim((string) (isset($group['name']) ? $group['name'] : '')));
+            $phones = array_keys($this->groupPhoneMap($jid, $sessionId));
+            sort($phones);
+            $fingerprint = implode(',', $phones);
+            if ($name !== '' && $fingerprint !== '') {
+                $copy = $name.'|'.$fingerprint;
+                if (isset($seenCopy[$copy])) {
+                    continue;
+                }
+                $seenCopy[$copy] = true;
+            }
+            $kept[] = $group;
+        }
+
+        return $kept;
     }
 
     public function saveMany(array $names, $sessionId = null)

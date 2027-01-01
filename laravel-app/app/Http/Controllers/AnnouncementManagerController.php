@@ -222,7 +222,8 @@ class AnnouncementManagerController extends Controller
             $waGroups = app(\App\Services\WhatsApp\GroupContactExportService::class)->announcementGroups();
             app(\App\Services\WhatsApp\GroupContactExportService::class)->scheduleResolve();
         }
-        $waGroups = array_merge(app(\App\Services\ContactSendList::class)->asGroups($sessionId ?: 0), is_array($waGroups) ? $waGroups : []);
+        $waGroups = app(\App\Services\ContactNameBook::class)->uniqueListedGroups(is_array($waGroups) ? $waGroups : [], $sessionId ?: 0);
+        $waGroups = array_merge(app(\App\Services\ContactSendList::class)->asGroups($sessionId ?: 0), $waGroups);
         $clone = null;
         if ($request->filled('clone')) {
             $src = WaAnnouncement::find($request->get('clone'));

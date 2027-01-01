@@ -132,6 +132,29 @@ class ContactRearrangeTest extends TestCase
         $this->assertSame(1, $directory['pages']);
     }
 
+    public function test_repeated_groups_with_the_same_name_and_members_are_listed_once()
+    {
+        $groups = \Mockery::mock(\App\Services\WhatsApp\GroupContactExportService::class);
+        $groups->shouldReceive('notifiableMembers')->with('120363000000000001@g.us')->andReturn([
+            ['phone' => '237670000002', 'name' => 'Saved On WhatsApp'],
+        ]);
+        $groups->shouldReceive('notifiableMembers')->with('120363000000000002@g.us')->andReturn([
+            ['phone' => '237670000002', 'name' => 'Saved On WhatsApp'],
+        ]);
+        $groups->shouldReceive('notifiableMembers')->with('120363000000000003@g.us')->andReturn([
+            ['phone' => '237670000009', 'name' => 'Other'],
+        ]);
+        $this->app->instance(\App\Services\WhatsApp\GroupContactExportService::class, $groups);
+
+        $unique = app(ContactNameBook::class)->uniqueListedGroups([
+            ['jid' => '120363000000000001@g.us', 'name' => 'NBC Boys Brigade'],
+            ['jid' => '120363000000000002@g.us', 'name' => 'NBC Boys Brigade'],
+            ['jid' => '120363000000000003@g.us', 'name' => 'NBC Boys Brigade'],
+        ], 0);
+
+        $this->assertSame(['120363000000000001@g.us', '120363000000000003@g.us'], array_column($unique, 'jid'));
+    }
+
     public function test_named_and_unnamed_views_split_contacts()
     {
         DB::table('whatsapp_contacts')->insert([
