@@ -30,10 +30,10 @@
             if (!box.contains(event.target)) menu.hidden = true;
         });
     });
-    var all = document.getElementById('an-contact-all');
+    var all = document.getElementById('an-contact-all') || document.getElementById('mai-contact-all');
     if (all) {
         all.addEventListener('change', function () {
-            document.querySelectorAll('.an-contact-pick').forEach(function (box) { box.checked = all.checked; });
+            document.querySelectorAll('.an-contact-pick, .mai-contact-pick').forEach(function (box) { box.checked = all.checked; });
         });
     }
     document.querySelectorAll('.an-contact-delete').forEach(function (button) {

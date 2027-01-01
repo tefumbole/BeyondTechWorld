@@ -582,7 +582,7 @@ class WhatsAppHubController extends Controller
             if (! in_array($contactView, ['named', 'group', 'unnamed', 'lists'], true)) {
                 $contactView = 'named';
             }
-            $contactGroup = $contactView === 'group' ? (string) $request->get('contact_group', '') : '';
+            $contactGroup = in_array($contactView, ['group', 'lists'], true) ? (string) $request->get('contact_group', '') : '';
             $contactDirectory = app(\App\Services\ContactNameBook::class)->directory(
                 $request->get('q', ''),
                 (int) $personal->id,

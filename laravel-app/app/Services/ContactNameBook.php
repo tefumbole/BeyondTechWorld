@@ -133,6 +133,12 @@ class ContactNameBook
             }));
         }
         usort($people, function ($a, $b) {
+            $namedA = $this->hasPersonName($a) ? 0 : 1;
+            $namedB = $this->hasPersonName($b) ? 0 : 1;
+            if ($namedA !== $namedB) {
+                return $namedA - $namedB;
+            }
+
             return strcasecmp($a['name'], $b['name']);
         });
         $total = count($people);

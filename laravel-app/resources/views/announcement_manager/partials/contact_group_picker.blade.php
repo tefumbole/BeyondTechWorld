@@ -2,7 +2,8 @@
     $pickerName = $pickerName ?? 'group';
     $pickerGroups = $pickerGroups ?? [];
     $pickerValue = $pickerValue ?? '';
-    $pickerLabel = 'Choose a WhatsApp group';
+    $pickerAllowAll = !empty($pickerAllowAll);
+    $pickerLabel = $pickerAllowAll ? 'All WhatsApp contacts' : 'Choose a WhatsApp group';
     foreach ($pickerGroups as $one) {
         if (($one['jid'] ?? '') === $pickerValue) {
             $pickerLabel = !empty($one['name']) ? $one['name'] : 'WhatsApp group';
@@ -16,6 +17,9 @@
     <div class="an-search-select-menu" data-search-menu hidden>
         <input type="search" class="form-control" data-search-filter placeholder="Search a group" autocomplete="off">
         <div class="an-search-select-options" data-search-options>
+            @if($pickerAllowAll)
+                <button type="button" class="an-search-select-option{{ $pickerValue === '' ? ' is-active' : '' }}" data-jid="" data-name="All WhatsApp contacts">All WhatsApp contacts</button>
+            @endif
             @foreach($pickerGroups as $one)
                 <button type="button" class="an-search-select-option{{ $pickerValue === ($one['jid'] ?? '') ? ' is-active' : '' }}" data-jid="{{ $one['jid'] ?? '' }}" data-name="{{ !empty($one['name']) ? $one['name'] : 'WhatsApp group' }}">{{ !empty($one['name']) ? $one['name'] : 'WhatsApp group' }}</button>
             @endforeach

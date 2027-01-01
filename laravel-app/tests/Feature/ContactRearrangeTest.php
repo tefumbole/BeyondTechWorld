@@ -170,6 +170,10 @@ class ContactRearrangeTest extends TestCase
         $this->assertNotContains('237670000004', $named);
         $this->assertContains('237670000004', $unnamed);
         $this->assertNotContains('237670000002', $unnamed);
+
+        $ordered = array_column($book->directory('', 0, 1, 80)['rows'], 'phone');
+        $this->assertSame('237670000002', $ordered[0]);
+        $this->assertSame('237670000004', $ordered[1]);
     }
 
     public function test_send_list_keeps_selected_contacts_for_this_account()

@@ -43,10 +43,16 @@
     @endif
 
     @if($contactView === 'lists')
-        <form method="POST" action="{{ route('whatsapp.mai.announcements.contacts.lists') }}">
-            @csrf
-            <input type="text" name="name" maxlength="191" placeholder="Send list name" required>
-            <button type="submit">Create send list</button>
+        <p class="mai-hint">Choose a WhatsApp group or all WhatsApp contacts, select the people you want, then create the send list. Contacts with names appear first.</p>
+        <form method="GET" action="{{ route($hubRoute) }}">
+            <input type="hidden" name="pane" value="contacts">
+            <input type="hidden" name="view" value="lists">
+            @if($contactSendListId)
+                <input type="hidden" name="list" value="{{ $contactSendListId }}">
+            @endif
+            @include('announcement_manager.partials.contact_group_picker', ['pickerName' => 'contact_group', 'pickerGroups' => ($contactGroups ?? []), 'pickerValue' => request('contact_group'), 'pickerAllowAll' => true])
+            <input type="search" name="q" value="{{ request('q') }}" placeholder="Search name or number">
+            <button type="submit">Show</button>
         </form>
         @if($contactSendLists)
             <div class="an-search-select" data-search-select>
@@ -73,12 +79,17 @@
         @endif
         <form method="POST" action="{{ $contactSendListId ? route('whatsapp.mai.announcements.contacts.lists.add') : route('whatsapp.mai.announcements.contacts.lists') }}">
             @csrf
+            <input type="hidden" name="group" value="{{ request('contact_group') }}">
             @if($contactSendListId)
                 <input type="hidden" name="list" value="{{ $contactSendListId }}">
             @else
                 <input type="text" name="name" maxlength="191" placeholder="Name this send list" required>
             @endif
             <button type="submit">{{ $contactSendListId ? 'Add selected to send list' : 'Create send list with selected contacts' }}</button>
+            @if(request('contact_group'))
+                <button type="submit" name="from_group" value="1">{{ $contactSendListId ? 'Add this WhatsApp group' : 'Create send list from this WhatsApp group' }}</button>
+            @endif
+            <label><input type="checkbox" id="mai-contact-all"> Select all</label>
             @forelse($rows as $row)
                 <div class="letter-card" style="margin-top:10px;">
                     <label><input type="checkbox" name="phones[]" value="{{ $row['phone'] }}" class="mai-contact-pick"> {{ $row['name'] }} · +{{ $row['phone'] }}</label>

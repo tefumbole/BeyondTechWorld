@@ -563,7 +563,7 @@ class AnnouncementManagerController extends Controller
         }
         $book = app(\App\Services\ContactNameBook::class);
         $view = $this->contactView($request);
-        $group = $view === 'group' ? (string) $request->get('group', '') : '';
+        $group = in_array($view, ['group', 'lists'], true) ? (string) $request->get('group', '') : '';
         $directory = $book->directory(
             $request->get('q', ''),
             0,
@@ -607,6 +607,10 @@ class AnnouncementManagerController extends Controller
         try {
             $id = app(\App\Services\ContactSendList::class)->create($request->input('name'), $sessionId ?: 0);
             $phones = array_values(array_filter((array) $request->input('phones', [])));
+            $groupJid = trim((string) $request->input('group', ''));
+            if ($request->input('from_group') === '1' && $groupJid !== '') {
+                $phones = array_merge($phones, $this->groupPhones($groupJid, $sessionId ?: 0));
+            }
             $added = $phones ? app(\App\Services\ContactSendList::class)->addMembers($id, $phones, $sessionId ?: 0) : 0;
         } catch (\InvalidArgumentException $e) {
             return back()->with('not_permitted', $e->getMessage());
@@ -623,10 +627,14 @@ class AnnouncementManagerController extends Controller
         }
         $this->authorizeAnnouncements('announcements.create');
         $phones = array_values(array_filter((array) $request->input('phones', [])));
+        $sessionId = $this->personalSessionId();
+        $groupJid = trim((string) $request->input('group', ''));
+        if ($request->input('from_group') === '1' && $groupJid !== '') {
+            $phones = array_merge($phones, $this->groupPhones($groupJid, $sessionId ?: 0));
+        }
         if (! $phones) {
             return back()->with('not_permitted', 'Select at least one contact to add to the send list.');
         }
-        $sessionId = $this->personalSessionId();
         try {
             $added = app(\App\Services\ContactSendList::class)->addMembers((int) $request->input('list'), $phones, $sessionId ?: 0);
         } catch (\InvalidArgumentException $e) {
@@ -665,10 +673,30 @@ class AnnouncementManagerController extends Controller
             ->with('message', 'That send list was removed.');
     }
 
+    protected function groupPhones($groupJid, $sessionId)
+    {
+        $directory = app(\App\Services\ContactNameBook::class)->directory('', $sessionId, 1, 80, $groupJid);
+        $phones = [];
+        foreach ($directory['rows'] as $row) {
+            if (! empty($row['phone'])) {
+                $phones[] = $row['phone'];
+            }
+        }
+
+        return $phones;
+    }
+
     protected function contactsReturn(Request $request, array $query)
     {
         if ($this->customerInbox()) {
+            if ($request->filled('group')) {
+                $query['contact_group'] = $request->input('group');
+            }
+
             return route('whatsapp.mai.inbox', array_filter(array_merge(['pane' => 'contacts'], $query)));
+        }
+        if ($request->filled('group')) {
+            $query['group'] = $request->input('group');
         }
 
         return route('announcements.contacts', $query);

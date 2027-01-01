@@ -61,15 +61,7 @@
 
         @if($view === 'lists')
             <div class="an-page-card">
-                <form method="POST" action="{{ route('announcements.contacts.lists') }}" class="mb-3">
-                    @csrf
-                    <label class="an-label">New send list</label>
-                    <div class="d-flex flex-wrap" style="gap:8px;">
-                        <input type="text" name="name" class="form-control" maxlength="191" placeholder="Send list name" required>
-                        <button class="an-btn-primary" type="submit">Create send list</button>
-                    </div>
-                    <p class="text-muted small mt-2 mb-0">After you add contacts, this list appears as a send group on Compose.</p>
-                </form>
+                <p class="text-muted">Choose a WhatsApp group or all WhatsApp contacts, select the people you want, then create the send list. Contacts with names appear first.</p>
                 @if($sendLists)
                     <div class="an-search-select mb-3" data-search-select>
                         @php
@@ -112,22 +104,30 @@
                 @endif
             </div>
             <div class="an-page-card">
-                <form method="GET" class="form-inline mb-3">
+                <form method="GET" class="an-group-filter mb-3">
                     <input type="hidden" name="view" value="lists">
                     @if($sendListId)
                         <input type="hidden" name="list" value="{{ $sendListId }}">
                     @endif
-                    <input type="search" name="q" value="{{ request('q') }}" class="form-control mr-2 mb-2" placeholder="Search name or number">
-                    <button class="an-btn-primary mb-2" type="submit">Show</button>
+                    @include('announcement_manager.partials.contact_group_picker', ['pickerName' => 'group', 'pickerGroups' => $groups, 'pickerValue' => $group, 'pickerAllowAll' => true])
+                    <input type="search" name="q" value="{{ request('q') }}" class="form-control" placeholder="Search name or number">
+                    <button class="an-btn-primary" type="submit">Show</button>
                 </form>
+                <p class="text-muted small">{{ number_format($directory['total']) }} WhatsApp contacts{{ $group !== '' ? ' in this group' : '' }}. Contacts with names are listed first.</p>
                 <form method="POST" action="{{ $sendListId ? route('announcements.contacts.lists.add') : route('announcements.contacts.lists') }}">
                     @csrf
+                    <input type="hidden" name="group" value="{{ $group }}">
                     @if($sendListId)
                         <input type="hidden" name="list" value="{{ $sendListId }}">
                     @else
                         <input type="text" name="name" class="form-control mb-2" maxlength="191" placeholder="Name this send list" required>
                     @endif
-                    <button class="an-btn-primary mb-3" type="submit">{{ $sendListId ? 'Add selected to send list' : 'Create send list with selected contacts' }}</button>
+                    <div class="d-flex flex-wrap mb-3" style="gap:8px;">
+                        <button class="an-btn-primary" type="submit">{{ $sendListId ? 'Add selected to send list' : 'Create send list with selected contacts' }}</button>
+                        @if($group !== '')
+                            <button class="an-btn-outline" type="submit" name="from_group" value="1">{{ $sendListId ? 'Add this WhatsApp group' : 'Create send list from this WhatsApp group' }}</button>
+                        @endif
+                    </div>
                     @include('announcement_manager.partials.contact_pick_table', ['directory' => $directory, 'editable' => false])
                 </form>
                 @include('announcement_manager.partials.contact_pages', ['directory' => $directory])
