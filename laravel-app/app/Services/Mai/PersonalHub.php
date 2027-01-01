@@ -426,6 +426,15 @@ class PersonalHub
 
     public function label($contact, $conversation = null)
     {
+        $phone = preg_replace('/\D/', '', (string) optional($contact)->normalized_phone);
+        $sessionId = $conversation && $conversation->mai_session_id ? (int) $conversation->mai_session_id : 0;
+        try {
+            $locked = app(\App\Services\ContactNameBook::class)->lockedName($phone !== '' ? $phone : optional($contact)->normalized_phone, $sessionId);
+            if ($locked !== '') {
+                return $locked;
+            }
+        } catch (\Throwable $e) {
+        }
         if ($conversation && $conversation->mai_session_id && \Illuminate\Support\Facades\Schema::hasTable('mai_peers')) {
             $name = app(MaiIdentity::class)->display($conversation, $contact);
             $own = trim((string) $conversation->peer_label);
@@ -436,7 +445,6 @@ class PersonalHub
 
             return $name;
         }
-        $phone = preg_replace('/\D/', '', (string) optional($contact)->normalized_phone);
         $own = $conversation ? trim((string) $conversation->peer_label) : '';
         if ($own !== '') {
             return $own;

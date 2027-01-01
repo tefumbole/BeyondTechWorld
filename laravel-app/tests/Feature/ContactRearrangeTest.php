@@ -207,4 +207,66 @@ class ContactRearrangeTest extends TestCase
         $this->assertCount(2, $lists->members($id, 0));
         $this->assertTrue($lists->isSendListJid($groups[0]['jid']));
     }
+
+    public function test_manual_name_wins_for_sibling_phone_forms_and_later_sync()
+    {
+        DB::table('whatsapp_contacts')->insert([
+            ['normalized_phone' => '23777586818', 'wa_name' => 'Rev Njini Edward', 'created_at' => now(), 'updated_at' => now()],
+            ['normalized_phone' => '237677586818', 'wa_name' => 'Rev Njini Edward', 'created_at' => now(), 'updated_at' => now()],
+        ]);
+
+        $book = app(ContactNameBook::class);
+        $book->saveManual('237677586818', 'Rev. Dr. Njini Edward', 0);
+        $book->rememberSynced('23777586818', 'Phone Name', 'WhatsApp Name', 0, 'WhatsApp');
+
+        $this->assertSame('Rev. Dr. Njini Edward', $book->lockedName('23777586818', 0));
+        $this->assertSame('Rev. Dr. Njini Edward', $book->displayName('23777586818', 0));
+        $this->assertSame('Rev. Dr. Njini Edward', DB::table('whatsapp_contacts')->where('normalized_phone', '23777586818')->value('wa_name'));
+        $this->assertSame('Rev. Dr. Njini Edward', DB::table('whatsapp_contacts')->where('normalized_phone', '237677586818')->value('wa_name'));
+        $this->assertContains('237677586818', $book->phonesMatching('Njini Edward', 0));
+
+        $contact = new \App\WhatsApp\WhatsAppContact();
+        $contact->normalized_phone = '23777586818';
+        $contact->wa_name = 'Rev Njini Edward';
+        $this->assertSame('Rev. Dr. Njini Edward', $contact->displayName());
+    }
+
+    public function test_locked_name_is_found_when_tenant_context_is_missing()
+    {
+        $tenant = new class {
+            public function getKey()
+            {
+                return 1;
+            }
+        };
+        app(\App\Services\Cloud\CloudTenantContext::class)->set($tenant);
+        app(ContactNameBook::class)->saveManual('237670000088', 'Pastor John', 0);
+        app(\App\Services\Cloud\CloudTenantContext::class)->clear();
+
+        $this->assertSame('Pastor John', app(ContactNameBook::class)->lockedName('237670000088', 0));
+        $this->assertSame('Pastor John', app(ContactNameBook::class)->displayName('237670000088', 0));
+    }
+
+    public function test_customer_session_lock_does_not_rename_the_business_line()
+    {
+        $book = app(ContactNameBook::class);
+        $book->saveManual('237670000077', 'Customer Name', 5);
+
+        $this->assertSame('Customer Name', $book->lockedName('237670000077', 5));
+        $this->assertSame('', $book->lockedName('237670000077', 0));
+    }
+
+    public function test_manual_name_beats_a_longer_conversation_label()
+    {
+        app(ContactNameBook::class)->saveManual('237670000066', 'Njini', 5);
+        $contact = new \App\WhatsApp\WhatsAppContact();
+        $contact->normalized_phone = '237670000066';
+        $contact->wa_name = 'Rev Njini Edward';
+        $conversation = new \App\WhatsApp\WhatsAppConversation();
+        $conversation->mai_session_id = 5;
+        $conversation->peer_label = 'Rev Njini Edward';
+
+        $this->assertSame('Njini', app(\App\Services\Mai\PersonalHub::class)->label($contact, $conversation));
+        $this->assertSame('Njini', app(\App\Services\Mai\MaiIdentity::class)->display($conversation, $contact));
+    }
 }

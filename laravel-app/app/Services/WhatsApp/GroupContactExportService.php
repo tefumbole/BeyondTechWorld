@@ -2408,6 +2408,14 @@ class GroupContactExportService
         if ($digits === '' || ! $this->isPersonName($name, $digits) || ! Schema::hasTable('whatsapp_contacts')) {
             return false;
         }
+        try {
+            $locked = app(\App\Services\ContactNameBook::class)->lockedName($phone, 0);
+            if ($locked !== '') {
+                $name = $locked;
+                $force = true;
+            }
+        } catch (\Throwable $e) {
+        }
         $map = $this->contactNameMap();
         if (! $force && isset($map[$digits]) && $this->isPersonName($map[$digits], $digits)) {
             return false;

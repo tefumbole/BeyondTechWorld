@@ -223,7 +223,7 @@
 
             <div class="wa-inbox-contact wa-card">
                 <h5>Contact</h5>
-                <div><strong>{{ optional($conversation->contact)->wa_name ?: '—' }}</strong></div>
+                <div><strong>{{ optional($conversation->contact)->displayName() ?: '—' }}</strong></div>
                 <div>{{ optional($conversation->contact)->display_phone }}</div>
                 @if($conversation->contact && $conversation->contact->call_name)
                     <div class="small">You call them {{ $conversation->contact->call_name }}</div>

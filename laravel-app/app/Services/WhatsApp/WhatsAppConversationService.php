@@ -99,9 +99,6 @@ class WhatsAppConversationService
     {
         $service = app(\App\Services\BeyondWasenderService::class);
         $map = $service->addressBookMap($fetch);
-        if (! $map) {
-            return;
-        }
         foreach ($conversations as $row) {
             $contact = $row && isset($row->contact) ? $row->contact : null;
             if (! $contact) {
@@ -119,6 +116,9 @@ class WhatsAppConversationService
                     continue;
                 }
             } catch (\Throwable $e) {
+            }
+            if (! $map) {
+                continue;
             }
             $name = $service->addressBookName($contact->normalized_phone, false);
             if ($name === '' || trim((string) $contact->wa_name) === $name) {

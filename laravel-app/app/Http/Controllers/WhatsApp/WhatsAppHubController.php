@@ -2567,23 +2567,31 @@ class WhatsAppHubController extends Controller
                 ->pluck('phone_digits')
                 ->filter()
                 ->all();
-            $query->where(function ($rows) use ($like, $phones) {
+            $lockedPhones = $this->lockedPhonesMatching($q, (int) $session->id);
+            $query->where(function ($rows) use ($like, $phones, $lockedPhones) {
                 $rows->where('display_phone', 'like', $like)
                     ->orWhere('normalized_phone', 'like', $like);
                 if ($phones) {
                     $rows->orWhereIn('normalized_phone', $phones);
                 }
+                foreach ($lockedPhones as $lockedPhone) {
+                    $rows->orWhere('normalized_phone', 'like', '%'.substr($lockedPhone, -8));
+                }
             });
 
             return $query;
         }
-        $query->where(function ($rows) use ($like) {
+        $lockedPhones = $this->lockedPhonesMatching($q, 0);
+        $query->where(function ($rows) use ($like, $lockedPhones) {
             $rows->where('wa_name', 'like', $like)
                 ->orWhere('display_phone', 'like', $like)
                 ->orWhere('normalized_phone', 'like', $like);
             if (Schema::hasColumn('whatsapp_contacts', 'call_name')) {
                 $rows->orWhere('call_name', 'like', $like)
                     ->orWhere('relationship', 'like', $like);
+            }
+            foreach ($lockedPhones as $lockedPhone) {
+                $rows->orWhere('normalized_phone', 'like', '%'.substr($lockedPhone, -8));
             }
         });
 
@@ -3583,6 +3591,9 @@ class WhatsAppHubController extends Controller
                         $c->where('wa_name', 'like', '%'.$q.'%')
                             ->orWhere('normalized_phone', 'like', '%'.$q.'%')
                             ->orWhere('display_phone', 'like', '%'.$q.'%');
+                        foreach ($this->lockedPhonesMatching($q, $this->personalHub() ? (int) $this->personalHub()->id : 0) as $lockedPhone) {
+                            $c->orWhere('normalized_phone', 'like', '%'.substr($lockedPhone, -8));
+                        }
                     });
             });
         }
@@ -3988,6 +3999,15 @@ class WhatsAppHubController extends Controller
             'when' => $when,
             'stamp' => $unix,
         ];
+    }
+
+    protected function lockedPhonesMatching($term, $sessionId = 0)
+    {
+        try {
+            return app(\App\Services\ContactNameBook::class)->phonesMatching($term, $sessionId);
+        } catch (\Throwable $e) {
+            return [];
+        }
     }
 
     protected function personalHub()

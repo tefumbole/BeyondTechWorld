@@ -81,6 +81,34 @@ class ContactNameBook
         return $row;
     }
 
+    public function phonesMatching($term, $sessionId = null)
+    {
+        $term = strtolower(trim((string) $term));
+        if ($term === '' || ! Schema::hasTable('account_contact_names')) {
+            return [];
+        }
+        list($tenant, $session) = $this->scope($sessionId);
+        $phones = [];
+        $query = DB::table('account_contact_names')->where('mai_session_id', $session)->where('name_locked', 1);
+        if ($tenant) {
+            $query->where(function ($inner) use ($tenant) {
+                $inner->where('cloud_tenant_id', $tenant)->orWhere('cloud_tenant_id', 0);
+            });
+        }
+        foreach ($query->get(['phone', 'manual_name']) as $row) {
+            $name = strtolower(trim((string) $row->manual_name));
+            if ($name === '' || strpos($name, $term) === false) {
+                continue;
+            }
+            $digits = CameroonPhone::digits($row->phone);
+            if ($digits !== '') {
+                $phones[$digits] = $digits;
+            }
+        }
+
+        return array_values($phones);
+    }
+
     public function setExcluded($phone, $excluded, $sessionId = null)
     {
         $digits = CameroonPhone::digits($phone);
@@ -540,22 +568,54 @@ class ContactNameBook
             return null;
         }
         list($tenant, $session) = $this->scope($sessionId);
-
-        return DB::table('account_contact_names')
+        $phones = $this->phoneForms($phone, $digits);
+        $exact = DB::table('account_contact_names')
             ->where('cloud_tenant_id', $tenant)
             ->where('mai_session_id', $session)
-            ->where('phone', $digits)
+            ->whereIn('phone', $phones)
+            ->orderByDesc('name_locked')
+            ->orderByDesc('id')
             ->first();
+        if ($exact) {
+            return $exact;
+        }
+        if ($tenant) {
+            $legacy = DB::table('account_contact_names')
+                ->where('cloud_tenant_id', 0)
+                ->where('mai_session_id', $session)
+                ->whereIn('phone', $phones)
+                ->orderByDesc('name_locked')
+                ->orderByDesc('id')
+                ->first();
+            if ($legacy) {
+                return $legacy;
+            }
+
+            return null;
+        }
+        $matches = DB::table('account_contact_names')
+            ->where('mai_session_id', $session)
+            ->whereIn('phone', $phones)
+            ->orderByDesc('name_locked')
+            ->orderByDesc('id')
+            ->get();
+        if ($matches->count() === 1) {
+            return $matches->first();
+        }
+        $locked = $matches->filter(function ($row) {
+            return ! empty($row->name_locked);
+        })->values();
+        if ($locked->count() === 1) {
+            return $locked->first();
+        }
+
+        return null;
     }
 
     protected function touch($digits, $sessionId = null)
     {
         list($tenant, $session) = $this->scope($sessionId);
-        $row = DB::table('account_contact_names')
-            ->where('cloud_tenant_id', $tenant)
-            ->where('mai_session_id', $session)
-            ->where('phone', $digits)
-            ->first();
+        $row = $this->row($digits, $sessionId);
         if ($row) {
             return \App\AccountContactName::find($row->id);
         }
@@ -571,27 +631,76 @@ class ContactNameBook
     protected function applyLockedName($digits, $name, $sessionId = null)
     {
         list($tenant, $session) = $this->scope($sessionId);
+        $now = date('Y-m-d H:i:s');
+        $contactIds = [];
         if (Schema::hasTable('whatsapp_contacts')) {
-            $query = DB::table('whatsapp_contacts')->where(function ($inner) use ($digits) {
-                $inner->where('normalized_phone', $digits)
-                    ->orWhere('normalized_phone', '+'.$digits)
-                    ->orWhere('normalized_phone', CameroonPhone::local($digits));
-            });
-            if ($tenant && Schema::hasColumn('whatsapp_contacts', 'cloud_tenant_id')) {
-                $query->where('cloud_tenant_id', $tenant);
+            $tail = substr($digits, -8);
+            $query = DB::table('whatsapp_contacts');
+            if ($tail !== '') {
+                $query->where('normalized_phone', 'like', '%'.$tail);
             }
-            $query->update(['wa_name' => $name, 'updated_at' => date('Y-m-d H:i:s')]);
+            if ($tenant && Schema::hasColumn('whatsapp_contacts', 'cloud_tenant_id')) {
+                $query->where(function ($inner) use ($tenant) {
+                    $inner->where('cloud_tenant_id', $tenant)->orWhereNull('cloud_tenant_id')->orWhere('cloud_tenant_id', 0);
+                });
+            }
+            foreach ($query->get(['id', 'normalized_phone']) as $contact) {
+                if (CameroonPhone::digits($contact->normalized_phone) !== $digits) {
+                    continue;
+                }
+                $contactIds[] = (int) $contact->id;
+            }
+            if ($contactIds) {
+                DB::table('whatsapp_contacts')->whereIn('id', $contactIds)->update([
+                    'wa_name' => $name,
+                    'updated_at' => $now,
+                ]);
+            }
         }
         if ($session && Schema::hasTable('mai_peers')) {
+            $forms = $this->phoneForms($digits, $digits);
             DB::table('mai_peers')
                 ->where('mai_session_id', $session)
-                ->where(function ($inner) use ($digits) {
-                    $inner->where('phone_digits', $digits)
-                        ->orWhere('phone_digits', CameroonPhone::local($digits))
+                ->where(function ($inner) use ($forms, $digits) {
+                    $inner->whereIn('phone_digits', $forms)
                         ->orWhere('remote_jid', $digits.'@s.whatsapp.net');
                 })
-                ->update(['saved_name' => $name, 'updated_at' => date('Y-m-d H:i:s')]);
+                ->update(['saved_name' => $name, 'updated_at' => $now]);
         }
+        if ($contactIds && Schema::hasTable('whatsapp_conversations')) {
+            $conversations = DB::table('whatsapp_conversations')->whereIn('contact_id', $contactIds);
+            if (Schema::hasColumn('whatsapp_conversations', 'mai_session_id')) {
+                if ($session) {
+                    $conversations->where('mai_session_id', $session);
+                } else {
+                    $conversations->whereNull('mai_session_id');
+                }
+            }
+            $update = ['updated_at' => $now];
+            if (Schema::hasColumn('whatsapp_conversations', 'peer_label')) {
+                $update['peer_label'] = substr($name, 0, 191);
+            }
+            $conversations->update($update);
+        }
+    }
+
+    protected function phoneForms($phone, $digits = '')
+    {
+        $digits = $digits !== '' ? $digits : CameroonPhone::digits($phone);
+        $raw = preg_replace('/\D+/', '', (string) $phone);
+        $forms = [$digits, $raw, CameroonPhone::local($digits)];
+        if ($digits !== '') {
+            $forms[] = '+'.$digits;
+        }
+        $out = [];
+        foreach ($forms as $form) {
+            $form = trim((string) $form);
+            if ($form !== '') {
+                $out[$form] = $form;
+            }
+        }
+
+        return array_values($out);
     }
 
     protected function cachedCampayName($digits)

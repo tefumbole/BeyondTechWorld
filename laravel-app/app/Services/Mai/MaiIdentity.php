@@ -66,6 +66,10 @@ class MaiIdentity
         $peer = $this->peerFor($conversation, $contact);
         $phone = $peer ? preg_replace('/\D/', '', (string) $peer->phone_digits) : preg_replace('/\D/', '', (string) optional($contact)->normalized_phone);
         try {
+            $locked = app(\App\Services\ContactNameBook::class)->lockedName($phone, (int) $conversation->mai_session_id);
+            if ($locked !== '') {
+                return $locked;
+            }
             $booked = app(\App\Services\ContactNameBook::class)->displayName($phone, (int) $conversation->mai_session_id);
             if ($booked !== '') {
                 return $booked;
@@ -91,6 +95,14 @@ class MaiIdentity
     public function trusted($conversation, $contact = null)
     {
         $peer = $this->peerFor($conversation, $contact);
+        $phone = $peer ? preg_replace('/\D/', '', (string) $peer->phone_digits) : preg_replace('/\D/', '', (string) optional($contact)->normalized_phone);
+        try {
+            $locked = app(\App\Services\ContactNameBook::class)->lockedName($phone, $conversation ? (int) $conversation->mai_session_id : 0);
+            if ($locked !== '') {
+                return $locked;
+            }
+        } catch (\Throwable $e) {
+        }
         if (! $peer) {
             return '';
         }
