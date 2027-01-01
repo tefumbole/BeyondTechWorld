@@ -1,5 +1,6 @@
 @php
     $defaultHeader = old('header', is_array($clone ?? null) ? (isset($clone['header']) ? $clone['header'] : '') : '');
+    $tokenList = !empty($clientBook) ? ['{name}','{phone}','{date}'] : ['{name}','{Parent}','{Student}','{Class}','{email}','{phone}','{address}','{date}','{institution_name}','{reference}'];
 @endphp
 <style>
     .an-topbar { display:flex; justify-content:space-between; align-items:center; gap:16px; background:#0b3f90; color:#fff; border-radius:16px; padding:16px 20px; margin:0 0 16px; }
@@ -45,19 +46,27 @@
     }
 </style>
 <style>
-    .an-compose { color: #1b2742; }
-    .an-compose .an-layout { grid-template-columns: minmax(0, 1.2fr) minmax(320px, .86fr); gap: 18px; align-items: start; }
-    .an-compose .an-page-card { border: 0; border-radius: 22px; padding: 22px; background: #fff; box-shadow: 0 16px 40px rgba(15, 35, 80, .08); }
-    .an-compose .an-field { border: 1px solid #e4eaf5; border-radius: 14px; min-height: 46px; background: #fbfcfe; padding: 10px 14px; }
-    .an-compose textarea.an-field { min-height: 180px; }
-    .an-compose .an-pill { border-radius: 999px; padding: 8px 14px; background: #f3f6fb; font-weight: 700; }
-    .an-compose .an-pill.active { background: #0b3f90; color: #fff; box-shadow: 0 8px 18px rgba(11, 63, 144, .22); }
-    .an-compose .an-btn-primary { width: 100%; justify-content: center; min-height: 48px; border: 0; border-radius: 14px; background: linear-gradient(100deg, #072f6b, #0b3f90); font-weight: 800; }
-    .an-compose .an-btn-outline { border-radius: 12px; background: #fff; }
-    .an-compose .an-send-opt { border-radius: 16px; padding: 12px 14px; }
+    .an-compose { color: #12203a; }
+    .an-compose .an-layout { grid-template-columns: minmax(0, 1.15fr) minmax(380px, .95fr); gap: 22px; align-items: start; }
+    .an-compose .an-page-card { border: 1px solid rgba(15, 35, 80, .06); border-radius: 28px; padding: 26px; background: rgba(255,255,255,.92); box-shadow: 0 24px 60px rgba(15, 35, 80, .08); backdrop-filter: blur(16px); }
+    .an-compose .an-step { display:flex; align-items:center; gap:10px; margin:0 0 16px; }
+    .an-compose .an-step b { width:28px; height:28px; border-radius:999px; display:inline-flex; align-items:center; justify-content:center; background:#0b3f90; color:#fff; font-size:13px; }
+    .an-compose .an-step span { font-size:18px; font-weight:800; color:#0b3f90; }
+    .an-compose .an-field { border: 1px solid #e4eaf5; border-radius: 16px; min-height: 48px; background: #f7f9fd; padding: 11px 14px; }
+    .an-compose textarea.an-field { min-height: 200px; line-height: 1.55; }
+    .an-compose .an-token-row { display:flex; flex-wrap:wrap; gap:6px; margin: 0 0 8px; }
+    .an-compose .an-audience-row { display:flex; flex-wrap:wrap; gap:8px; margin: 0 0 14px; }
+    .an-compose .an-pill { border-radius: 999px; padding: 9px 14px; background: #f3f6fb; font-weight: 700; }
+    .an-compose .an-pill.active { background: #0b3f90; color: #fff; box-shadow: 0 10px 22px rgba(11, 63, 144, .22); }
+    .an-compose .an-btn-primary { width: 100%; justify-content: center; min-height: 52px; border: 0; border-radius: 16px; background: linear-gradient(100deg, #072f6b, #1456b8); font-weight: 800; letter-spacing: .01em; }
+    .an-compose .an-btn-outline { border-radius: 14px; background: #fff; }
+    .an-compose .an-send-opt { border-radius: 16px; padding: 13px 14px; }
     .an-compose .an-send-opt.active { border-color: #0b3f90; background: #f3f7ff; }
-    .an-compose .an-drop { border-radius: 16px; background: #f8fafc; }
-    .an-compose .an-info { border-radius: 14px; }
+    .an-compose .an-drop { border-radius: 18px; background: #f8fafc; padding: 18px; }
+    .an-compose .an-info { border-radius: 16px; }
+    .an-compose #an-rail { position: sticky; top: 16px; display:flex; flex-direction:column; gap:16px; }
+    .an-compose #an-sendto { margin: 0; }
+    .an-compose #an-preview-sample { background: linear-gradient(180deg, #e7f8ef, #f4fbf7); border: 0; border-radius: 22px; box-shadow: inset 0 0 0 1px rgba(16, 185, 129, .18); }
     .an-compose.is-mai .an-directory,
     .an-compose.is-mai #an-add-recipient-btn,
     .an-compose.is-mai #an-add-recipient-panel { display: none !important; }
@@ -116,7 +125,7 @@
             <div class="an-layout">
                 <div class="an-page-card">
                     <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap" style="gap:8px;">
-                        <h5 class="mb-0" style="color:#0b3f90;font-weight:700;">{{ !empty($clientBook) ? 'Letter' : 'Message' }}</h5>
+                        <div class="an-step"><b>1</b><span>{{ !empty($clientBook) ? 'Write the letter' : 'Write the message' }}</span></div>
                         @if(empty($clientBook))
                         <div>
                             <label class="an-label mb-0">Template</label>
@@ -150,20 +159,29 @@
                         @endif
                         <div class="{{ empty($clientBook) ? 'col-md-8' : 'col-12' }} form-group">
                             <label class="an-label">{{ empty($clientBook) ? 'Internal subject' : 'Subject' }}</label>
-                            <input type="text" name="subject" class="an-field" required placeholder="{{ empty($clientBook) ? 'Internal tracking title' : 'Subject' }}" value="{{ old('subject', $clone['subject'] ?? '') }}">
+                            <div class="an-token-row">
+                                @foreach($tokenList as $tok)
+                                    <span class="an-ph" data-token="{{ $tok }}">{{ $tok }}</span>
+                                @endforeach
+                            </div>
+                            <input type="text" name="subject" id="an-subject" class="an-field an-token-field" required placeholder="{{ empty($clientBook) ? 'Internal tracking title' : 'Subject' }}" value="{{ old('subject', $clone['subject'] ?? '') }}">
                         </div>
                     </div>
 
                     <div class="form-group">
                         <label class="an-label">WhatsApp header (optional)</label>
-                        <input type="text" name="header" class="an-field" value="{{ $defaultHeader }}">
+                        <div class="an-token-row">
+                            @foreach($tokenList as $tok)
+                                <span class="an-ph" data-token="{{ $tok }}">{{ $tok }}</span>
+                            @endforeach
+                        </div>
+                        <input type="text" name="header" id="an-header" class="an-field an-token-field" value="{{ $defaultHeader }}">
                     </div>
 
                     <div class="form-group">
                         <label class="an-label">{{ !empty($clientBook) ? 'Letter' : 'Message Body' }}</label>
-                        <div class="mb-2" style="font-size:12px;color:#9ca3af;">
-                            Insert:
-                            @foreach((!empty($clientBook) ? ['{name}','{phone}','{date}'] : ['{name}','{Parent}','{Student}','{Class}','{email}','{phone}','{address}','{date}','{institution_name}','{reference}']) as $tok)
+                        <div class="an-token-row">
+                            @foreach($tokenList as $tok)
                                 <span class="an-ph" data-token="{{ $tok }}">{{ $tok }}</span>
                             @endforeach
                         </div>
@@ -175,17 +193,39 @@
                             The filled letter is attached, so you can send the message as it is. Open Preview to check each student.
                         </div>
                         @endif
-                        <textarea name="body" id="an-body" class="an-field" rows="8" required placeholder="{{ empty($clientBook) ? 'Dear {name},' : 'Write the letter' }}">{{ old('body', $clone['body'] ?? (empty($clientBook) ? "Dear {name},\n\n" : '')) }}</textarea>
+                        <textarea name="body" id="an-body" class="an-field an-token-field" rows="8" required placeholder="{{ empty($clientBook) ? 'Dear {name},' : 'Write the letter' }}">{{ old('body', $clone['body'] ?? (empty($clientBook) ? "Dear {name},\n\n" : '')) }}</textarea>
                     </div>
 
+                    <div class="form-group mt-3">
+                        <label class="an-label">Footer (optional)</label>
+                        <div class="an-token-row">
+                            @foreach($tokenList as $tok)
+                                <span class="an-ph" data-token="{{ $tok }}">{{ $tok }}</span>
+                            @endforeach
+                        </div>
+                        <input type="text" name="footer" id="an-footer" class="an-field an-token-field" value="{{ old('footer', $clone['footer'] ?? '') }}" data-system="{{ \App\Support\WhatsAppMessage::companyName() }}" placeholder="For example Nkwen Praise Team">
+                        <p class="text-muted small mb-0">{{ !empty($clientBook) ? 'If you type a footer, that is the only sign-off.' : 'If you type a footer, that is the only sign-off. Leave it blank to use '.\App\Support\WhatsAppMessage::companyName().'.' }}</p>
+                    </div>
+
+                    <div class="an-drop">
+                        <div class="mb-2">Attachments (max 10MB)</div>
+                        <input type="file" name="attachment" accept=".pdf,image/*,video/*,audio/*" class="an-field">
+                    </div>
+                </div>
+
+                <div id="an-rail">
+                    <div class="an-page-card">
                     <div class="form-group mb-0" id="an-sendto">
+                        <div class="an-step"><b>2</b><span>Choose who receives it</span></div>
                         <div class="d-flex justify-content-between align-items-center flex-wrap mb-2" style="gap:8px;">
                             <label class="an-label mb-0" style="color:#0b3f90;font-weight:700;font-size:15px;">Recipients <span id="an-count">0</span> selected</label>
                         </div>
-                        <div class="mb-3">
+                        <div class="an-audience-row">
                             <button type="button" class="an-pill active an-audience" data-audience="people">People</button>
-                            <button type="button" class="an-pill an-audience" data-audience="group">Group members</button>
+                            <button type="button" class="an-pill an-audience" data-audience="group">Groups</button>
                             <button type="button" class="an-pill an-audience" data-audience="contacts">All contacts</button>
+                            <button type="button" class="an-pill an-audience" data-audience="named">Contacts with names</button>
+                            <button type="button" class="an-pill an-audience" data-audience="campay">Campay Contact</button>
                         </div>
                         <div id="an-group-box" class="mb-3" style="display:none;">
                             <label class="an-label">Groups</label>
@@ -221,7 +261,7 @@
                             <textarea name="exclude_phones" class="an-field" rows="2" placeholder="Numbers to leave out of this campaign, one per line"></textarea>
                         </div>
                         <div id="an-contacts-box" class="mb-3" style="display:none;">
-                            <div class="an-info">A personal WhatsApp message is sent to every contact saved on the connected WhatsApp account. Having a number does not by itself allow a bulk announcement.</div>
+                            <div class="an-info" id="an-contacts-info">A personal WhatsApp message is sent to every contact saved on the connected WhatsApp account. Having a number does not by itself allow a bulk announcement.</div>
                             <label class="an-label mt-3">Exclude numbers</label>
                             <textarea name="exclude_phones" class="an-field" rows="2" placeholder="Numbers to leave out of this campaign, one per line"></textarea>
                         </div>
@@ -302,22 +342,10 @@
                         <div class="an-chiddens"></div>
                         </div>
                     </div>
-
-                    <div class="form-group mt-3">
-                        <label class="an-label">Footer (optional)</label>
-                        <input type="text" name="footer" id="an-footer" class="an-field" value="{{ old('footer', $clone['footer'] ?? '') }}" data-system="{{ \App\Support\WhatsAppMessage::companyName() }}" placeholder="For example Nkwen Praise Team">
-                        <p class="text-muted small mb-0">{{ !empty($clientBook) ? 'If you type a footer, that is the only sign-off.' : 'If you type a footer, that is the only sign-off. Leave it blank to use '.\App\Support\WhatsAppMessage::companyName().'.' }}</p>
                     </div>
 
-                    <div class="an-drop">
-                        <div class="mb-2">Attachments (max 10MB)</div>
-                        <input type="file" name="attachment" accept=".pdf,image/*,video/*,audio/*" class="an-field">
-                    </div>
-                </div>
-
-                <div id="an-rail">
                     <div class="an-page-card">
-                        <h5 style="color:#0b3f90;font-weight:700;">Delivery</h5>
+                        <div class="an-step"><b>3</b><span>Send</span></div>
                         <label class="d-flex align-items-center" style="gap:8px;font-weight:600;">
                             <input type="checkbox" checked disabled> Send via WhatsApp
                         </label>
@@ -328,7 +356,7 @@
                         <input type="checkbox" name="personalized" id="an-personalized" value="1" class="d-none">
                         <div class="an-info" id="an-personalize-help">Each person is greeted as Dear and their name. Turn this on to add a title in the preview, for example Pastor John or Dr. Bolla.</div>
                         <div class="an-info">Large sends go out in parts of 50. Each message waits 6 seconds, then the next part starts after a 2-minute safety pause so WhatsApp is less likely to block the number.</div>
-                        <button type="button" class="an-btn-outline mt-2" id="an-preview-btn" style="display:none;">Preview messages</button>
+                        <button type="button" class="an-btn-outline mt-2" id="an-preview-btn">Preview messages</button>
                         <div class="mt-3">
                             <div class="an-send-opt active" data-mode="now">✈ Send immediately</div>
                             <div class="an-send-opt" data-mode="schedule"><i class="dripicons-clock"></i> Schedule for later</div>
@@ -391,9 +419,6 @@ window.AN_PRESELECT = @json([
     var recipients = (window.AN_PRESELECT.recipients || []).slice();
     var ccs = (window.AN_PRESELECT.cc || []).slice();
     var rRole = window.AN_MAI ? 'all' : 'customers', cRole = 'all';
-    var sendTo = document.getElementById('an-sendto');
-    var rail = document.getElementById('an-rail');
-    if (sendTo && rail) rail.insertBefore(sendTo, rail.firstChild);
     var searchTimers = {};
     var csrf = document.querySelector('meta[name="csrf-token"]')
         ? document.querySelector('meta[name="csrf-token"]').getAttribute('content')
@@ -699,37 +724,40 @@ window.AN_PRESELECT = @json([
     }
 
     (function () {
-        var ta = document.getElementById('an-body');
+        var fields = Array.prototype.slice.call(document.querySelectorAll('.an-token-field'));
+        var active = document.getElementById('an-body') || fields[0];
         var caret = null;
-        function remember() {
-            if (!ta || typeof ta.selectionStart !== 'number') return;
-            caret = { start: ta.selectionStart, end: ta.selectionEnd };
+        function remember(field) {
+            if (!field || typeof field.selectionStart !== 'number') return;
+            active = field;
+            caret = { start: field.selectionStart, end: field.selectionEnd };
         }
-        if (ta) {
-            ['keyup', 'click', 'mouseup', 'select', 'input'].forEach(function (eventName) {
-                ta.addEventListener(eventName, remember);
+        fields.forEach(function (field) {
+            ['focus', 'keyup', 'click', 'mouseup', 'select', 'input'].forEach(function (eventName) {
+                field.addEventListener(eventName, function () { remember(field); });
             });
-        }
+        });
         document.querySelectorAll('.an-ph').forEach(function (ph) {
             ph.addEventListener('mousedown', function (event) {
                 event.preventDefault();
             });
             ph.addEventListener('click', function () {
-                if (!ta) return;
+                var field = active || document.getElementById('an-body');
+                if (!field) return;
                 var token = ph.getAttribute('data-token') || '';
-                var value = ta.value || '';
+                var value = field.value || '';
                 var start = caret ? caret.start : value.length;
                 var end = caret ? caret.end : start;
-                if (document.activeElement === ta && typeof ta.selectionStart === 'number') {
-                    start = ta.selectionStart;
-                    end = ta.selectionEnd;
+                if (document.activeElement === field && typeof field.selectionStart === 'number') {
+                    start = field.selectionStart;
+                    end = field.selectionEnd;
                 }
-                ta.value = value.slice(0, start) + token + value.slice(end);
+                field.value = value.slice(0, start) + token + value.slice(end);
                 var cursor = start + token.length;
                 caret = { start: cursor, end: cursor };
-                ta.focus();
-                if (ta.setSelectionRange) {
-                    ta.setSelectionRange(cursor, cursor);
+                field.focus();
+                if (field.setSelectionRange) {
+                    field.setSelectionRange(cursor, cursor);
                 }
             });
         });
@@ -831,7 +859,7 @@ window.AN_PRESELECT = @json([
             }
             return;
         }
-        if (audience === 'contacts') {
+        if (audience === 'contacts' || audience === 'named' || audience === 'campay') {
             return;
         }
         if (!recipients.length) {
@@ -848,7 +876,16 @@ window.AN_PRESELECT = @json([
             document.getElementById('an-audience').value = audience;
             document.getElementById('an-people-box').style.display = audience === 'people' ? '' : 'none';
             document.getElementById('an-group-box').style.display = audience === 'group' ? '' : 'none';
-            document.getElementById('an-contacts-box').style.display = audience === 'contacts' ? '' : 'none';
+            var bulk = audience === 'contacts' || audience === 'named' || audience === 'campay';
+            document.getElementById('an-contacts-box').style.display = bulk ? '' : 'none';
+            var contactsInfo = document.getElementById('an-contacts-info');
+            if (contactsInfo) {
+                contactsInfo.textContent = audience === 'named'
+                    ? 'A personal WhatsApp message is sent to every WhatsApp contact that already has a name.'
+                    : (audience === 'campay'
+                        ? 'A personal WhatsApp message is sent to every contact whose Campay name is already known.'
+                        : 'A personal WhatsApp message is sent to every contact saved on the connected WhatsApp account. Having a number does not by itself allow a bulk announcement.');
+            }
             if (audience === 'group') {
                 var personalOn = document.getElementById('an-personalized');
                 var broadcastOn = document.getElementById('an-broadcast');
@@ -860,6 +897,10 @@ window.AN_PRESELECT = @json([
             var count = document.getElementById('an-count');
             if (audience === 'contacts') {
                 count.textContent = 'All';
+            } else if (audience === 'named') {
+                count.textContent = 'Named';
+            } else if (audience === 'campay') {
+                count.textContent = 'Campay';
             } else if (audience === 'group') {
                 count.textContent = String(document.querySelectorAll('#an-group-list input:checked').length);
             } else {
@@ -911,7 +952,7 @@ window.AN_PRESELECT = @json([
         var broadcast = !!(broadcastBox && broadcastBox.checked);
         if (personalizeBtn) personalizeBtn.classList.toggle('active', on);
         if (broadcastBtn) broadcastBtn.classList.toggle('active', broadcast && !on);
-        if (previewBtn) previewBtn.style.display = on ? '' : 'none';
+        if (previewBtn) previewBtn.style.display = '';
         var info = document.getElementById('an-group-info');
         if (info) {
             info.textContent = on
@@ -945,20 +986,33 @@ window.AN_PRESELECT = @json([
         if (!name || /^\d{6,}$/.test(name.replace(/[\s+\-()]/g, '')) || (phone && digits === phone)) return '';
         return name;
     }
-    function previewHtml(person) {
-        var header = (document.querySelector('[name=header]').value || '').trim();
-        var footerInput = document.getElementById('an-footer');
-        var footer = footerInput ? footerInput.value.trim() : '';
-        if (!footer && footerInput) footer = (footerInput.getAttribute('data-system') || '').trim();
+    function fillTokens(text, person, html) {
         var name = displayName(person);
         var phone = person && person.phone ? person.phone : '';
         var parent = person && person.parent ? person.parent : name;
         var student = person && person.student ? person.student : '';
         var className = person && person.class ? person.class : '';
-        var body = esc(document.getElementById('an-preview-body').value || '');
-        var shownName = name ? '<strong>'+esc(name)+'</strong>' : '';
-        body = body.replace(/\{name\}/ig, shownName).replace(/\{phone\}/ig, esc(phone)).replace(/\{date\}/ig, new Date().toLocaleDateString());
-        body = body.replace(/\{parent(_name)?\}/ig, esc(parent)).replace(/\{student(_name)?\}/ig, esc(student)).replace(/\{child(_name)?\}/ig, esc(student)).replace(/\{class(_name)?\}/ig, esc(className));
+        var email = person && person.email ? person.email : '';
+        var address = person && person.address ? person.address : '';
+        var headerField = document.querySelector('[name=header]');
+        var institution = headerField ? String(headerField.value || '').trim() : '';
+        institution = institution.replace(/\{name\}/ig, name).replace(/\{phone\}/ig, phone).replace(/\{date\}/ig, new Date().toLocaleDateString());
+        var shownName = html && name ? '<strong>'+esc(name)+'</strong>' : (html ? '' : name);
+        var out = html ? esc(text || '') : String(text || '');
+        var wrap = function (value) { return html ? esc(value) : value; };
+        out = out.replace(/\{name\}/ig, shownName).replace(/\{phone\}/ig, wrap(phone)).replace(/\{date\}/ig, wrap(new Date().toLocaleDateString()));
+        out = out.replace(/\{parent(_name)?\}/ig, wrap(parent)).replace(/\{student(_name)?\}/ig, wrap(student)).replace(/\{child(_name)?\}/ig, wrap(student)).replace(/\{class(_name)?\}/ig, wrap(className));
+        out = out.replace(/\{email\}/ig, wrap(email)).replace(/\{address\}/ig, wrap(address)).replace(/\{institution_name\}/ig, wrap(institution)).replace(/\{reference\}/ig, wrap(''));
+        return out;
+    }
+    function previewHtml(person) {
+        var header = fillTokens((document.querySelector('[name=header]').value || '').trim(), person, false);
+        var footerInput = document.getElementById('an-footer');
+        var footer = footerInput ? footerInput.value.trim() : '';
+        if (!footer && footerInput) footer = (footerInput.getAttribute('data-system') || '').trim();
+        footer = fillTokens(footer, person, false);
+        var name = displayName(person);
+        var body = fillTokens(document.getElementById('an-preview-body').value || '', person, true);
         body = body.replace(/^\s*Dear\b[^\n]*\n*/i, '').trim();
         var html = '';
         if (header) html += '<div style="font-size:17px;font-weight:700;margin-bottom:12px;">📢 '+esc(header)+'</div>';
@@ -1078,13 +1132,13 @@ window.AN_PRESELECT = @json([
                 alert('Add at least one WhatsApp group first.');
                 return;
             }
-            if (audience !== 'group' && !recipients.length) {
+            if (audience !== 'group' && audience !== 'contacts' && audience !== 'named' && audience !== 'campay' && !recipients.length) {
                 alert('Select at least one person first.');
                 return;
             }
             previewBtn.disabled = true;
             previewBtn.textContent = 'Loading names…';
-            fetch(@json(route('announcements.preview')), {
+            fetch(@json(!empty($clientBook) ? route('whatsapp.mai.announcements.preview') : route('announcements.preview')), {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',

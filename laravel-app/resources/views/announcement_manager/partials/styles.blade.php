@@ -80,6 +80,7 @@
     .an-nav a.tone-red:hover { background: #ef4444; border-color: #ef4444; color: #fff !important; }
     .an-nav a.tone-red:hover i { color: #fff !important; }
 
+    .an-nav-sub { margin-top: -0.75rem; }
     .an-subtabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 1rem; }
     .an-subtabs a {
         display: inline-flex; align-items: center; padding: 8px 12px; border-radius: 999px;

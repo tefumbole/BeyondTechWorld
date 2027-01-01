@@ -7,6 +7,9 @@
     foreach ($pickerGroups as $one) {
         if (($one['jid'] ?? '') === $pickerValue) {
             $pickerLabel = !empty($one['name']) ? $one['name'] : 'WhatsApp group';
+            if (isset($one['members']) && $one['members'] !== null) {
+                $pickerLabel .= ' · '.number_format((int) $one['members']);
+            }
             break;
         }
     }
@@ -21,7 +24,13 @@
                 <button type="button" class="an-search-select-option{{ $pickerValue === '' ? ' is-active' : '' }}" data-jid="" data-name="All WhatsApp contacts">All WhatsApp contacts</button>
             @endif
             @foreach($pickerGroups as $one)
-                <button type="button" class="an-search-select-option{{ $pickerValue === ($one['jid'] ?? '') ? ' is-active' : '' }}" data-jid="{{ $one['jid'] ?? '' }}" data-name="{{ !empty($one['name']) ? $one['name'] : 'WhatsApp group' }}">{{ !empty($one['name']) ? $one['name'] : 'WhatsApp group' }}</button>
+                @php
+                    $optionName = !empty($one['name']) ? $one['name'] : 'WhatsApp group';
+                    if (isset($one['members']) && $one['members'] !== null) {
+                        $optionName .= ' · '.number_format((int) $one['members']);
+                    }
+                @endphp
+                <button type="button" class="an-search-select-option{{ $pickerValue === ($one['jid'] ?? '') ? ' is-active' : '' }}" data-jid="{{ $one['jid'] ?? '' }}" data-name="{{ $optionName }}">{{ $optionName }}</button>
             @endforeach
         </div>
     </div>

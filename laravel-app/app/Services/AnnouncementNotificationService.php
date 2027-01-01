@@ -169,6 +169,9 @@ class AnnouncementNotificationService extends Controller
         $header = trim((string) ($announcement->header ?? ''));
 
         $vars = AnnouncementPersonalization::recipientVars($person, $reference, $header !== '' ? $header : $subject);
+        $subject = trim(AnnouncementPersonalization::personalize($subject, $vars));
+        $header = trim(AnnouncementPersonalization::personalize($header, $vars));
+        $vars = AnnouncementPersonalization::recipientVars($person, $reference, $header !== '' ? $header : $subject);
         $body = trim(AnnouncementPersonalization::personalize($announcement->body ?: '', $vars));
         $body = preg_replace('/^\s*Dear\s+[^,\n]*,\s*/iu', '', $body);
         $body = trim(preg_replace('/\*+|_+/', '', (string) $body));

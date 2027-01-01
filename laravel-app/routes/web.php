@@ -568,6 +568,7 @@ Route::post('/whatsapp-mai/inbox/{id}/human', 'WhatsApp\WhatsAppHubController@ta
 Route::post('/whatsapp-mai/inbox/{id}/reply', 'WhatsApp\WhatsAppHubController@chatsReply')->name('whatsapp.mai.inbox.reply');
 Route::post('/whatsapp-mai/inbox/group', 'WhatsApp\WhatsAppHubController@chatsGroupReply')->name('whatsapp.mai.inbox.group');
 Route::post('/whatsapp-mai/announcements', 'AnnouncementManagerController@store')->name('whatsapp.mai.announcements.store');
+Route::post('/whatsapp-mai/announcements/preview', 'AnnouncementManagerController@previewRecipients')->name('whatsapp.mai.announcements.preview');
 Route::post('/whatsapp-mai/announcements/{id}/cancel', 'AnnouncementManagerController@cancel')->name('whatsapp.mai.announcements.cancel');
 Route::get('/whatsapp-mai/announcements/contacts/search', 'AnnouncementManagerController@searchContacts')->name('whatsapp.mai.announcements.contacts.search');
 Route::post('/whatsapp-mai/announcements/contacts', 'AnnouncementManagerController@saveContact')->name('whatsapp.mai.announcements.contacts.save');

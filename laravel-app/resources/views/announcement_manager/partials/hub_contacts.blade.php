@@ -116,11 +116,17 @@
                     <label><input type="checkbox" name="phones[]" value="{{ $row['phone'] }}" class="mai-contact-pick"> +{{ $row['phone'] }}</label>
                     <p class="mai-hint">Campay: {{ $row['campay_name'] ?: '—' }} · Saved: {{ $row['saved_name'] ?: '—' }} · WhatsApp: {{ $row['wa_name'] ?: '—' }}</p>
                     <input type="text" name="names[{{ $row['phone'] }}]" value="{{ $row['name'] }}" maxlength="191">
+                    <button class="an-contact-delete" type="button" data-phone="{{ $row['phone'] }}">Delete</button>
                 </div>
             @empty
                 <p class="mai-hint">No WhatsApp contacts in this view.</p>
             @endforelse
             </div>
+        </form>
+        <form method="POST" action="{{ route('whatsapp.mai.announcements.contacts.delete') }}" id="mai-contact-one-delete">
+            @csrf
+            <input type="hidden" name="group" value="{{ request('contact_group') }}">
+            <input type="hidden" name="phones[]" id="mai-contact-one-phone" value="">
         </form>
     @endif
 </div>

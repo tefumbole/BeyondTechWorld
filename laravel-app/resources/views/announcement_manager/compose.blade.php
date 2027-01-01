@@ -6,19 +6,15 @@
     $mai = \App\Support\MaiHost::is();
 @endphp
 <section class="forms" style="background:#e8eef8; min-height:100vh; padding:18px 0 40px;">
-    <div class="container-fluid an-shell an-compose {{ $mai ? 'is-mai' : '' }}" style="max-width:1180px;">
+    <div class="container-fluid an-shell an-compose {{ $mai ? 'is-mai' : '' }}" style="max-width:1280px;">
         <header class="an-topbar">
             <div>
                 <h1>Compose announcement</h1>
-                <p>{{ $mai ? 'Send from your linked WhatsApp' : 'Send a WhatsApp announcement to customers and staff' }}</p>
+                <p>{{ $mai ? 'Write once, choose the audience, and send from your linked WhatsApp.' : 'Write once, choose the audience, and send a WhatsApp announcement.' }}</p>
             </div>
             <nav>
                 @if($mai)
                     <a href="{{ route('whatsapp.chats') }}">Back to chats</a>
-                @else
-                    @if(Route::has('setting.createSms'))<a href="{{ route('setting.createSms') }}">Create SMS</a>@endif
-                    @if(Route::has('setting.messaging'))<a href="{{ route('setting.messaging') }}">SMS settings</a>@endif
-                    <a href="{{ route('announcements.settings') }}">Settings</a>
                 @endif
             </nav>
         </header>

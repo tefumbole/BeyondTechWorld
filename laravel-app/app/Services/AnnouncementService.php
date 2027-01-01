@@ -296,8 +296,8 @@ class AnnouncementService
                 $recipients = $this->groupRecipients($jids);
             }
             $ccs = [];
-        } elseif ($audience === 'contacts') {
-            $recipients = $this->whatsappContacts();
+        } elseif (in_array($audience, ['contacts', 'named', 'campay'], true)) {
+            $recipients = $this->whatsappContacts($audience === 'contacts' ? '' : $audience);
             $ccs = [];
         } else {
             $recipientIds = array_values(array_unique(array_filter($data['recipient_ids'] ?? [])));
@@ -700,7 +700,12 @@ class AnnouncementService
         return app(\App\Services\Cloud\MaiWhatsAppEngine::class)->groupPeople($phone, $jid);
     }
 
-    protected function whatsappContacts()
+    public function previewAudienceContacts($audience)
+    {
+        return $this->whatsappContacts($audience === 'contacts' ? '' : $audience);
+    }
+
+    protected function whatsappContacts($filter = '')
     {
         if ($this->sessionId) {
             $phone = $this->sessionPhone();
@@ -727,7 +732,7 @@ class AnnouncementService
                 throw new \InvalidArgumentException('No WhatsApp contacts were returned for this phone.');
             }
 
-            return $contacts;
+            return $this->filterAudienceContacts($contacts, $filter);
         }
         $listed = app(BeyondWasenderService::class)->listContacts();
         if (empty($listed['success'])) {
@@ -744,7 +749,48 @@ class AnnouncementService
             $contacts[$i]['name'] = $this->bookedName($contact['phone'], isset($contact['name']) ? $contact['name'] : $contact['phone']);
         }
 
-        return $contacts;
+        return $this->filterAudienceContacts($contacts, $filter);
+    }
+
+    protected function filterAudienceContacts(array $contacts, $filter)
+    {
+        $filter = (string) $filter;
+        if ($filter !== 'named' && $filter !== 'campay') {
+            return $contacts;
+        }
+        $book = app(\App\Services\ContactNameBook::class);
+        $sessionId = $this->sessionId ?: 0;
+        $kept = [];
+        foreach ($contacts as $contact) {
+            if (! is_array($contact) || empty($contact['phone'])) {
+                continue;
+            }
+            $phone = $contact['phone'];
+            if ($filter === 'campay') {
+                $campay = '';
+                try {
+                    $campay = $book->campayName($phone, $sessionId);
+                } catch (\Throwable $e) {
+                    $campay = '';
+                }
+                if ($campay === '') {
+                    continue;
+                }
+                $contact['name'] = $campay;
+                $kept[] = $contact;
+                continue;
+            }
+            $name = \App\Support\AnnouncementPersonalization::usableName(isset($contact['name']) ? $contact['name'] : '', $phone);
+            if ($name === '') {
+                continue;
+            }
+            $kept[] = $contact;
+        }
+        if (! $kept) {
+            throw new \InvalidArgumentException($filter === 'campay' ? 'No Campay contacts were found for this account.' : 'No WhatsApp contacts with names were found for this account.');
+        }
+
+        return $kept;
     }
 
     public function cloneAnnouncement(WaAnnouncement $source)

@@ -155,6 +155,28 @@ class ContactRearrangeTest extends TestCase
         $this->assertSame(['120363000000000001@g.us', '120363000000000003@g.us'], array_column($unique, 'jid'));
     }
 
+    public function test_placeholder_groups_with_the_same_name_keep_the_larger_copy()
+    {
+        $groups = \Mockery::mock(\App\Services\WhatsApp\GroupContactExportService::class);
+        $groups->shouldReceive('notifiableMembers')->with('120363000000000011@g.us')->andReturn([
+            ['phone' => '237670000002', 'name' => 'One'],
+            ['phone' => '237670000003', 'name' => 'Two'],
+            ['phone' => '237670000004', 'name' => 'Three'],
+            ['phone' => '237670000005', 'name' => 'Four'],
+        ]);
+        $groups->shouldReceive('notifiableMembers')->with('120363000000000012@g.us')->andReturn([
+            ['phone' => '237670000006', 'name' => 'Five'],
+        ]);
+        $this->app->instance(\App\Services\WhatsApp\GroupContactExportService::class, $groups);
+
+        $unique = app(ContactNameBook::class)->uniqueListedGroups([
+            ['jid' => '120363000000000011@g.us', 'name' => '.'],
+            ['jid' => '120363000000000012@g.us', 'name' => '.'],
+        ], 0);
+
+        $this->assertSame(['120363000000000011@g.us'], array_column($unique, 'jid'));
+    }
+
     public function test_named_and_unnamed_views_split_contacts()
     {
         DB::table('whatsapp_contacts')->insert([

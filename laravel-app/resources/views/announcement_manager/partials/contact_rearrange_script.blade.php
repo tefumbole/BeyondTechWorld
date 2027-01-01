@@ -31,6 +31,10 @@
                 if (value) value.value = option.getAttribute('data-jid') || '';
                 toggle.textContent = option.getAttribute('data-name') || option.textContent;
                 menu.hidden = true;
+                var form = box.closest('form');
+                if (form && String(form.getAttribute('method') || '').toLowerCase() === 'get') {
+                    form.submit();
+                }
             });
         });
         document.addEventListener('click', function (event) {
@@ -43,12 +47,16 @@
             document.querySelectorAll('.an-contact-pick, .mai-contact-pick').forEach(function (box) { box.checked = all.checked; });
         });
     }
-    document.querySelectorAll('.an-contact-delete').forEach(function (button) {
-        button.addEventListener('click', function () {
-            if (!confirm('Delete this contact from this list?')) return;
-            document.getElementById('an-contact-one-phone').value = button.getAttribute('data-phone');
-            document.getElementById('an-contact-one-delete').submit();
-        });
+    document.addEventListener('click', function (event) {
+        var button = event.target.closest ? event.target.closest('.an-contact-delete') : null;
+        if (!button) return;
+        event.preventDefault();
+        if (!confirm('Delete this contact from this list?')) return;
+        var phone = document.getElementById('an-contact-one-phone') || document.getElementById('mai-contact-one-phone');
+        var form = document.getElementById('an-contact-one-delete') || document.getElementById('mai-contact-one-delete');
+        if (!phone || !form) return;
+        phone.value = button.getAttribute('data-phone') || '';
+        form.submit();
     });
 
     var searchUrl = @json($contactSearchUrl);
@@ -113,6 +121,7 @@
                     + '<label><input type="checkbox" name="phones[]" value="' + row.phone + '" class="mai-contact-pick"' + checked + '> +' + row.phone + '</label>'
                     + '<p class="mai-hint">Campay: ' + (row.campay_name || '—') + ' · Saved: ' + (row.saved_name || '—') + ' · WhatsApp: ' + (row.wa_name || '—') + '</p>'
                     + '<input type="text" name="names[' + esc(row.phone) + ']" value="' + esc(name) + '" maxlength="191">'
+                    + '<button class="an-contact-delete" type="button" data-phone="' + esc(row.phone) + '">Delete</button>'
                     + '</div>';
             }
             return '<div class="letter-card" style="margin-top:10px;">'

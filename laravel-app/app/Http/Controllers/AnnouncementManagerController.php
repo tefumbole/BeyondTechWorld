@@ -294,9 +294,13 @@ class AnnouncementManagerController extends Controller
         }
         $audience = (string) $request->input('audience', 'people');
         try {
-            $people = $audience === 'group'
-                ? $this->announcements->previewGroupPeople((array) $request->input('group_jids', []))
-                : $this->announcements->resolvePeople((array) $request->input('recipient_ids', []));
+            if ($audience === 'group') {
+                $people = $this->announcements->previewGroupPeople((array) $request->input('group_jids', []));
+            } elseif (in_array($audience, ['contacts', 'named', 'campay'], true)) {
+                $people = $this->announcements->previewAudienceContacts($audience);
+            } else {
+                $people = $this->announcements->resolvePeople((array) $request->input('recipient_ids', []));
+            }
             if (! $this->personalSessionId()) {
                 $people = $this->announcements->withSchoolRoster($people);
             }

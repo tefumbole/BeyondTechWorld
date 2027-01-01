@@ -204,9 +204,8 @@ class ContactNameBook
 
     public function uniqueListedGroups(array $groups, $sessionId = null)
     {
-        $kept = [];
+        $rows = [];
         $seenJid = [];
-        $seenCopy = [];
         foreach ($groups as $group) {
             if (! is_array($group)) {
                 continue;
@@ -216,21 +215,69 @@ class ContactNameBook
                 continue;
             }
             $seenJid[$jid] = true;
-            $name = strtolower(trim((string) (isset($group['name']) ? $group['name'] : '')));
             $phones = array_keys($this->groupPhoneMap($jid, $sessionId));
             sort($phones);
-            $fingerprint = implode(',', $phones);
-            if ($name !== '' && $fingerprint !== '') {
-                $copy = $name.'|'.$fingerprint;
+            $rows[] = [
+                'group' => $group,
+                'name' => strtolower(preg_replace('/\s+/', ' ', trim((string) (isset($group['name']) ? $group['name'] : '')))),
+                'phones' => $phones,
+                'fingerprint' => implode(',', $phones),
+            ];
+        }
+        $kept = [];
+        $seenCopy = [];
+        foreach ($rows as $i => $row) {
+            $drop = false;
+            if ($row['name'] !== '' && $row['fingerprint'] !== '') {
+                $copy = $row['name'].'|'.$row['fingerprint'];
                 if (isset($seenCopy[$copy])) {
-                    continue;
+                    $drop = true;
+                } else {
+                    $seenCopy[$copy] = true;
                 }
-                $seenCopy[$copy] = true;
             }
-            $kept[] = $group;
+            if (! $drop && $row['name'] !== '') {
+                foreach ($rows as $j => $other) {
+                    if ($i === $j || $other['name'] !== $row['name']) {
+                        continue;
+                    }
+                    $subset = $row['phones'] && $other['phones'] && count($other['phones']) > count($row['phones']) && ! array_diff($row['phones'], $other['phones']);
+                    $placeholder = $this->placeholderGroupName($row['name']) && count($other['phones']) > count($row['phones']);
+                    $sameSizeLater = $this->placeholderGroupName($row['name']) && count($other['phones']) === count($row['phones']) && $j < $i;
+                    if ($subset || $placeholder || $sameSizeLater) {
+                        $drop = true;
+                        break;
+                    }
+                }
+            }
+            if (! $drop) {
+                $kept[] = $row['group'];
+            }
         }
 
         return $kept;
+    }
+
+    protected function placeholderGroupName($name)
+    {
+        $name = trim((string) $name);
+        if ($name === '') {
+            return true;
+        }
+
+        return preg_replace('/[\s\.\,\;\:\-\_\*\#\/\\\\]+/', '', $name) === '';
+    }
+
+    public function campayName($phone, $sessionId = null)
+    {
+        $digits = CameroonPhone::digits($phone);
+        $row = $this->row($phone, $sessionId);
+        $campay = $row ? $this->usable($row->campay_name, $digits) : '';
+        if ($campay === '') {
+            $campay = $this->cachedCampayName($digits);
+        }
+
+        return $campay;
     }
 
     public function saveMany(array $names, $sessionId = null)

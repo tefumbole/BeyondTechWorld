@@ -59,16 +59,19 @@ class AnnouncementPersonalization
             $person['name'] = '';
         }
         $person['name'] = self::usableName(isset($person['name']) ? $person['name'] : '', isset($person['phone']) ? $person['phone'] : '');
-        $institution = trim((string) ($announcement->header ?: ''));
         $reference = trim((string) ($announcement->reference ?? ''));
-        $vars = self::recipientVars($person, $reference, $institution);
+        $vars = self::recipientVars($person, $reference, '');
+        $plainVars = $vars;
+        $institution = trim(self::personalize($announcement->header ?: '', $plainVars));
+        $vars['institution_name'] = $institution !== '' ? $institution : 'Beyond Enterprise';
+        $plainVars['institution_name'] = $vars['institution_name'];
         if ($person['name'] !== '') {
             $vars['name'] = '*'.$person['name'].'*';
             $vars['Name'] = '*'.$person['name'].'*';
         }
 
         $body = trim(self::personalize($announcement->body ?: '', $vars));
-        $footer = trim(self::personalize($announcement->footer ?: '', $vars));
+        $footer = trim(self::personalize($announcement->footer ?: '', $plainVars));
         $name = trim((string) ($person['name'] ?? ''));
 
         $body = self::stripOpeningDear($body);
@@ -89,7 +92,7 @@ class AnnouncementPersonalization
             }
         }
         $body = self::tidyBody($body);
-        $header = trim(self::personalize($announcement->header ?: '', $vars));
+        $header = trim(self::personalize($announcement->header ?: '', $plainVars));
 
         $msg = '';
         if ($header !== '') {
@@ -238,9 +241,10 @@ class AnnouncementPersonalization
      */
     public static function buildTwilioBody($announcement, array $person, $isCc = false)
     {
-        $settingsInstitution = $announcement->header ?: 'Beyond Enterprise';
         $person['name'] = self::usableName(isset($person['name']) ? $person['name'] : '', isset($person['phone']) ? $person['phone'] : '');
-        $vars = self::recipientVars($person, $announcement->reference ?: '', $settingsInstitution);
+        $vars = self::recipientVars($person, $announcement->reference ?: '', '');
+        $settingsInstitution = trim(self::personalize($announcement->header ?: '', $vars));
+        $vars['institution_name'] = $settingsInstitution !== '' ? $settingsInstitution : 'Beyond Enterprise';
         $body = trim(self::personalize($announcement->body ?: '', $vars));
         $footer = trim(self::personalize($announcement->footer ?: '', $vars));
 

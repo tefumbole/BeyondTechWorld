@@ -121,4 +121,25 @@ class AnnouncementPersonalizationTest extends TestCase
         $this->assertStringContainsString("_Sincerely._\n_School Administration._\n_St. Frederick's College, Bamenda_", $message);
         $this->assertStringNotContainsString('Beyond Enterprise', $message);
     }
+
+    public function test_header_and_footer_placeholders_resolve_to_the_recipient()
+    {
+        $announcement = (object) [
+            'personalized' => false,
+            'header' => 'HAPPY 2027, {name}',
+            'reference' => '',
+            'body' => "This year will bring a stretching of faith.\n\n{name}, I'm grateful.",
+            'footer' => 'MAKE ROOM FOR {name}',
+        ];
+
+        $message = AnnouncementPersonalization::buildMessage($announcement, [
+            'name' => 'Roland Mbote',
+            'phone' => '237675321739',
+        ]);
+
+        $this->assertStringContainsString('HAPPY 2027, Roland Mbote', $message);
+        $this->assertStringContainsString('*Roland Mbote*, I\'m grateful.', $message);
+        $this->assertStringContainsString('_MAKE ROOM FOR Roland Mbote_', $message);
+        $this->assertStringNotContainsString('{name}', $message);
+    }
 }

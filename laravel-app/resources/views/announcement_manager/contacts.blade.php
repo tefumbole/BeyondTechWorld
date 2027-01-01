@@ -19,7 +19,13 @@
 <section class="forms">
     <div class="container-fluid an-shell">
         @if(empty($clientBook))
-            @include('announcement_manager.partials.tabs')
+            @include('announcement_manager.partials.tabs', ['anContactTabs' => $tabs, 'anContactView' => $view])
+        @else
+            <nav class="an-subtabs" aria-label="Contacts Rearrange views">
+                @foreach($tabs as $key => $label)
+                    <a href="{{ route('announcements.contacts', ['view' => $key]) }}" class="{{ $view === $key ? 'is-active' : '' }}">{{ $label }}</a>
+                @endforeach
+            </nav>
         @endif
         <div class="mb-4">
             <h1 class="an-title"><i class="dripicons-user-group"></i> Contacts Rearrange</h1>
@@ -31,11 +37,6 @@
         @if(session('not_permitted'))
             <div class="alert alert-danger">{{ session('not_permitted') }}</div>
         @endif
-        <nav class="an-subtabs" aria-label="Contacts Rearrange views">
-            @foreach($tabs as $key => $label)
-                <a href="{{ route('announcements.contacts', ['view' => $key]) }}" class="{{ $view === $key ? 'is-active' : '' }}">{{ $label }}</a>
-            @endforeach
-        </nav>
         @if($view === 'group')
             <form method="GET" class="an-group-filter mb-3">
                 <input type="hidden" name="view" value="group">
