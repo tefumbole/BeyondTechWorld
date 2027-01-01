@@ -569,6 +569,7 @@ class WhatsAppHubController extends Controller
             ? app(\App\Http\Controllers\AnnouncementManagerController::class)->composeState($request)
             : null;
         $contactDirectory = null;
+        $contactGroups = [];
         $campaignItem = null;
         $campaignProgress = null;
         $campaignReport = [];
@@ -577,8 +578,10 @@ class WhatsAppHubController extends Controller
                 $request->get('q', ''),
                 (int) $personal->id,
                 (int) $request->get('page', 1),
-                80
+                80,
+                (string) $request->get('group', '')
             );
+            $contactGroups = app(\App\Services\ContactNameBook::class)->groups((int) $personal->id);
         }
         if ($personal && $pane === 'campaign' && $request->filled('campaign')) {
             $campaignItem = \App\WaAnnouncement::where('id', $request->get('campaign'))
@@ -625,7 +628,7 @@ class WhatsAppHubController extends Controller
                 'pane', 'calls', 'callLog', 'liveStatuses', 'callChats', 'mediaItems', 'updates', 'openUpdate', 'phoneLink', 'listFilter', 'translatorOn', 'sessionPhone',
                 'translatorLanguages', 'destination', 'staffLanguage', 'defaultReply', 'enterSends', 'personalHub', 'announce', 'historyReady', 'historyProgress', 'syncStatus',
                 'briefs', 'maiAppLink', 'directory', 'hubRoute', 'hubDashboard', 'scheduledPosts',
-                'contactDirectory', 'campaignItem', 'campaignProgress', 'campaignReport'
+                'contactDirectory', 'contactGroups', 'campaignItem', 'campaignProgress', 'campaignReport'
             ))
             ->header('Cache-Control', ($open || $group) ? 'private, no-store' : 'private, max-age=30');
     }

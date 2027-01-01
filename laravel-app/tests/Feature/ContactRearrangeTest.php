@@ -1,0 +1,134 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Services\ContactNameBook;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Tests\TestCase;
+
+class ContactRearrangeTest extends TestCase
+{
+    protected $cachePath;
+    protected $cacheBackup;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Schema::create('account_contact_names', function (Blueprint $table) {
+            $table->bigIncrements('id');
+            $table->unsignedInteger('cloud_tenant_id')->default(0);
+            $table->unsignedInteger('mai_session_id')->default(0);
+            $table->string('phone', 32);
+            $table->string('manual_name', 191)->nullable();
+            $table->boolean('name_locked')->default(false);
+            $table->string('campay_name', 191)->nullable();
+            $table->string('saved_name', 191)->nullable();
+            $table->string('wa_name', 191)->nullable();
+            $table->boolean('excluded')->default(false);
+            $table->boolean('removed')->default(false);
+            $table->string('source', 40)->nullable();
+            $table->timestamps();
+        });
+        Schema::create('whatsapp_contacts', function (Blueprint $table) {
+            $table->bigIncrements('id');
+            $table->string('normalized_phone', 32)->nullable();
+            $table->string('wa_name', 191)->nullable();
+            $table->timestamps();
+        });
+        $this->cachePath = storage_path('app/campay-holder-cache.json');
+        $this->cacheBackup = is_file($this->cachePath) ? file_get_contents($this->cachePath) : null;
+        if (! is_dir(dirname($this->cachePath))) {
+            mkdir(dirname($this->cachePath), 0775, true);
+        }
+        file_put_contents($this->cachePath, json_encode([
+            'hits' => [
+                '237670000099' => ['name' => 'Campay Only'],
+                '237670000001' => ['name' => 'Campay Holder'],
+            ],
+        ]));
+    }
+
+    protected function tearDown(): void
+    {
+        if ($this->cacheBackup === null) {
+            if (is_file($this->cachePath)) {
+                unlink($this->cachePath);
+            }
+        } else {
+            file_put_contents($this->cachePath, $this->cacheBackup);
+        }
+        parent::tearDown();
+    }
+
+    public function test_directory_keeps_whatsapp_contacts_and_uses_whatsapp_name_when_campay_is_missing()
+    {
+        DB::table('whatsapp_contacts')->insert([
+            ['normalized_phone' => '237670000001', 'wa_name' => 'WhatsApp One', 'created_at' => now(), 'updated_at' => now()],
+            ['normalized_phone' => '237670000002', 'wa_name' => 'Saved On WhatsApp', 'created_at' => now(), 'updated_at' => now()],
+        ]);
+
+        $book = app(ContactNameBook::class);
+        $directory = $book->directory('', 0, 1, 80);
+        $phones = array_column($directory['rows'], 'phone');
+
+        $this->assertContains('237670000001', $phones);
+        $this->assertContains('237670000002', $phones);
+        $this->assertNotContains('237670000099', $phones);
+
+        $byPhone = [];
+        foreach ($directory['rows'] as $row) {
+            $byPhone[$row['phone']] = $row;
+        }
+        $this->assertSame('Campay Holder', $byPhone['237670000001']['name']);
+        $this->assertSame('Saved On WhatsApp', $byPhone['237670000002']['name']);
+        $this->assertSame('', $byPhone['237670000002']['campay_name']);
+    }
+
+    public function test_save_all_keeps_only_edited_names_and_delete_hides_selected_contacts()
+    {
+        DB::table('whatsapp_contacts')->insert([
+            ['normalized_phone' => '237670000001', 'wa_name' => 'WhatsApp One', 'created_at' => now(), 'updated_at' => now()],
+            ['normalized_phone' => '237670000002', 'wa_name' => 'Saved On WhatsApp', 'created_at' => now(), 'updated_at' => now()],
+            ['normalized_phone' => '237670000003', 'wa_name' => 'Keep Me', 'created_at' => now(), 'updated_at' => now()],
+        ]);
+
+        $book = app(ContactNameBook::class);
+        $saved = $book->saveMany([
+            '237670000001' => 'Campay Holder',
+            '237670000002' => 'Edited Two',
+            '237670000003' => 'Keep Me',
+        ], 0);
+
+        $this->assertSame(1, $saved);
+        $this->assertSame('Edited Two', $book->displayName('237670000002', 0));
+        $this->assertSame('Campay Holder', $book->displayName('237670000001', 0));
+        $this->assertSame('', $book->lockedName('237670000001', 0));
+
+        $this->assertSame(2, $book->removeMany(['237670000002', '237670000003'], 0));
+        $phones = array_column($book->directory('', 0, 1, 80)['rows'], 'phone');
+        $this->assertContains('237670000001', $phones);
+        $this->assertNotContains('237670000002', $phones);
+        $this->assertNotContains('237670000003', $phones);
+    }
+
+    public function test_group_view_lists_only_that_whatsapp_group()
+    {
+        DB::table('whatsapp_contacts')->insert([
+            ['normalized_phone' => '237670000001', 'wa_name' => 'WhatsApp One', 'created_at' => now(), 'updated_at' => now()],
+            ['normalized_phone' => '237670000002', 'wa_name' => 'Saved On WhatsApp', 'created_at' => now(), 'updated_at' => now()],
+        ]);
+        $groups = \Mockery::mock(\App\Services\WhatsApp\GroupContactExportService::class);
+        $groups->shouldReceive('notifiableMembers')->with('120363000000000000@g.us')->andReturn([
+            ['phone' => '237670000002', 'name' => 'Saved On WhatsApp'],
+        ]);
+        $this->app->instance(\App\Services\WhatsApp\GroupContactExportService::class, $groups);
+
+        $directory = app(ContactNameBook::class)->directory('', 0, 1, 80, '120363000000000000@g.us');
+        $phones = array_column($directory['rows'], 'phone');
+
+        $this->assertSame(['237670000002'], $phones);
+        $this->assertSame(1, $directory['pages']);
+    }
+}

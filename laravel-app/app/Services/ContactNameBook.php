@@ -115,9 +115,9 @@ class ContactNameBook
         return $out;
     }
 
-    public function directory($search = '', $sessionId = null, $page = 1, $perPage = 80)
+    public function directory($search = '', $sessionId = null, $page = 1, $perPage = 80, $groupJid = '')
     {
-        $people = $this->collect($sessionId);
+        $people = $this->collect($sessionId, $groupJid);
         $term = strtolower(trim((string) $search));
         if ($term !== '') {
             $people = array_values(array_filter($people, function ($row) use ($term) {
@@ -129,15 +129,136 @@ class ContactNameBook
         });
         $total = count($people);
         $page = max(1, (int) $page);
-        $perPage = max(20, min(200, (int) $perPage));
+        $groupJid = trim((string) $groupJid);
+        $perPage = $groupJid !== '' ? max(20, min(1024, max((int) $perPage, $total))) : max(20, min(200, (int) $perPage));
         $slice = array_slice($people, ($page - 1) * $perPage, $perPage);
 
         return [
             'rows' => $slice,
             'total' => $total,
             'page' => $page,
-            'pages' => max(1, (int) ceil($total / $perPage)),
+            'pages' => max(1, (int) ceil($total / max(1, $perPage))),
         ];
+    }
+
+    public function groups($sessionId = null)
+    {
+        list($tenant, $session) = $this->scope($sessionId);
+        if ($session) {
+            $row = \App\Mai\MaiSession::find($session);
+
+            return $row ? app(\App\Services\Mai\PersonalHub::class)->groups($row) : [];
+        }
+
+        try {
+            return app(\App\Services\WhatsApp\GroupContactExportService::class)->announcementGroups();
+        } catch (\Throwable $e) {
+            return [];
+        }
+    }
+
+    public function saveMany(array $names, $sessionId = null)
+    {
+        $saved = 0;
+        foreach ($names as $phone => $name) {
+            $name = trim((string) $name);
+            if ($name === '') {
+                continue;
+            }
+            $current = $this->displayName($phone, $sessionId);
+            if ($current !== '' && strcasecmp($current, $name) === 0) {
+                continue;
+            }
+            try {
+                $this->saveManual($phone, $name, $sessionId);
+                $saved++;
+            } catch (\InvalidArgumentException $e) {
+            }
+        }
+
+        return $saved;
+    }
+
+    public function removeMany(array $phones, $sessionId = null, $groupJid = '')
+    {
+        $removed = 0;
+        $groupJid = trim((string) $groupJid);
+        list($tenant, $session) = $this->scope($sessionId);
+        foreach ($phones as $phone) {
+            $digits = CameroonPhone::digits($phone);
+            if ($digits === '') {
+                continue;
+            }
+            $row = $this->touch($digits, $sessionId);
+            if (Schema::hasColumn('account_contact_names', 'removed')) {
+                $row->removed = 1;
+                $row->save();
+            }
+            $removed++;
+        }
+        if ($groupJid !== '' && $phones && (int) $session === 0) {
+            try {
+                app(\App\Services\WhatsApp\GroupContactExportService::class)->deleteMembers($groupJid, $phones);
+            } catch (\Throwable $e) {
+            }
+        }
+
+        return $removed;
+    }
+
+    public function resolveGroup($groupJid, $sessionId = null)
+    {
+        $groupJid = trim((string) $groupJid);
+        if (substr($groupJid, -5) !== '@g.us') {
+            throw new \InvalidArgumentException('Choose a WhatsApp group.');
+        }
+        $members = $this->groupMembers($groupJid, $sessionId);
+        $holder = app(\App\Services\MobileMoneyHolderService::class);
+        $cached = 0;
+        $resolved = 0;
+        $fresh = 0;
+        foreach ($members as $member) {
+            $phone = CameroonPhone::digits(isset($member['phone']) ? $member['phone'] : '');
+            if ($phone === '') {
+                continue;
+            }
+            $existing = $this->cachedCampayName($phone);
+            if ($existing !== '') {
+                $this->rememberCampay($phone, $existing, $sessionId);
+                $cached++;
+                continue;
+            }
+            if ($fresh >= 40) {
+                continue;
+            }
+            $hit = $holder->lookup($phone, false, true);
+            $fresh++;
+            $name = is_array($hit) && ! empty($hit['name']) ? trim((string) $hit['name']) : '';
+            if ($name === '' || (isset($hit['source']) && $hit['source'] === 'local')) {
+                continue;
+            }
+            $this->rememberCampay($phone, $name, $sessionId);
+            $resolved++;
+        }
+
+        return [
+            'members' => count($members),
+            'cached' => $cached,
+            'resolved' => $resolved,
+            'lookups' => $fresh,
+        ];
+    }
+
+    public function rememberCampay($phone, $name, $sessionId = null)
+    {
+        $digits = CameroonPhone::digits($phone);
+        $name = trim((string) $name);
+        if ($digits === '' || $name === '' || ! Schema::hasTable('account_contact_names')) {
+            return;
+        }
+        $row = $this->touch($digits, $sessionId);
+        $row->campay_name = substr($name, 0, 191);
+        $row->save();
     }
 
     public function rememberSynced($phone, $saved, $wa, $sessionId = null, $source = '')
@@ -173,9 +294,11 @@ class ContactNameBook
         return $this->usable($row->manual_name, CameroonPhone::digits($phone));
     }
 
-    protected function collect($sessionId = null)
+    protected function collect($sessionId = null, $groupJid = '')
     {
         list($tenant, $session) = $this->scope($sessionId);
+        $groupJid = trim((string) $groupJid);
+        $groupPhones = $groupJid !== '' ? $this->groupPhoneMap($groupJid, $sessionId) : null;
         $byPhone = [];
         $add = function ($phone, $saved, $wa, $source) use (&$byPhone, $session) {
             $digits = CameroonPhone::digits($phone);
@@ -191,6 +314,7 @@ class ContactNameBook
                     'manual_name' => '',
                     'locked' => false,
                     'excluded' => false,
+                    'removed' => false,
                     'source' => $source,
                     'name' => '',
                 ];
@@ -246,10 +370,14 @@ class ContactNameBook
             }
         }
         foreach ($this->campayHits() as $phone => $name) {
-            $add($phone, '', '', 'Campay');
             $digits = CameroonPhone::digits($phone);
             if (isset($byPhone[$digits])) {
                 $byPhone[$digits]['campay_name'] = $name;
+            }
+        }
+        if (is_array($groupPhones)) {
+            foreach ($groupPhones as $digits => $member) {
+                $add($digits, isset($member['saved']) ? $member['saved'] : '', isset($member['wa']) ? $member['wa'] : '', 'Group');
             }
         }
         if (Schema::hasTable('account_contact_names')) {
@@ -265,9 +393,18 @@ class ContactNameBook
                 $byPhone[$digits]['manual_name'] = (string) $row->manual_name;
                 $byPhone[$digits]['locked'] = ! empty($row->name_locked);
                 $byPhone[$digits]['excluded'] = ! empty($row->excluded);
+                $byPhone[$digits]['removed'] = ! empty($row->removed);
             }
         }
         foreach ($byPhone as $digits => $row) {
+            if (! empty($row['removed'])) {
+                unset($byPhone[$digits]);
+                continue;
+            }
+            if (is_array($groupPhones) && ! isset($groupPhones[$digits])) {
+                unset($byPhone[$digits]);
+                continue;
+            }
             if ($row['campay_name'] === '') {
                 $row['campay_name'] = $this->cachedCampayName($digits);
             }
@@ -276,6 +413,50 @@ class ContactNameBook
         }
 
         return array_values($byPhone);
+    }
+
+    protected function groupMembers($groupJid, $sessionId = null)
+    {
+        list($tenant, $session) = $this->scope($sessionId);
+        if ($session) {
+            $row = \App\Mai\MaiSession::find($session);
+            $phone = $row ? ($row->phone_number ?: $row->expected_phone) : '';
+            if ($phone === '') {
+                return [];
+            }
+
+            return app(\App\Services\Cloud\MaiWhatsAppEngine::class)->groupPeople($phone, $groupJid);
+        }
+        $groups = app(\App\Services\WhatsApp\GroupContactExportService::class);
+        $members = $groups->notifiableMembers($groupJid);
+        if ($members) {
+            return $members;
+        }
+        $rows = $groups->rowsForGroup($groupJid);
+        if (is_array($rows) && isset($rows['rows']) && is_array($rows['rows'])) {
+            return $rows['rows'];
+        }
+
+        return is_array($rows) ? $rows : [];
+    }
+
+    protected function groupPhoneMap($groupJid, $sessionId = null)
+    {
+        $map = [];
+        foreach ($this->groupMembers($groupJid, $sessionId) as $member) {
+            if (! is_array($member)) {
+                continue;
+            }
+            $digits = CameroonPhone::digits(isset($member['phone']) ? $member['phone'] : '');
+            if ($digits === '') {
+                continue;
+            }
+            $saved = isset($member['saved_name']) ? $member['saved_name'] : '';
+            $wa = isset($member['name']) ? $member['name'] : (isset($member['wa_name']) ? $member['wa_name'] : '');
+            $map[$digits] = ['saved' => $saved, 'wa' => $wa];
+        }
+
+        return $map;
     }
 
     protected function pickName(array $row, $digits)

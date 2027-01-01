@@ -46,6 +46,7 @@ class AnnouncementCampaignQueueTest extends TestCase
             $table->string('saved_name', 191)->nullable();
             $table->string('wa_name', 191)->nullable();
             $table->boolean('excluded')->default(false);
+            $table->boolean('removed')->default(false);
             $table->string('source', 40)->nullable();
             $table->timestamps();
         });

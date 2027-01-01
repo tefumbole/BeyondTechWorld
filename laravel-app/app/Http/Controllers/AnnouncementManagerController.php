@@ -554,19 +554,75 @@ class AnnouncementManagerController extends Controller
                 'pane' => 'contacts',
                 'q' => $request->get('q'),
                 'page' => $request->get('page'),
+                'group' => $request->get('group'),
             ]));
         }
-        $directory = app(\App\Services\ContactNameBook::class)->directory(
+        $book = app(\App\Services\ContactNameBook::class);
+        $group = (string) $request->get('group', '');
+        $directory = $book->directory(
             $request->get('q', ''),
             0,
             (int) $request->get('page', 1),
-            80
+            80,
+            $group
         );
 
         return view('announcement_manager.contacts', [
             'directory' => $directory,
+            'groups' => $book->groups(0),
+            'group' => $group,
             'clientBook' => false,
         ]);
+    }
+
+    public function saveContacts(Request $request)
+    {
+        if (! Auth::check()) {
+            abort(403);
+        }
+        $this->authorizeAnnouncements('announcements.create');
+        $sessionId = $this->personalSessionId();
+        $saved = app(\App\Services\ContactNameBook::class)->saveMany((array) $request->input('names', []), $sessionId ?: 0);
+
+        return back()->with('message', $saved.' name'.($saved === 1 ? '' : 's').' saved for this account.');
+    }
+
+    public function deleteContacts(Request $request)
+    {
+        if (! Auth::check()) {
+            abort(403);
+        }
+        $this->authorizeAnnouncements('announcements.create');
+        $phones = array_values(array_filter((array) $request->input('phones', [])));
+        if (! $phones) {
+            return back()->with('not_permitted', 'Select at least one contact to delete.');
+        }
+        $sessionId = $this->personalSessionId();
+        $removed = app(\App\Services\ContactNameBook::class)->removeMany($phones, $sessionId ?: 0, (string) $request->input('group', ''));
+
+        return back()->with('message', $removed.' contact'.($removed === 1 ? '' : 's').' removed from this list.');
+    }
+
+    public function resolveContacts(Request $request)
+    {
+        if (! Auth::check()) {
+            abort(403);
+        }
+        $this->authorizeAnnouncements('announcements.create');
+        @set_time_limit(180);
+        $sessionId = $this->personalSessionId();
+        try {
+            $result = app(\App\Services\ContactNameBook::class)->resolveGroup((string) $request->input('group', ''), $sessionId ?: 0);
+        } catch (\InvalidArgumentException $e) {
+            return back()->with('not_permitted', $e->getMessage());
+        }
+
+        $message = 'Campay checked '.$result['members'].' WhatsApp contacts in this group. '.$result['cached'].' already had a Campay name. '.$result['resolved'].' new names were resolved.';
+        if (! empty($result['lookups']) && (int) $result['lookups'] >= 40) {
+            $message .= ' Run Resolve again for any numbers still without a Campay name.';
+        }
+
+        return back()->with('message', $message);
     }
 
     public function saveContact(Request $request)

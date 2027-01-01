@@ -570,6 +570,9 @@ Route::post('/whatsapp-mai/inbox/group', 'WhatsApp\WhatsAppHubController@chatsGr
 Route::post('/whatsapp-mai/announcements', 'AnnouncementManagerController@store')->name('whatsapp.mai.announcements.store');
 Route::post('/whatsapp-mai/announcements/{id}/cancel', 'AnnouncementManagerController@cancel')->name('whatsapp.mai.announcements.cancel');
 Route::post('/whatsapp-mai/announcements/contacts', 'AnnouncementManagerController@saveContact')->name('whatsapp.mai.announcements.contacts.save');
+Route::post('/whatsapp-mai/announcements/contacts/save-all', 'AnnouncementManagerController@saveContacts')->name('whatsapp.mai.announcements.contacts.save_all');
+Route::post('/whatsapp-mai/announcements/contacts/delete', 'AnnouncementManagerController@deleteContacts')->name('whatsapp.mai.announcements.contacts.delete');
+Route::post('/whatsapp-mai/announcements/contacts/resolve', 'AnnouncementManagerController@resolveContacts')->name('whatsapp.mai.announcements.contacts.resolve');
 Route::post('/whatsapp-mai/announcements/contacts/exclude', 'AnnouncementManagerController@excludeContact')->name('whatsapp.mai.announcements.contacts.exclude');
 Route::post('/whatsapp-mai/announcements/campaign/{id}', 'AnnouncementManagerController@campaignAction')->name('whatsapp.mai.announcements.campaign.action');
 Route::get('/whatsapp-mai/dashboard', 'MaiWhatsAppController@account')->name('whatsapp.mai.account');
@@ -878,6 +881,9 @@ Route::group(['middleware' => ['auth', 'active', 'intern.compliance']], function
     // WhatsApp Announcements Manager (AlphaBridge-style)
     Route::get('/admin/announcements/contacts', 'AnnouncementManagerController@contacts')->name('announcements.contacts');
     Route::post('/admin/announcements/contacts', 'AnnouncementManagerController@saveContact')->name('announcements.contacts.save');
+    Route::post('/admin/announcements/contacts/save-all', 'AnnouncementManagerController@saveContacts')->name('announcements.contacts.save_all');
+    Route::post('/admin/announcements/contacts/delete', 'AnnouncementManagerController@deleteContacts')->name('announcements.contacts.delete');
+    Route::post('/admin/announcements/contacts/resolve', 'AnnouncementManagerController@resolveContacts')->name('announcements.contacts.resolve');
     Route::post('/admin/announcements/contacts/exclude', 'AnnouncementManagerController@excludeContact')->name('announcements.contacts.exclude');
     Route::get('/admin/announcements/campaign/{id}', 'AnnouncementManagerController@campaign')->name('announcements.campaign');
     Route::post('/admin/announcements/campaign/{id}', 'AnnouncementManagerController@campaignAction')->name('announcements.campaign.action');
