@@ -781,7 +781,7 @@
 @php
     $screen = $pane === 'calls' ? 'calls' : ($pane === 'chats' ? 'chats' : 'more');
 @endphp
-<div class="chats-app {{ ($open || $group || !empty($openUpdate) || in_array($pane, ['announcements', 'schedules', 'schedule', 'schedule-message', 'scheduled', 'help', 'briefing', 'apps', 'speech', 'you', 'appearance'], true)) ? 'has-open' : '' }} {{ ($open || $group || !empty($openUpdate)) ? 'has-chat' : '' }} {{ $pane === 'updates' ? 'is-updates' : '' }} {{ !empty($openUpdate) ? 'has-update' : '' }} {{ (!empty($personalHub) && in_array($pane, ['announcements', 'schedules', 'schedule', 'schedule-message', 'scheduled'], true)) ? 'is-announce' : '' }}" id="chatsApp">
+<div class="chats-app {{ ($open || $group || !empty($openUpdate) || in_array($pane, ['announcements', 'schedules', 'schedule', 'schedule-message', 'scheduled', 'help', 'briefing', 'apps', 'speech', 'you', 'appearance', 'contacts', 'campaign'], true)) ? 'has-open' : '' }} {{ ($open || $group || !empty($openUpdate)) ? 'has-chat' : '' }} {{ $pane === 'updates' ? 'is-updates' : '' }} {{ !empty($openUpdate) ? 'has-update' : '' }} {{ (!empty($personalHub) && in_array($pane, ['announcements', 'schedules', 'schedule', 'schedule-message', 'scheduled', 'contacts', 'campaign'], true)) ? 'is-announce' : '' }}" id="chatsApp">
 <script>
 try {
     var themeChosen = localStorage.getItem('mai-theme-set') === '1';
@@ -1597,12 +1597,12 @@ try {
                     <p class="update-body">{!! nl2br(e(trim(strip_tags((string) $openUpdate->body)))) !!}</p>
                 </article>
             </div>
-        @elseif(!empty($personalHub) && in_array($pane, ['announcements', 'schedules', 'schedule', 'schedule-message', 'scheduled'], true))
+        @elseif(!empty($personalHub) && in_array($pane, ['announcements', 'schedules', 'schedule', 'schedule-message', 'scheduled', 'contacts', 'campaign'], true))
             <header class="chats-head">
                 <div class="chats-head-person">
                     <a class="chat-back" href="{{ route($hubRoute) }}" aria-label="Back to chat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18 9 12l6-6"/></svg></a>
                     <div>
-                        <h2>{{ $pane === 'announcements' ? 'Announcements' : 'Schedule' }}</h2>
+                        <h2>{{ $pane === 'contacts' ? 'Contacts Rearrange' : ($pane === 'campaign' ? 'Campaign' : ($pane === 'announcements' ? 'Announcements' : 'Schedule')) }}</h2>
                     </div>
                 </div>
                 <div class="mode-switch" style="position:relative;">
@@ -1613,6 +1613,7 @@ try {
                     <div class="more-menu" id="announceMoreMenu" hidden>
                         <a href="{{ route($hubRoute, ['pane' => 'schedules']) }}">Schedule</a>
                         <a href="{{ route($hubRoute, ['pane' => 'announcements']) }}">Announcements</a>
+                        <a href="{{ route($hubRoute, ['pane' => 'contacts']) }}">Contacts Rearrange</a>
                         <a href="{{ $hubDashboard }}">Dashboard</a>
                         <a href="{{ route($hubRoute, ['pane' => 'speech']) }}">Translation</a>
                         <a href="{{ route($hubRoute, ['pane' => 'briefing']) }}">AI Brief</a>
@@ -1635,7 +1636,11 @@ try {
             </header>
             @if(session('message'))<div class="chat-note">{{ session('message') }}</div>@endif
             @if(session('not_permitted'))<div class="chat-note">{{ session('not_permitted') }}</div>@endif
-            @if($pane !== 'announcements')
+            @if($pane === 'contacts')
+                @include('announcement_manager.partials.hub_contacts')
+            @elseif($pane === 'campaign')
+                @include('announcement_manager.partials.hub_campaign')
+            @elseif($pane !== 'announcements')
             <nav class="mai-menu" aria-label="Schedule menu">
                 <a class="{{ $pane === 'schedule-message' ? 'is-on' : '' }}" href="{{ route($hubRoute, ['pane' => 'schedule-message']) }}">Schedule a message</a>
                 <a class="{{ $pane === 'schedule' ? 'is-on' : '' }}" href="{{ route($hubRoute, ['pane' => 'schedule']) }}">Schedule a post</a>

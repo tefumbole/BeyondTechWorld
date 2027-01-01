@@ -3,6 +3,7 @@
     $anTab = $anTab ?? '';
     $tabs = [
         ['announcements.compose', 'Compose', 'dripicons-document-edit', 'tone-blue'],
+        ['announcements.contacts', 'Contacts Rearrange', 'dripicons-user-group', 'tone-teal'],
         ['announcements.index', 'All Announcements', 'dripicons-document', 'tone-gold'],
         ['announcements.scheduled', 'Scheduled', 'dripicons-clock', 'tone-orange'],
         ['announcements.reminders', 'Reminders', 'dripicons-clock', 'tone-teal'],

@@ -476,7 +476,7 @@ class WhatsAppHubController extends Controller
         }
         $canReply = $personal ? true : $this->canAny(['whatsapp.reply', 'whatsapp.manage']);
         $pane = (string) $request->get('pane', 'chats');
-        if (! in_array($pane, ['chats', 'updates', 'calls', 'media', 'more', 'announcements', 'schedules', 'schedule', 'schedule-message', 'scheduled', 'help', 'briefing', 'apps', 'speech', 'you', 'appearance'], true)) {
+        if (! in_array($pane, ['chats', 'updates', 'calls', 'media', 'more', 'announcements', 'schedules', 'schedule', 'schedule-message', 'scheduled', 'help', 'briefing', 'apps', 'speech', 'you', 'appearance', 'contacts', 'campaign'], true)) {
             $pane = 'chats';
         }
         $calls = collect();
@@ -568,6 +568,28 @@ class WhatsAppHubController extends Controller
         $announce = ($personal && in_array($pane, ['announcements', 'schedules', 'schedule', 'schedule-message'], true))
             ? app(\App\Http\Controllers\AnnouncementManagerController::class)->composeState($request)
             : null;
+        $contactDirectory = null;
+        $campaignItem = null;
+        $campaignProgress = null;
+        $campaignReport = [];
+        if ($personal && $pane === 'contacts') {
+            $contactDirectory = app(\App\Services\ContactNameBook::class)->directory(
+                $request->get('q', ''),
+                (int) $personal->id,
+                (int) $request->get('page', 1),
+                80
+            );
+        }
+        if ($personal && $pane === 'campaign' && $request->filled('campaign')) {
+            $campaignItem = \App\WaAnnouncement::where('id', $request->get('campaign'))
+                ->where('mai_session_id', $personal->id)
+                ->first();
+            if ($campaignItem) {
+                $queue = app(\App\Services\AnnouncementCampaignQueue::class);
+                $campaignProgress = $queue->progress($campaignItem->id);
+                $campaignReport = $queue->report($campaignItem->id);
+            }
+        }
         $scheduledPosts = collect();
         if ($personal && in_array($pane, ['scheduled', 'schedules'], true) && Schema::hasTable('wa_announcements') && Schema::hasColumn('wa_announcements', 'mai_session_id')) {
             $scheduledPosts = \App\WaAnnouncement::where('mai_session_id', $personal->id)
@@ -602,7 +624,8 @@ class WhatsAppHubController extends Controller
                 'conversations', 'groups', 'open', 'messages', 'hasEarlier', 'group', 'groupMessages', 'canReply',
                 'pane', 'calls', 'callLog', 'liveStatuses', 'callChats', 'mediaItems', 'updates', 'openUpdate', 'phoneLink', 'listFilter', 'translatorOn', 'sessionPhone',
                 'translatorLanguages', 'destination', 'staffLanguage', 'defaultReply', 'enterSends', 'personalHub', 'announce', 'historyReady', 'historyProgress', 'syncStatus',
-                'briefs', 'maiAppLink', 'directory', 'hubRoute', 'hubDashboard', 'scheduledPosts'
+                'briefs', 'maiAppLink', 'directory', 'hubRoute', 'hubDashboard', 'scheduledPosts',
+                'contactDirectory', 'campaignItem', 'campaignProgress', 'campaignReport'
             ))
             ->header('Cache-Control', ($open || $group) ? 'private, no-store' : 'private, max-age=30');
     }

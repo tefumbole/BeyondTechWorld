@@ -139,6 +139,13 @@ class AnnouncementManagerController extends Controller
                     continue;
                 }
                 $saved = trim((string) $peer->saved_name);
+                try {
+                    $booked = app(\App\Services\ContactNameBook::class)->displayName($peer->phone_digits, (int) $session->id);
+                    if ($booked !== '') {
+                        $saved = $booked;
+                    }
+                } catch (\Throwable $e) {
+                }
                 $add($peer->phone_digits, $saved !== '' ? $saved : $peer->phone_digits);
             }
         }
@@ -389,6 +396,7 @@ class AnnouncementManagerController extends Controller
             'attachment_name' => $attachmentName,
             'cloned_from_id' => $request->input('cloned_from_id'),
             'mai_session_id' => $this->personalSessionId(),
+            'exclude_phones' => $request->input('exclude_phones', ''),
         ], Auth::id());
         } catch (\InvalidArgumentException $e) {
             return back()->withInput()->with('not_permitted', $e->getMessage());
@@ -407,6 +415,15 @@ class AnnouncementManagerController extends Controller
         $row = $row->fresh();
         if ($row->whatsapp_status === 'sending') {
             $count = count($row->recipients());
+            if (! empty($row->campaign_status)) {
+                if ($this->customerInbox()) {
+                    return redirect()->route('whatsapp.mai.inbox', ['pane' => 'campaign', 'campaign' => $row->id])
+                        ->with('message', 'Announcement is queued for '.$count.' contact'.($count === 1 ? '' : 's').' ('.$row->reference.').');
+                }
+
+                return redirect()->route('announcements.campaign', $row->id)
+                    ->with('message', 'Announcement is queued for '.$count.' contact'.($count === 1 ? '' : 's').' ('.$row->reference.').');
+            }
 
             return $this->leaveAnnouncements('message', 'Announcement is going out to '.$count.' contact'.($count === 1 ? '' : 's').' by '.$this->announcementChannels($row).' ('.$row->reference.'). Delivery continues in the background.');
         }
@@ -527,6 +544,124 @@ class AnnouncementManagerController extends Controller
         $this->announcements->deleteCategory($id);
 
         return back()->with('message', 'Category deleted.');
+    }
+
+    public function contacts(Request $request)
+    {
+        $this->authorizeAnnouncements('announcements.view');
+        if ($this->customerInbox()) {
+            return redirect()->route('whatsapp.mai.inbox', array_filter([
+                'pane' => 'contacts',
+                'q' => $request->get('q'),
+                'page' => $request->get('page'),
+            ]));
+        }
+        $directory = app(\App\Services\ContactNameBook::class)->directory(
+            $request->get('q', ''),
+            0,
+            (int) $request->get('page', 1),
+            80
+        );
+
+        return view('announcement_manager.contacts', [
+            'directory' => $directory,
+            'clientBook' => false,
+        ]);
+    }
+
+    public function saveContact(Request $request)
+    {
+        if (! Auth::check()) {
+            abort(403);
+        }
+        $this->authorizeAnnouncements('announcements.create');
+        $sessionId = $this->personalSessionId();
+        try {
+            app(\App\Services\ContactNameBook::class)->saveManual(
+                $request->input('phone'),
+                $request->input('name'),
+                $sessionId ?: 0
+            );
+        } catch (\InvalidArgumentException $e) {
+            return back()->with('not_permitted', $e->getMessage());
+        }
+
+        return back()->with('message', 'That name is saved for this account.');
+    }
+
+    public function excludeContact(Request $request)
+    {
+        if (! Auth::check()) {
+            abort(403);
+        }
+        $this->authorizeAnnouncements('announcements.create');
+        $sessionId = $this->personalSessionId();
+        app(\App\Services\ContactNameBook::class)->setExcluded(
+            $request->input('phone'),
+            $request->input('excluded') === '1',
+            $sessionId ?: 0
+        );
+
+        return back()->with('message', $request->input('excluded') === '1' ? 'That contact is excluded from campaigns.' : 'That contact can receive campaigns again.');
+    }
+
+    public function campaign($id)
+    {
+        $this->authorizeAnnouncements('announcements.view');
+        $row = $this->ownedAnnouncement($id);
+        if ($this->customerInbox()) {
+            return redirect()->route('whatsapp.mai.inbox', ['pane' => 'campaign', 'campaign' => $row->id]);
+        }
+        $queue = app(\App\Services\AnnouncementCampaignQueue::class);
+
+        return view('announcement_manager.campaign', [
+            'item' => $row,
+            'progress' => $queue->progress($row->id),
+            'report' => $queue->report($row->id),
+            'clientBook' => false,
+        ]);
+    }
+
+    public function campaignAction(Request $request, $id)
+    {
+        if (! Auth::check()) {
+            abort(403);
+        }
+        $this->authorizeAnnouncements('announcements.create');
+        $row = $this->ownedAnnouncement($id);
+        $queue = app(\App\Services\AnnouncementCampaignQueue::class);
+        $action = (string) $request->input('action');
+        if ($action === 'pause') {
+            $queue->pause($row->id);
+        } elseif ($action === 'resume') {
+            $queue->resume($row->id);
+            \App\Jobs\SendWaAnnouncementBatchJob::dispatch($row->id)->onConnection('database')->onQueue('whatsapp');
+        } elseif ($action === 'cancel') {
+            $queue->cancel($row->id);
+        } elseif ($action === 'retry') {
+            $queue->retryFailed($row->id);
+            \App\Jobs\SendWaAnnouncementBatchJob::dispatch($row->id)->onConnection('database')->onQueue('whatsapp');
+        }
+
+        if ($this->customerInbox()) {
+            return redirect()->route('whatsapp.mai.inbox', ['pane' => 'campaign', 'campaign' => $row->id]);
+        }
+
+        return redirect()->route('announcements.campaign', $row->id);
+    }
+
+    protected function ownedAnnouncement($id)
+    {
+        $query = WaAnnouncement::where('id', $id);
+        if ($sessionId = $this->personalSessionId()) {
+            $query->where('mai_session_id', $sessionId);
+        }
+        $row = $query->first();
+        if (! $row) {
+            abort(404);
+        }
+
+        return $row;
     }
 
     public function settings()

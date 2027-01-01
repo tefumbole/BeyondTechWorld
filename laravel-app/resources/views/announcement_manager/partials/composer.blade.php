@@ -216,12 +216,18 @@
                                     <div class="p-3 text-muted small">{{ !empty($clientBook) ? 'No WhatsApp groups were found for this number.' : 'No WhatsApp groups were returned for this account.' }}</div>
                                 @endforelse
                             </div>
-                            <div class="an-info" id="an-group-info">Search a group and tick it. Broadcast sends the same message to each member separately, without a name. Personalize greets each member by name.</div>
+                            <div class="an-info" id="an-group-info">Search a group and tick it. Broadcast sends the same message to each member separately, without a name. Personalize greets each member by name. Group membership is not permission to send a bulk announcement.</div>
+                            <label class="an-label mt-3">Exclude numbers</label>
+                            <textarea name="exclude_phones" class="an-field" rows="2" placeholder="Numbers to leave out of this campaign, one per line"></textarea>
                         </div>
                         <div id="an-contacts-box" class="mb-3" style="display:none;">
-                            <div class="an-info">A personal WhatsApp message is sent to every contact saved on the connected WhatsApp account.</div>
+                            <div class="an-info">A personal WhatsApp message is sent to every contact saved on the connected WhatsApp account. Having a number does not by itself allow a bulk announcement.</div>
+                            <label class="an-label mt-3">Exclude numbers</label>
+                            <textarea name="exclude_phones" class="an-field" rows="2" placeholder="Numbers to leave out of this campaign, one per line"></textarea>
                         </div>
                         <div id="an-people-box">
+                        <label class="an-label">Exclude numbers</label>
+                        <textarea name="exclude_phones" class="an-field mb-3" rows="2" placeholder="Numbers to leave out of this campaign, one per line"></textarea>
                         <div class="d-flex justify-content-between align-items-center flex-wrap mb-2" style="gap:8px;">
                             <label class="an-label mb-0" style="color:#0b3f90;font-weight:700;font-size:15px;">Select Recipients *</label>
                             <button type="button" class="an-btn-outline" id="an-add-recipient-btn" style="white-space:nowrap;">

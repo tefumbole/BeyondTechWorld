@@ -1141,6 +1141,7 @@
                             <li data-nav-key="announcements"><a href="#announcements-module" aria-expanded="false" data-toggle="collapse"> <i class="fa fa-bullhorn"></i><span>Announcements</span></a>
                                 <ul id="announcements-module" class="collapse list-unstyled ">
                                     <li id="announcements-compose-menu"><a href="{{ route('announcements.compose') }}">Compose</a></li>
+                                    <li id="announcements-contacts-menu"><a href="{{ route('announcements.contacts') }}">Contacts Rearrange</a></li>
                                     <li id="announcements-list-menu"><a href="{{ route('announcements.index') }}">All Announcements</a></li>
                                     <li id="announcements-scheduled-menu"><a href="{{ route('announcements.scheduled') }}">Scheduled</a></li>
                                     <li id="announcements-reminders-menu"><a href="{{ route('announcements.reminders') }}">Reminders</a></li>

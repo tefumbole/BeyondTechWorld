@@ -29,7 +29,15 @@ class MaiIdentity
         }
         $saved = $this->clip(isset($row['saved_name']) ? $row['saved_name'] : '');
         $profile = $this->clip(isset($row['profile_name']) ? $row['profile_name'] : '');
-        if ($saved !== '') {
+        $locked = '';
+        try {
+            $locked = app(\App\Services\ContactNameBook::class)->lockedName($this->phoneFromRow($row) ?: $peer->phone_digits, (int) $session->id);
+        } catch (\Throwable $e) {
+            $locked = '';
+        }
+        if ($locked !== '') {
+            $peer->saved_name = $locked;
+        } elseif ($saved !== '') {
             $peer->saved_name = $this->chooseSaved(trim((string) $peer->saved_name), $saved);
         }
         if ($profile !== '') {
@@ -56,6 +64,14 @@ class MaiIdentity
             return 'WhatsApp';
         }
         $peer = $this->peerFor($conversation, $contact);
+        $phone = $peer ? preg_replace('/\D/', '', (string) $peer->phone_digits) : preg_replace('/\D/', '', (string) optional($contact)->normalized_phone);
+        try {
+            $booked = app(\App\Services\ContactNameBook::class)->displayName($phone, (int) $conversation->mai_session_id);
+            if ($booked !== '') {
+                return $booked;
+            }
+        } catch (\Throwable $e) {
+        }
         $saved = $peer ? trim((string) $peer->saved_name) : '';
         if ($saved !== '') {
             return $saved;

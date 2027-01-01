@@ -37,7 +37,7 @@ class MobileMoneyHolderService
      */
     public function lookup($phone, $includeLocal = false, $paced = false)
     {
-        $digits = preg_replace('/\D/', '', (string) $phone);
+        $digits = \App\Support\CameroonPhone::digits($phone);
         if (strlen($digits) < 8) {
             return ['name' => null, 'address' => null, 'source' => null];
         }

@@ -320,6 +320,15 @@ class AnnouncementNotificationService extends Controller
         return $this->deliverPeople($announcement, $people, $announcement->ccRecipients(), true);
     }
 
+    public function deliverQueuedPerson(WaAnnouncement $announcement, array $person, $isCc = false)
+    {
+        $this->sending = $announcement;
+        $phone = isset($person['phone']) ? (string) $person['phone'] : '';
+        $person['name'] = $this->greetingName($announcement, $person);
+
+        return $this->deliverPerson($announcement, $person, $phone, $isCc);
+    }
+
     /**
      * Send the next slice of a large contact list. Returns how many people are still waiting.
      */
@@ -656,6 +665,16 @@ class AnnouncementNotificationService extends Controller
 
     protected function greetingName(WaAnnouncement $announcement, array $person)
     {
+        $phone = isset($person['phone']) ? (string) $person['phone'] : '';
+        if ($phone !== '' && empty($person['name_edited'])) {
+            try {
+                $booked = app(\App\Services\ContactNameBook::class)->displayName($phone, ! empty($announcement->mai_session_id) ? (int) $announcement->mai_session_id : 0);
+                if ($booked !== '') {
+                    return $booked;
+                }
+            } catch (\Throwable $e) {
+            }
+        }
         if (! empty($announcement->mai_session_id) && empty($person['name_edited'])) {
             $saved = $this->phoneSavedName($announcement, isset($person['phone']) ? $person['phone'] : '');
             if ($saved !== '') {

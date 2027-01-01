@@ -1440,6 +1440,13 @@ class GroupContactExportService
         if ($digits === '') {
             return '';
         }
+        try {
+            $booked = app(\App\Services\ContactNameBook::class)->displayName($digits, 0);
+            if ($booked !== '') {
+                return $booked;
+            }
+        } catch (\Throwable $e) {
+        }
         $display = $this->savedDisplayName($digits);
         if ($display !== '') {
             return $display;

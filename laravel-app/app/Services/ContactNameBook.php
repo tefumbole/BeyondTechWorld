@@ -1,0 +1,439 @@
+<?php
+
+namespace App\Services;
+
+use App\Support\AnnouncementPersonalization;
+use App\Support\CameroonPhone;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+
+class ContactNameBook
+{
+    public function scope($sessionId = null)
+    {
+        $tenant = 0;
+        try {
+            $id = app(\App\Services\Cloud\CloudTenantContext::class)->id();
+            $tenant = $id ? (int) $id : 0;
+        } catch (\Throwable $e) {
+            $tenant = 0;
+        }
+        if ($sessionId === null) {
+            $sessionId = 0;
+            if (Auth::check()) {
+                try {
+                    $session = app(\App\Services\Mai\PersonalHub::class)->ensure(Auth::user());
+                    if ($session && (\App\Support\MaiHost::is(request()) || ! \App\Services\Mai\MaiBusinessLine::is(Auth::user()->phone))) {
+                        $sessionId = (int) $session->id;
+                    }
+                } catch (\Throwable $e) {
+                    $sessionId = 0;
+                }
+            }
+        }
+
+        return [(int) $tenant, (int) $sessionId];
+    }
+
+    public function displayName($phone, $sessionId = null)
+    {
+        $row = $this->row($phone, $sessionId);
+        $digits = CameroonPhone::digits($phone);
+        if ($row && ! empty($row->name_locked) && $this->usable($row->manual_name, $digits) !== '') {
+            return $this->usable($row->manual_name, $digits);
+        }
+        $campay = $row ? $this->usable($row->campay_name, $digits) : '';
+        if ($campay === '') {
+            $campay = $this->cachedCampayName($digits);
+        }
+        if ($campay !== '') {
+            return $campay;
+        }
+        $saved = $row ? $this->usable($row->saved_name, $digits) : '';
+        if ($saved === '') {
+            $saved = $this->phoneSavedName($digits, $sessionId);
+        }
+        if ($saved !== '') {
+            return $saved;
+        }
+        $wa = $row ? $this->usable($row->wa_name, $digits) : '';
+        if ($wa === '') {
+            $wa = $this->whatsappName($digits);
+        }
+
+        return $wa;
+    }
+
+    public function saveManual($phone, $name, $sessionId = null)
+    {
+        $digits = CameroonPhone::digits($phone);
+        $name = trim((string) $name);
+        if ($digits === '' || $name === '' || preg_match('/^\+?[\d\s\-()]+$/', $name)) {
+            throw new \InvalidArgumentException('Enter the name this number should show.');
+        }
+        $row = $this->touch($digits, $sessionId);
+        $row->manual_name = substr($name, 0, 191);
+        $row->name_locked = 1;
+        $row->save();
+        $this->applyLockedName($digits, $name, $sessionId);
+
+        return $row;
+    }
+
+    public function setExcluded($phone, $excluded, $sessionId = null)
+    {
+        $digits = CameroonPhone::digits($phone);
+        if ($digits === '') {
+            return null;
+        }
+        $row = $this->touch($digits, $sessionId);
+        $row->excluded = $excluded ? 1 : 0;
+        $row->save();
+
+        return $row;
+    }
+
+    public function isExcluded($phone, $sessionId = null)
+    {
+        $row = $this->row($phone, $sessionId);
+
+        return $row && ! empty($row->excluded);
+    }
+
+    public function excludedPhones($sessionId = null)
+    {
+        if (! Schema::hasTable('account_contact_names')) {
+            return [];
+        }
+        list($tenant, $session) = $this->scope($sessionId);
+        $out = [];
+        foreach (DB::table('account_contact_names')->where('cloud_tenant_id', $tenant)->where('mai_session_id', $session)->where('excluded', 1)->pluck('phone') as $phone) {
+            $out[CameroonPhone::digits($phone)] = true;
+        }
+
+        return $out;
+    }
+
+    public function directory($search = '', $sessionId = null, $page = 1, $perPage = 80)
+    {
+        $people = $this->collect($sessionId);
+        $term = strtolower(trim((string) $search));
+        if ($term !== '') {
+            $people = array_values(array_filter($people, function ($row) use ($term) {
+                return strpos(strtolower($row['name'].' '.$row['phone'].' '.$row['saved_name'].' '.$row['wa_name'].' '.$row['campay_name']), $term) !== false;
+            }));
+        }
+        usort($people, function ($a, $b) {
+            return strcasecmp($a['name'], $b['name']);
+        });
+        $total = count($people);
+        $page = max(1, (int) $page);
+        $perPage = max(20, min(200, (int) $perPage));
+        $slice = array_slice($people, ($page - 1) * $perPage, $perPage);
+
+        return [
+            'rows' => $slice,
+            'total' => $total,
+            'page' => $page,
+            'pages' => max(1, (int) ceil($total / $perPage)),
+        ];
+    }
+
+    public function rememberSynced($phone, $saved, $wa, $sessionId = null, $source = '')
+    {
+        $digits = CameroonPhone::digits($phone);
+        if ($digits === '' || ! Schema::hasTable('account_contact_names')) {
+            return;
+        }
+        $row = $this->touch($digits, $sessionId);
+        if ($this->usable($saved, $digits) !== '') {
+            $row->saved_name = substr(trim((string) $saved), 0, 191);
+        }
+        if ($this->usable($wa, $digits) !== '') {
+            $row->wa_name = substr(trim((string) $wa), 0, 191);
+        }
+        $campay = $this->cachedCampayName($digits);
+        if ($campay !== '') {
+            $row->campay_name = substr($campay, 0, 191);
+        }
+        if ($source !== '') {
+            $row->source = substr($source, 0, 40);
+        }
+        $row->save();
+    }
+
+    public function lockedName($phone, $sessionId = null)
+    {
+        $row = $this->row($phone, $sessionId);
+        if (! $row || empty($row->name_locked)) {
+            return '';
+        }
+
+        return $this->usable($row->manual_name, CameroonPhone::digits($phone));
+    }
+
+    protected function collect($sessionId = null)
+    {
+        list($tenant, $session) = $this->scope($sessionId);
+        $byPhone = [];
+        $add = function ($phone, $saved, $wa, $source) use (&$byPhone, $session) {
+            $digits = CameroonPhone::digits($phone);
+            if ($digits === '' || strlen($digits) < 8) {
+                return;
+            }
+            if (! isset($byPhone[$digits])) {
+                $byPhone[$digits] = [
+                    'phone' => $digits,
+                    'saved_name' => '',
+                    'wa_name' => '',
+                    'campay_name' => '',
+                    'manual_name' => '',
+                    'locked' => false,
+                    'excluded' => false,
+                    'source' => $source,
+                    'name' => '',
+                ];
+            }
+            if ($this->usable($saved, $digits) !== '' && $byPhone[$digits]['saved_name'] === '') {
+                $byPhone[$digits]['saved_name'] = trim((string) $saved);
+            }
+            if ($this->usable($wa, $digits) !== '' && $byPhone[$digits]['wa_name'] === '') {
+                $byPhone[$digits]['wa_name'] = trim((string) $wa);
+            }
+            if ($source !== '' && $byPhone[$digits]['source'] === '') {
+                $byPhone[$digits]['source'] = $source;
+            }
+        };
+
+        if (Schema::hasTable('whatsapp_contacts')) {
+            $query = DB::table('whatsapp_contacts');
+            if ($tenant && Schema::hasColumn('whatsapp_contacts', 'cloud_tenant_id')) {
+                $query->where('cloud_tenant_id', $tenant);
+            }
+            foreach ($query->orderBy('id')->limit(12000)->get() as $contact) {
+                $add($contact->normalized_phone, '', $contact->wa_name, 'WhatsApp');
+            }
+        }
+        if ($session && Schema::hasTable('mai_peers')) {
+            foreach (DB::table('mai_peers')->where('mai_session_id', $session)->limit(12000)->get() as $peer) {
+                $add($peer->phone_digits, $peer->saved_name, $peer->profile_name, 'WhatsApp');
+            }
+        }
+        if ($session === 0 && Schema::hasTable('whatsapp_group_participants')) {
+            $phoneCol = Schema::hasColumn('whatsapp_group_participants', 'phone') ? 'phone' : (Schema::hasColumn('whatsapp_group_participants', 'phone_digits') ? 'phone_digits' : '');
+            if ($phoneCol !== '') {
+                foreach (DB::table('whatsapp_group_participants')->limit(12000)->get() as $member) {
+                    $saved = isset($member->saved_name) ? $member->saved_name : '';
+                    $wa = isset($member->display_name) ? $member->display_name : (isset($member->wa_name) ? $member->wa_name : '');
+                    $add($member->{$phoneCol}, $saved, $wa, 'Group');
+                }
+            }
+        }
+        if (Schema::hasTable('whatsapp_conversations') && Schema::hasTable('whatsapp_contacts')) {
+            $query = DB::table('whatsapp_conversations')
+                ->join('whatsapp_contacts', 'whatsapp_contacts.id', '=', 'whatsapp_conversations.contact_id');
+            if ($tenant && Schema::hasColumn('whatsapp_contacts', 'cloud_tenant_id')) {
+                $query->where('whatsapp_contacts.cloud_tenant_id', $tenant);
+            }
+            if ($session && Schema::hasColumn('whatsapp_conversations', 'mai_session_id')) {
+                $query->where('whatsapp_conversations.mai_session_id', $session);
+            } elseif ($session) {
+                $query->whereRaw('1 = 0');
+            }
+            foreach ($query->limit(8000)->get(['whatsapp_contacts.normalized_phone', 'whatsapp_contacts.wa_name']) as $row) {
+                $add($row->normalized_phone, '', $row->wa_name, 'Conversation');
+            }
+        }
+        foreach ($this->campayHits() as $phone => $name) {
+            $add($phone, '', '', 'Campay');
+            $digits = CameroonPhone::digits($phone);
+            if (isset($byPhone[$digits])) {
+                $byPhone[$digits]['campay_name'] = $name;
+            }
+        }
+        if (Schema::hasTable('account_contact_names')) {
+            foreach (DB::table('account_contact_names')->where('cloud_tenant_id', $tenant)->where('mai_session_id', $session)->get() as $row) {
+                $digits = CameroonPhone::digits($row->phone);
+                $add($digits, $row->saved_name, $row->wa_name, $row->source ?: 'Saved');
+                if (! isset($byPhone[$digits])) {
+                    continue;
+                }
+                if ($this->usable($row->campay_name, $digits) !== '') {
+                    $byPhone[$digits]['campay_name'] = $row->campay_name;
+                }
+                $byPhone[$digits]['manual_name'] = (string) $row->manual_name;
+                $byPhone[$digits]['locked'] = ! empty($row->name_locked);
+                $byPhone[$digits]['excluded'] = ! empty($row->excluded);
+            }
+        }
+        foreach ($byPhone as $digits => $row) {
+            if ($row['campay_name'] === '') {
+                $row['campay_name'] = $this->cachedCampayName($digits);
+            }
+            $row['name'] = $this->pickName($row, $digits);
+            $byPhone[$digits] = $row;
+        }
+
+        return array_values($byPhone);
+    }
+
+    protected function pickName(array $row, $digits)
+    {
+        if (! empty($row['locked']) && $this->usable($row['manual_name'], $digits) !== '') {
+            return trim((string) $row['manual_name']);
+        }
+        foreach (['campay_name', 'saved_name', 'wa_name'] as $key) {
+            $name = $this->usable(isset($row[$key]) ? $row[$key] : '', $digits);
+            if ($name !== '') {
+                return $name;
+            }
+        }
+
+        return '+'.$digits;
+    }
+
+    protected function row($phone, $sessionId = null)
+    {
+        if (! Schema::hasTable('account_contact_names')) {
+            return null;
+        }
+        $digits = CameroonPhone::digits($phone);
+        if ($digits === '') {
+            return null;
+        }
+        list($tenant, $session) = $this->scope($sessionId);
+
+        return DB::table('account_contact_names')
+            ->where('cloud_tenant_id', $tenant)
+            ->where('mai_session_id', $session)
+            ->where('phone', $digits)
+            ->first();
+    }
+
+    protected function touch($digits, $sessionId = null)
+    {
+        list($tenant, $session) = $this->scope($sessionId);
+        $row = DB::table('account_contact_names')
+            ->where('cloud_tenant_id', $tenant)
+            ->where('mai_session_id', $session)
+            ->where('phone', $digits)
+            ->first();
+        if ($row) {
+            return \App\AccountContactName::find($row->id);
+        }
+        $model = new \App\AccountContactName();
+        $model->cloud_tenant_id = $tenant;
+        $model->mai_session_id = $session;
+        $model->phone = $digits;
+        $model->save();
+
+        return $model;
+    }
+
+    protected function applyLockedName($digits, $name, $sessionId = null)
+    {
+        list($tenant, $session) = $this->scope($sessionId);
+        if (Schema::hasTable('whatsapp_contacts')) {
+            $query = DB::table('whatsapp_contacts')->where(function ($inner) use ($digits) {
+                $inner->where('normalized_phone', $digits)
+                    ->orWhere('normalized_phone', '+'.$digits)
+                    ->orWhere('normalized_phone', CameroonPhone::local($digits));
+            });
+            if ($tenant && Schema::hasColumn('whatsapp_contacts', 'cloud_tenant_id')) {
+                $query->where('cloud_tenant_id', $tenant);
+            }
+            $query->update(['wa_name' => $name, 'updated_at' => date('Y-m-d H:i:s')]);
+        }
+        if ($session && Schema::hasTable('mai_peers')) {
+            DB::table('mai_peers')
+                ->where('mai_session_id', $session)
+                ->where(function ($inner) use ($digits) {
+                    $inner->where('phone_digits', $digits)
+                        ->orWhere('phone_digits', CameroonPhone::local($digits))
+                        ->orWhere('remote_jid', $digits.'@s.whatsapp.net');
+                })
+                ->update(['saved_name' => $name, 'updated_at' => date('Y-m-d H:i:s')]);
+        }
+    }
+
+    protected function cachedCampayName($digits)
+    {
+        $hits = $this->campayHits();
+        $digits = CameroonPhone::digits($digits);
+        if (isset($hits[$digits])) {
+            return $hits[$digits];
+        }
+        $local = CameroonPhone::local($digits);
+        if (isset($hits['237'.$local])) {
+            return $hits['237'.$local];
+        }
+        if (isset($hits[$local])) {
+            return $hits[$local];
+        }
+
+        return '';
+    }
+
+    protected function campayHits()
+    {
+        static $hits = null;
+        if (is_array($hits)) {
+            return $hits;
+        }
+        $hits = [];
+        $path = storage_path('app/campay-holder-cache.json');
+        if (! is_file($path)) {
+            return $hits;
+        }
+        $decoded = json_decode((string) file_get_contents($path), true);
+        if (! is_array($decoded) || empty($decoded['hits']) || ! is_array($decoded['hits'])) {
+            return $hits;
+        }
+        foreach ($decoded['hits'] as $phone => $row) {
+            $name = is_array($row) && ! empty($row['name']) ? trim((string) $row['name']) : '';
+            if ($name === '') {
+                continue;
+            }
+            $hits[CameroonPhone::digits($phone)] = $name;
+            $hits[preg_replace('/\D+/', '', (string) $phone)] = $name;
+        }
+
+        return $hits;
+    }
+
+    protected function phoneSavedName($digits, $sessionId = null)
+    {
+        list($tenant, $session) = $this->scope($sessionId);
+        if ($session && Schema::hasTable('mai_peers')) {
+            $peer = DB::table('mai_peers')->where('mai_session_id', $session)->where('phone_digits', $digits)->first();
+            if ($peer) {
+                return $this->usable($peer->saved_name, $digits);
+            }
+        }
+        try {
+            $saved = app(\App\Services\WhatsApp\GroupContactExportService::class)->savedDisplayName($digits);
+            if ($saved !== '') {
+                return $saved;
+            }
+        } catch (\Throwable $e) {
+        }
+
+        return '';
+    }
+
+    protected function whatsappName($digits)
+    {
+        if (! Schema::hasTable('whatsapp_contacts')) {
+            return '';
+        }
+        $row = DB::table('whatsapp_contacts')->where('normalized_phone', $digits)->first();
+
+        return $row ? $this->usable($row->wa_name, $digits) : '';
+    }
+
+    protected function usable($name, $phone)
+    {
+        return AnnouncementPersonalization::usableName($name, $phone);
+    }
+}

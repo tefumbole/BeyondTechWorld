@@ -569,6 +569,9 @@ Route::post('/whatsapp-mai/inbox/{id}/reply', 'WhatsApp\WhatsAppHubController@ch
 Route::post('/whatsapp-mai/inbox/group', 'WhatsApp\WhatsAppHubController@chatsGroupReply')->name('whatsapp.mai.inbox.group');
 Route::post('/whatsapp-mai/announcements', 'AnnouncementManagerController@store')->name('whatsapp.mai.announcements.store');
 Route::post('/whatsapp-mai/announcements/{id}/cancel', 'AnnouncementManagerController@cancel')->name('whatsapp.mai.announcements.cancel');
+Route::post('/whatsapp-mai/announcements/contacts', 'AnnouncementManagerController@saveContact')->name('whatsapp.mai.announcements.contacts.save');
+Route::post('/whatsapp-mai/announcements/contacts/exclude', 'AnnouncementManagerController@excludeContact')->name('whatsapp.mai.announcements.contacts.exclude');
+Route::post('/whatsapp-mai/announcements/campaign/{id}', 'AnnouncementManagerController@campaignAction')->name('whatsapp.mai.announcements.campaign.action');
 Route::get('/whatsapp-mai/dashboard', 'MaiWhatsAppController@account')->name('whatsapp.mai.account');
 Route::get('/whatsapp-mai/sw.js', 'CloudPortalController@whatsappMaiWorker')->name('whatsapp.mai.worker');
 Route::get('/whatsapp-mai/release', 'CloudPortalController@whatsappMaiRelease')->name('whatsapp.mai.release');
@@ -873,6 +876,11 @@ Route::group(['middleware' => ['auth', 'active', 'intern.compliance']], function
     Route::post('/admin/mix/settings', 'MixAdminController@saveSettings')->name('mix.settings.save');
 
     // WhatsApp Announcements Manager (AlphaBridge-style)
+    Route::get('/admin/announcements/contacts', 'AnnouncementManagerController@contacts')->name('announcements.contacts');
+    Route::post('/admin/announcements/contacts', 'AnnouncementManagerController@saveContact')->name('announcements.contacts.save');
+    Route::post('/admin/announcements/contacts/exclude', 'AnnouncementManagerController@excludeContact')->name('announcements.contacts.exclude');
+    Route::get('/admin/announcements/campaign/{id}', 'AnnouncementManagerController@campaign')->name('announcements.campaign');
+    Route::post('/admin/announcements/campaign/{id}', 'AnnouncementManagerController@campaignAction')->name('announcements.campaign.action');
     Route::get('/admin/announcements/compose', 'AnnouncementManagerController@compose')->name('announcements.compose');
     Route::get('/admin/announcements/groups/lookup', 'AnnouncementManagerController@lookupGroups')->name('announcements.groups.lookup');
     Route::post('/admin/announcements/preview', 'AnnouncementManagerController@previewRecipients')->name('announcements.preview');

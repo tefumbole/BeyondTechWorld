@@ -59,6 +59,7 @@ class Kernel extends ConsoleKernel
         $schedule->command('events:process-reminders')->everyMinute()->withoutOverlapping(10);
         $schedule->command('tasks:process')->everyMinute()->withoutOverlapping(10);
         $schedule->command('announcements:process')->everyMinute()->withoutOverlapping(60);
+        $schedule->command('announcements:drain')->everyMinute()->withoutOverlapping(10);
         // Signer and antivirus reminders are sent only when someone presses the button.
         $schedule->command('contracts:expiry-alerts')->dailyAt('08:00');
         // Stagger internship WhatsApp so the three hourly jobs do not start together.

@@ -53,6 +53,9 @@
                                 <td><span class="an-badge {{ $item->whatsapp_status }}">{{ $item->whatsapp_status }}</span></td>
                                 <td>{{ count($item->recipients()) }} / {{ count($item->ccRecipients()) }}</td>
                                 <td class="text-right text-nowrap">
+                                    @if(!empty($item->campaign_status))
+                                        <a href="{{ route('announcements.campaign', $item->id) }}" class="an-btn-outline">Progress</a>
+                                    @endif
                                     <a href="{{ route('announcements.compose', ['clone' => $item->id]) }}" class="an-btn-outline" title="Clone & resend">Clone</a>
                                     <form method="POST" action="{{ route('announcements.destroy', $item->id) }}" class="d-inline" onsubmit="return confirm('Delete this announcement?');">
                                         @csrf

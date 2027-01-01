@@ -1,0 +1,431 @@
+<?php
+
+namespace App\Services;
+
+use App\Support\CameroonPhone;
+use App\WaAnnouncement;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
+
+class AnnouncementCampaignQueue
+{
+    const BATCH = 6;
+    const PACE_SECONDS = 5;
+    const MAX_ATTEMPTS = 3;
+
+    public function enqueue(WaAnnouncement $announcement, array $people, array $ccs = [])
+    {
+        if (! Schema::hasTable('wa_announcement_deliveries')) {
+            return false;
+        }
+        $book = app(ContactNameBook::class);
+        $sessionId = (int) $announcement->mai_session_id;
+        $excluded = $book->excludedPhones($sessionId ?: null);
+        foreach ($this->excludeList($announcement) as $phone) {
+            $excluded[$phone] = true;
+        }
+        $seen = [];
+        $selected = 0;
+        $eligible = 0;
+        $skipped = 0;
+        foreach ([['to', $people], ['cc', $ccs]] as $pair) {
+            foreach ($pair[1] as $person) {
+                if (! is_array($person)) {
+                    continue;
+                }
+                $kind = isset($person['kind']) ? (string) $person['kind'] : '';
+                if ($kind === 'group' || $kind === 'status') {
+                    continue;
+                }
+                $phone = CameroonPhone::digits(isset($person['phone']) ? $person['phone'] : '');
+                $jid = isset($person['jid']) ? (string) $person['jid'] : '';
+                if ($phone === '' && $jid === '') {
+                    continue;
+                }
+                $selected++;
+                $key = $phone !== '' ? $phone : $jid;
+                if (isset($seen[$pair[0].'|'.$key])) {
+                    $skipped++;
+                    continue;
+                }
+                $seen[$pair[0].'|'.$key] = true;
+                if ($phone !== '' && isset($excluded[$phone])) {
+                    $skipped++;
+                    $this->put($announcement->id, $phone, $pair[0], $person, 'excluded', 'Excluded from this account');
+                    continue;
+                }
+                $eligible++;
+                if ($phone !== '') {
+                    try {
+                        $booked = $book->displayName($phone, $sessionId ?: 0);
+                        if ($booked !== '') {
+                            $person['name'] = $booked;
+                        }
+                    } catch (\Throwable $e) {
+                    }
+                }
+                $this->put($announcement->id, $phone !== '' ? $phone : $jid, $pair[0], $person, 'queued', null);
+            }
+        }
+        $announcement->status = 'sending';
+        $announcement->whatsapp_status = 'sending';
+        $announcement->campaign_status = 'queued';
+        $announcement->is_scheduled = false;
+        $announcement->campaign_note = 'Selected '.$selected.', eligible '.$eligible.', excluded '.$skipped;
+        $announcement->save();
+
+        return true;
+    }
+
+    public function drain($limit = null)
+    {
+        if (! Schema::hasTable('wa_announcement_deliveries')) {
+            return 0;
+        }
+        if ($this->priorityTrafficWaiting()) {
+            return 0;
+        }
+        $limit = $limit === null ? self::BATCH : max(1, (int) $limit);
+        $sent = 0;
+        $campaigns = WaAnnouncement::query()
+            ->whereIn('status', ['sending', 'queued'])
+            ->where(function ($query) {
+                $query->whereNull('campaign_status')
+                    ->orWhereIn('campaign_status', ['queued', 'sending']);
+            })
+            ->orderBy('updated_at')
+            ->limit(8)
+            ->get();
+        foreach ($campaigns as $announcement) {
+            if ($sent >= $limit) {
+                break;
+            }
+            $sent += $this->drainOne($announcement, $limit - $sent);
+        }
+
+        return $sent;
+    }
+
+    public function drainOne(WaAnnouncement $announcement, $limit = null)
+    {
+        $limit = $limit === null ? self::BATCH : max(1, (int) $limit);
+        if (in_array((string) $announcement->campaign_status, ['paused', 'cancelled', 'suspended'], true)) {
+            return 0;
+        }
+        if ($this->restricted()) {
+            $this->suspend($announcement, 'WhatsApp restricted delivery on this line.');
+
+            return 0;
+        }
+        $announcement->campaign_status = 'sending';
+        $announcement->save();
+        $rows = DB::table('wa_announcement_deliveries')
+            ->where('announcement_id', $announcement->id)
+            ->whereIn('status', ['queued', 'retry'])
+            ->orderBy('id')
+            ->limit($limit)
+            ->get();
+        $notify = app(AnnouncementNotificationService::class);
+        $done = 0;
+        foreach ($rows as $row) {
+            if ($this->priorityTrafficWaiting()) {
+                break;
+            }
+            $person = [
+                'id' => 'wa:'.$row->phone,
+                'kind' => 'contact',
+                'name' => $row->name,
+                'phone' => $row->phone,
+                'jid' => $row->jid,
+            ];
+            $ok = false;
+            $error = '';
+            try {
+                if (! empty($announcement->simulate) || app()->environment('testing')) {
+                    $ok = true;
+                } else {
+                    $ok = $notify->deliverQueuedPerson($announcement, $person, $row->kind === 'cc');
+                }
+            } catch (\Throwable $e) {
+                $error = $e->getMessage();
+                $ok = false;
+            }
+            $attempts = (int) $row->attempts + 1;
+            if ($ok) {
+                DB::table('wa_announcement_deliveries')->where('id', $row->id)->update([
+                    'status' => 'sent',
+                    'attempts' => $attempts,
+                    'error' => null,
+                    'sent_at' => date('Y-m-d H:i:s'),
+                    'updated_at' => date('Y-m-d H:i:s'),
+                ]);
+            } else {
+                $retry = $attempts < self::MAX_ATTEMPTS && $this->retryable($error);
+                DB::table('wa_announcement_deliveries')->where('id', $row->id)->update([
+                    'status' => $retry ? 'retry' : 'failed',
+                    'attempts' => $attempts,
+                    'error' => substr($error !== '' ? $error : 'Delivery failed', 0, 255),
+                    'updated_at' => date('Y-m-d H:i:s'),
+                ]);
+                if ($this->restricted($error)) {
+                    $this->suspend($announcement, $error);
+
+                    return $done;
+                }
+            }
+            $done++;
+            if (empty($announcement->simulate) && ! app()->environment('testing')) {
+                sleep(self::PACE_SECONDS);
+            }
+        }
+        $this->refresh($announcement->fresh());
+
+        return $done;
+    }
+
+    public function pause($id)
+    {
+        return $this->setStatus($id, 'paused', 'paused');
+    }
+
+    public function resume($id)
+    {
+        $row = WaAnnouncement::find($id);
+        if (! $row) {
+            return null;
+        }
+        $row->campaign_status = 'queued';
+        $row->status = 'sending';
+        $row->campaign_note = null;
+        $row->save();
+
+        return $row;
+    }
+
+    public function cancel($id)
+    {
+        $row = WaAnnouncement::find($id);
+        if (! $row) {
+            return null;
+        }
+        if (Schema::hasTable('wa_announcement_deliveries')) {
+            DB::table('wa_announcement_deliveries')
+                ->where('announcement_id', $id)
+                ->whereIn('status', ['queued', 'retry'])
+                ->update(['status' => 'cancelled', 'updated_at' => date('Y-m-d H:i:s')]);
+        }
+        $row->campaign_status = 'cancelled';
+        $row->status = 'cancelled';
+        $row->save();
+        $this->notifyOwner($row, 'cancelled');
+
+        return $row;
+    }
+
+    public function retryFailed($id)
+    {
+        if (! Schema::hasTable('wa_announcement_deliveries')) {
+            return 0;
+        }
+        $count = DB::table('wa_announcement_deliveries')
+            ->where('announcement_id', $id)
+            ->where('status', 'failed')
+            ->update(['status' => 'retry', 'updated_at' => date('Y-m-d H:i:s')]);
+        $row = WaAnnouncement::find($id);
+        if ($row) {
+            $row->campaign_status = 'queued';
+            $row->status = 'sending';
+            $row->save();
+        }
+
+        return $count;
+    }
+
+    public function progress($id)
+    {
+        $counts = [
+            'selected' => 0,
+            'eligible' => 0,
+            'queued' => 0,
+            'sent' => 0,
+            'failed' => 0,
+            'excluded' => 0,
+            'cancelled' => 0,
+        ];
+        if (! Schema::hasTable('wa_announcement_deliveries')) {
+            return $counts;
+        }
+        $rows = DB::table('wa_announcement_deliveries')->where('announcement_id', $id)->get(['status']);
+        foreach ($rows as $row) {
+            $counts['selected']++;
+            $status = (string) $row->status;
+            if ($status === 'excluded') {
+                $counts['excluded']++;
+                continue;
+            }
+            $counts['eligible']++;
+            if ($status === 'sent') {
+                $counts['sent']++;
+            } elseif ($status === 'failed') {
+                $counts['failed']++;
+            } elseif ($status === 'cancelled') {
+                $counts['cancelled']++;
+            } else {
+                $counts['queued']++;
+            }
+        }
+        $done = $counts['sent'] + $counts['failed'] + $counts['excluded'] + $counts['cancelled'];
+        $counts['percent'] = $counts['selected'] > 0 ? (int) floor(($done / $counts['selected']) * 100) : 0;
+        $left = $counts['queued'];
+        $counts['eta_seconds'] = $left * self::PACE_SECONDS;
+        $counts['eta'] = $left < 1 ? 'Done' : gmdate($left * self::PACE_SECONDS >= 3600 ? 'H:i:s' : 'i:s', $left * self::PACE_SECONDS);
+
+        return $counts;
+    }
+
+    public function report($id)
+    {
+        if (! Schema::hasTable('wa_announcement_deliveries')) {
+            return [];
+        }
+
+        return DB::table('wa_announcement_deliveries')->where('announcement_id', $id)->orderBy('id')->get();
+    }
+
+    protected function refresh(WaAnnouncement $announcement)
+    {
+        $progress = $this->progress($announcement->id);
+        $announcement->sent_count = $progress['sent'];
+        if ($progress['queued'] > 0) {
+            $announcement->status = 'sending';
+            $announcement->whatsapp_status = 'sending';
+            $announcement->campaign_status = $announcement->campaign_status === 'paused' ? 'paused' : 'sending';
+            $announcement->save();
+
+            return;
+        }
+        $announcement->status = 'sent';
+        $announcement->whatsapp_status = $progress['failed'] > 0 ? ($progress['sent'] > 0 ? 'partial' : 'pending') : 'sent';
+        $announcement->campaign_status = $progress['failed'] > 0 ? 'attention' : 'completed';
+        $announcement->is_scheduled = false;
+        $announcement->save();
+        $this->notifyOwner($announcement, $progress['failed'] > 0 ? 'attention' : 'completed');
+    }
+
+    protected function suspend(WaAnnouncement $announcement, $reason)
+    {
+        $announcement->campaign_status = 'suspended';
+        $announcement->status = 'sending';
+        $announcement->campaign_note = substr((string) $reason, 0, 255);
+        $announcement->save();
+        $this->notifyOwner($announcement, 'suspended');
+    }
+
+    protected function notifyOwner(WaAnnouncement $announcement, $state)
+    {
+        $progress = $this->progress($announcement->id);
+        if (! empty($announcement->simulate) || app()->environment('testing')) {
+            return;
+        }
+        $text = 'Announcement '.$announcement->reference.' is '.$state.'. Sent '.$progress['sent'].', failed '.$progress['failed'].', queued '.$progress['queued'].'.';
+        try {
+            app(BeyondWasenderService::class)->sendTextRaw('237675321739', $text, false, false);
+        } catch (\Throwable $e) {
+            Log::warning('Campaign notice to 1739 failed: '.$e->getMessage());
+        }
+    }
+
+    protected function put($announcementId, $phone, $kind, array $person, $status, $error)
+    {
+        $exists = DB::table('wa_announcement_deliveries')
+            ->where('announcement_id', $announcementId)
+            ->where('phone', $phone)
+            ->where('kind', $kind)
+            ->exists();
+        if ($exists) {
+            return;
+        }
+        DB::table('wa_announcement_deliveries')->insert([
+            'announcement_id' => $announcementId,
+            'phone' => $phone,
+            'jid' => isset($person['jid']) ? $person['jid'] : null,
+            'name' => isset($person['name']) ? substr((string) $person['name'], 0, 191) : null,
+            'kind' => $kind,
+            'status' => $status,
+            'attempts' => 0,
+            'error' => $error,
+            'created_at' => date('Y-m-d H:i:s'),
+            'updated_at' => date('Y-m-d H:i:s'),
+        ]);
+    }
+
+    protected function excludeList(WaAnnouncement $announcement)
+    {
+        $raw = $announcement->exclude_json ? json_decode($announcement->exclude_json, true) : [];
+        $out = [];
+        foreach ((array) $raw as $phone) {
+            $digits = CameroonPhone::digits($phone);
+            if ($digits !== '') {
+                $out[] = $digits;
+            }
+        }
+
+        return $out;
+    }
+
+    protected function setStatus($id, $campaign, $status)
+    {
+        $row = WaAnnouncement::find($id);
+        if (! $row) {
+            return null;
+        }
+        $row->campaign_status = $campaign;
+        $row->status = $status;
+        $row->save();
+
+        return $row;
+    }
+
+    protected function priorityTrafficWaiting()
+    {
+        if (! Schema::hasTable('mai_outbound_messages')) {
+            return false;
+        }
+        try {
+            return DB::table('mai_outbound_messages')
+                ->whereIn('status', ['queue', 'pending'])
+                ->where(function ($query) {
+                    $query->where('priority', '<=', 1)
+                        ->orWhere('reference_id', 'like', 'otp:%');
+                })
+                ->exists();
+        } catch (\Throwable $e) {
+            return false;
+        }
+    }
+
+    protected function restricted($error = '')
+    {
+        $text = strtolower((string) $error);
+        foreach (['restricted', 'rate-overlimit', 'rate limit', 'not authorized', 'account quality', 'spam', 'blocked from sending'] as $needle) {
+            if ($text !== '' && strpos($text, $needle) !== false) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    protected function retryable($error)
+    {
+        $text = strtolower((string) $error);
+        foreach (['reconnect', 'timeout', 'temporar', 'try again', '429', 'not connected', 'was not sent'] as $needle) {
+            if (strpos($text, $needle) !== false) {
+                return true;
+            }
+        }
+
+        return $error === '';
+    }
+}

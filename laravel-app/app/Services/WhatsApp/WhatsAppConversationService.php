@@ -67,7 +67,15 @@ class WhatsAppConversationService
         $contact->display_phone = $this->identity->display($phone);
         $book = app(\App\Services\BeyondWasenderService::class)->addressBookName($normalized, false);
         $digits = preg_replace('/\D+/', '', (string) $normalized);
-        if ($book !== '') {
+        $locked = '';
+        try {
+            $locked = app(\App\Services\ContactNameBook::class)->lockedName($normalized, 0);
+        } catch (\Throwable $e) {
+            $locked = '';
+        }
+        if ($locked !== '') {
+            $contact->wa_name = $locked;
+        } elseif ($book !== '') {
             $contact->wa_name = $book;
             \Illuminate\Support\Facades\Cache::put('wa.book.'.$digits, $book, now()->addDays(30));
         } else {
@@ -98,6 +106,19 @@ class WhatsAppConversationService
             $contact = $row && isset($row->contact) ? $row->contact : null;
             if (! $contact) {
                 continue;
+            }
+            try {
+                $locked = app(\App\Services\ContactNameBook::class)->lockedName($contact->normalized_phone, 0);
+                if ($locked !== '') {
+                    if (trim((string) $contact->wa_name) !== $locked) {
+                        $contact->wa_name = $locked;
+                        app(\App\Services\Cloud\CloudTenantContext::class)->withoutIsolation(function () use ($contact) {
+                            $contact->save();
+                        });
+                    }
+                    continue;
+                }
+            } catch (\Throwable $e) {
             }
             $name = $service->addressBookName($contact->normalized_phone, false);
             if ($name === '' || trim((string) $contact->wa_name) === $name) {

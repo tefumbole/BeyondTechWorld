@@ -109,10 +109,11 @@ class AnnouncementService
             if ($saved === '' && ! empty($known['name'])) {
                 $saved = trim((string) $known['name']);
             }
+            $booked = $this->bookedName($phone, $saved !== '' ? $saved : $phone);
             $people[] = [
                 'id' => 'wa:'.$phone,
                 'kind' => 'contact',
-                'name' => $saved !== '' ? $saved : $phone,
+                'name' => $booked,
                 'saved_name' => $saved,
                 'phone' => $phone,
                 'email' => '',
@@ -321,7 +322,7 @@ class AnnouncementService
         $scheduleAt = ! empty($data['schedule_at']) ? Carbon::parse($data['schedule_at']) : null;
         $isScheduled = $sendMode === 'schedule' && $scheduleAt;
 
-        $announcement = WaAnnouncement::create([
+        $payload = [
             'reference' => $this->allocateSerial(),
             'subject' => $data['subject'] ?? 'Announcement',
             'header' => $data['header'] ?? $settings->default_header,
@@ -346,7 +347,11 @@ class AnnouncementService
             'created_by' => $adminId,
             'cloned_from_id' => $data['cloned_from_id'] ?? null,
             'mai_session_id' => $this->sessionId ?: null,
-        ]);
+        ];
+        if (\Illuminate\Support\Facades\Schema::hasColumn('wa_announcements', 'exclude_json')) {
+            $payload['exclude_json'] = json_encode($this->excludePhones(isset($data['exclude_phones']) ? $data['exclude_phones'] : []));
+        }
+        $announcement = WaAnnouncement::create($payload);
 
         foreach (($data['reminders'] ?? []) as $time) {
             if (! $time) {
@@ -369,19 +374,20 @@ class AnnouncementService
     public function startDelivery(WaAnnouncement $announcement)
     {
         $recipients = $announcement->recipients();
-        $contactSend = false;
+        $people = [];
         foreach ($recipients as $person) {
-            if (isset($person['kind']) && $person['kind'] === 'contact') {
-                $contactSend = true;
-                break;
+            if (! is_array($person)) {
+                continue;
             }
+            $kind = isset($person['kind']) ? (string) $person['kind'] : '';
+            if ($kind === 'group' || $kind === 'status') {
+                continue;
+            }
+            $people[] = $person;
         }
         $this->markGroupsSent($recipients);
-        if ($contactSend && count($recipients) > 5) {
-            $announcement->status = 'sending';
-            $announcement->whatsapp_status = 'sending';
-            $announcement->is_scheduled = false;
-            $announcement->save();
+        if (count($people) > 5 && \Illuminate\Support\Facades\Schema::hasTable('wa_announcement_deliveries')) {
+            app(\App\Services\AnnouncementCampaignQueue::class)->enqueue($announcement->fresh(), $people, $announcement->ccRecipients());
             \App\Jobs\SendWaAnnouncementBatchJob::dispatch($announcement->id)
                 ->onConnection('database')
                 ->onQueue('whatsapp');
@@ -502,6 +508,9 @@ class AnnouncementService
                 if ($waName === '' || preg_match('/^\d+$/', $waName)) {
                     $waName = $digits;
                     $edited = false;
+                }
+                if (! $edited) {
+                    $waName = $this->bookedName($digits, $waName);
                 }
                 $byPhone[$digits] = [
                     'id' => 'wa:'.$digits,
@@ -640,6 +649,10 @@ class AnnouncementService
             } catch (\InvalidArgumentException $e) {
                 // The announcement still uses the preview name.
             }
+            try {
+                app(\App\Services\ContactNameBook::class)->saveManual($phone, $name, $this->sessionId ?: 0);
+            } catch (\Throwable $e) {
+            }
         }
     }
 
@@ -694,7 +707,7 @@ class AnnouncementService
                 $contacts[] = [
                     'id' => 'wa:'.$row['phone'],
                     'kind' => 'contact',
-                    'name' => $saved !== '' ? $saved : $row['phone'],
+                    'name' => $this->bookedName($row['phone'], $saved !== '' ? $saved : $row['phone']),
                     'saved_name' => $saved,
                     'phone' => $row['phone'],
                     'email' => '',
@@ -713,6 +726,12 @@ class AnnouncementService
         $contacts = isset($listed['contacts']) ? $listed['contacts'] : [];
         if (! $contacts) {
             throw new \InvalidArgumentException('No WhatsApp contacts were returned for this account.');
+        }
+        foreach ($contacts as $i => $contact) {
+            if (! is_array($contact) || empty($contact['phone'])) {
+                continue;
+            }
+            $contacts[$i]['name'] = $this->bookedName($contact['phone'], isset($contact['name']) ? $contact['name'] : $contact['phone']);
         }
 
         return $contacts;
@@ -856,5 +875,32 @@ class AnnouncementService
     public function deleteReminder($id)
     {
         return WaAnnouncementReminder::where('id', $id)->delete();
+    }
+
+    protected function bookedName($phone, $fallback)
+    {
+        try {
+            $name = app(\App\Services\ContactNameBook::class)->displayName($phone, $this->sessionId ?: 0);
+            if ($name !== '') {
+                return $name;
+            }
+        } catch (\Throwable $e) {
+        }
+
+        return $fallback;
+    }
+
+    protected function excludePhones($raw)
+    {
+        $parts = is_array($raw) ? $raw : preg_split('/[\s,;]+/', (string) $raw);
+        $out = [];
+        foreach ((array) $parts as $phone) {
+            $digits = \App\Support\CameroonPhone::digits($phone);
+            if ($digits !== '') {
+                $out[$digits] = $digits;
+            }
+        }
+
+        return array_values($out);
     }
 }

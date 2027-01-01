@@ -38,6 +38,20 @@ class SendWaAnnouncementBatchJob implements ShouldQueue
                 && ! app(\App\Services\Cloud\CloudModuleAccessService::class)->canWriteCapability($tenant, 'messaging')) {
                 return;
             }
+            $fresh = $announcement->fresh();
+            if (\Illuminate\Support\Facades\Schema::hasTable('wa_announcement_deliveries')
+                && \Illuminate\Support\Facades\DB::table('wa_announcement_deliveries')->where('announcement_id', $fresh->id)->exists()) {
+                app(\App\Services\AnnouncementCampaignQueue::class)->drainOne($fresh, 6);
+                $left = \Illuminate\Support\Facades\DB::table('wa_announcement_deliveries')
+                    ->where('announcement_id', $fresh->id)
+                    ->whereIn('status', ['queued', 'retry'])
+                    ->count();
+                if ($left > 0 && ! in_array((string) $fresh->fresh()->campaign_status, ['paused', 'cancelled', 'suspended'], true)) {
+                    static::dispatch($this->announcementId)->onConnection('database')->onQueue('whatsapp');
+                }
+
+                return;
+            }
             $remaining = $notify->deliverContactBatch($announcement->fresh(), 5);
             if ($remaining > 0) {
                 static::dispatch($this->announcementId)->onConnection('database')->onQueue('whatsapp');

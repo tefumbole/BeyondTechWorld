@@ -34,6 +34,13 @@ class WhatsAppContact extends Model
 
     public function displayName()
     {
+        try {
+            $booked = app(\App\Services\ContactNameBook::class)->displayName($this->normalized_phone, 0);
+            if ($booked !== '') {
+                return $booked;
+            }
+        } catch (\Throwable $e) {
+        }
         if (trim((string) $this->wa_name) !== '') {
             return $this->wa_name;
         }
