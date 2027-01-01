@@ -80,6 +80,30 @@
     .an-nav a.tone-red:hover { background: #ef4444; border-color: #ef4444; color: #fff !important; }
     .an-nav a.tone-red:hover i { color: #fff !important; }
 
+    .an-subtabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 1rem; }
+    .an-subtabs a {
+        display: inline-flex; align-items: center; padding: 8px 12px; border-radius: 999px;
+        border: 1px solid #cbd5e1; background: #fff; color: #334155; font-weight: 700; font-size: 13px;
+        text-decoration: none !important;
+    }
+    .an-subtabs a.is-active { background: #0b3f90; border-color: #0b3f90; color: #fff; }
+    .an-group-filter { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; }
+    .an-search-select { position: relative; min-width: 280px; flex: 1; }
+    .an-search-select-btn {
+        width: 100%; text-align: left; background: #fff; border: 1px solid #d1d5db; border-radius: 8px;
+        padding: 8px 12px; min-height: 40px;
+    }
+    .an-search-select-menu {
+        position: absolute; z-index: 20; left: 0; right: 0; top: calc(100% + 4px);
+        background: #fff; border: 1px solid #d1d5db; border-radius: 10px; padding: 8px;
+        box-shadow: 0 10px 24px rgba(15, 23, 42, .12);
+    }
+    .an-search-select-options { max-height: 260px; overflow: auto; margin-top: 8px; }
+    .an-search-select-option {
+        display: block; width: 100%; text-align: left; border: 0; background: #fff;
+        padding: 8px 10px; border-radius: 8px; color: #1f2937; text-decoration: none !important;
+    }
+    .an-search-select-option:hover, .an-search-select-option.is-active { background: #eff6ff; }
     .an-title { color: #0b3f90; font-weight: 800; font-size: 1.75rem; margin: 0 0 4px; }
     .an-subtitle { color: #6b7280; margin: 0; }
     .an-page-card {

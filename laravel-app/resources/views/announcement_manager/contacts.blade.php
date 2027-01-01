@@ -5,6 +5,16 @@
     $anTab = 'announcements.contacts';
     $groups = isset($groups) ? $groups : [];
     $group = isset($group) ? $group : '';
+    $view = isset($view) ? $view : 'named';
+    $sendLists = isset($sendLists) ? $sendLists : [];
+    $sendListId = isset($sendListId) ? (int) $sendListId : 0;
+    $sendListMembers = isset($sendListMembers) ? $sendListMembers : [];
+    $tabs = [
+        'named' => 'Contacts with names',
+        'group' => 'WhatsApp Group',
+        'unnamed' => 'Contacts without names',
+        'lists' => 'Create a send list',
+    ];
 @endphp
 <section class="forms">
     <div class="container-fluid an-shell">
@@ -21,98 +31,133 @@
         @if(session('not_permitted'))
             <div class="alert alert-danger">{{ session('not_permitted') }}</div>
         @endif
-        <form method="GET" class="form-inline mb-3">
-            <select name="group" class="form-control mr-2 mb-2" style="min-width:240px;">
-                <option value="">All WhatsApp contacts</option>
-                @foreach($groups as $one)
-                    <option value="{{ $one['jid'] ?? '' }}" {{ $group === ($one['jid'] ?? '') ? 'selected' : '' }}>{{ !empty($one['name']) ? $one['name'] : 'WhatsApp group' }}</option>
-                @endforeach
-            </select>
-            <input type="search" name="q" value="{{ request('q') }}" class="form-control mr-2 mb-2" placeholder="Search name or number">
-            <button class="an-btn-primary mb-2" type="submit">Show</button>
-        </form>
-        @if($group !== '')
-            <form method="POST" action="{{ route('announcements.contacts.resolve') }}" class="mb-3">
-                @csrf
-                <input type="hidden" name="group" value="{{ $group }}">
-                <button class="an-btn-outline" type="submit">Resolve this group with Campay</button>
-                <span class="text-muted small">Uses names already resolved first. New Campay lookups stay within the daily limit. You can still edit any name.</span>
+        <nav class="an-subtabs" aria-label="Contacts Rearrange views">
+            @foreach($tabs as $key => $label)
+                <a href="{{ route('announcements.contacts', ['view' => $key]) }}" class="{{ $view === $key ? 'is-active' : '' }}">{{ $label }}</a>
+            @endforeach
+        </nav>
+        @if($view === 'group')
+            <form method="GET" class="an-group-filter mb-3">
+                <input type="hidden" name="view" value="group">
+                @include('announcement_manager.partials.contact_group_picker', ['pickerName' => 'group', 'pickerGroups' => $groups, 'pickerValue' => $group])
+                <input type="search" name="q" value="{{ request('q') }}" class="form-control" placeholder="Search name or number">
+                <button class="an-btn-primary" type="submit">Show</button>
+            </form>
+            @if($group !== '')
+                <form method="POST" action="{{ route('announcements.contacts.resolve') }}" class="mb-3">
+                    @csrf
+                    <input type="hidden" name="group" value="{{ $group }}">
+                    <button class="an-btn-outline" type="submit">Resolve this group with Campay</button>
+                    <span class="text-muted small">Uses names already resolved first. New Campay lookups stay within the daily limit. You can still edit any name.</span>
+                </form>
+            @endif
+        @elseif($view !== 'lists')
+            <form method="GET" class="form-inline mb-3">
+                <input type="hidden" name="view" value="{{ $view }}">
+                <input type="search" name="q" value="{{ request('q') }}" class="form-control mr-2 mb-2" placeholder="Search name or number">
+                <button class="an-btn-primary mb-2" type="submit">Show</button>
             </form>
         @endif
-        <div class="an-page-card">
-            <p class="text-muted small">{{ number_format($directory['total']) }} WhatsApp contacts{{ $group !== '' ? ' in this group' : '' }}.</p>
-            <form method="POST" action="{{ route('announcements.contacts.save_all') }}" id="an-contacts-form">
-                @csrf
-                <input type="hidden" name="group" value="{{ $group }}">
-                <div class="d-flex flex-wrap mb-3" style="gap:8px;">
-                    <button class="an-btn-primary" type="submit">Save all</button>
-                    <button class="an-btn-outline" type="submit" formaction="{{ route('announcements.contacts.delete') }}" onclick="return confirm('Delete the selected contacts from this list?');">Delete selected</button>
-                </div>
-                <div class="table-responsive">
-                    <table class="table mb-0">
-                        <thead>
-                            <tr>
-                                <th><input type="checkbox" id="an-contact-all"></th>
-                                <th>Name</th>
-                                <th>Number</th>
-                                <th>Campay</th>
-                                <th>Saved</th>
-                                <th>WhatsApp</th>
-                                <th></th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @forelse($directory['rows'] as $row)
-                                <tr>
-                                    <td><input type="checkbox" name="phones[]" value="{{ $row['phone'] }}" class="an-contact-pick"></td>
-                                    <td>
-                                        <input type="text" name="names[{{ $row['phone'] }}]" value="{{ $row['name'] }}" class="form-control form-control-sm" maxlength="191">
-                                        @if(!empty($row['locked']))
-                                            <span class="text-muted small">Edited name</span>
-                                        @endif
-                                    </td>
-                                    <td>+{{ $row['phone'] }}</td>
-                                    <td>{{ $row['campay_name'] ?: '—' }}</td>
-                                    <td>{{ $row['saved_name'] ?: '—' }}</td>
-                                    <td>{{ $row['wa_name'] ?: '—' }}</td>
-                                    <td>
-                                        <button class="an-btn-outline an-contact-delete" type="button" data-phone="{{ $row['phone'] }}">Delete</button>
-                                    </td>
-                                </tr>
-                            @empty
-                                <tr><td colspan="7" class="text-center text-muted py-4">No WhatsApp contacts in this view.</td></tr>
-                            @endforelse
-                        </tbody>
-                    </table>
-                </div>
-            </form>
-            <form method="POST" action="{{ route('announcements.contacts.delete') }}" id="an-contact-one-delete">
-                @csrf
-                <input type="hidden" name="group" value="{{ $group }}">
-                <input type="hidden" name="phones[]" id="an-contact-one-phone" value="">
-            </form>
-            @if($directory['pages'] > 1)
-                <div class="mt-3">
-                    @for($p = 1; $p <= $directory['pages']; $p++)
-                        <a href="{{ request()->fullUrlWithQuery(['page' => $p]) }}" class="{{ $p === $directory['page'] ? 'font-weight-bold' : '' }}">{{ $p }}</a>
-                    @endfor
-                </div>
-            @endif
-        </div>
+
+        @if($view === 'lists')
+            <div class="an-page-card">
+                <form method="POST" action="{{ route('announcements.contacts.lists') }}" class="mb-3">
+                    @csrf
+                    <label class="an-label">New send list</label>
+                    <div class="d-flex flex-wrap" style="gap:8px;">
+                        <input type="text" name="name" class="form-control" maxlength="191" placeholder="Send list name" required>
+                        <button class="an-btn-primary" type="submit">Create send list</button>
+                    </div>
+                    <p class="text-muted small mt-2 mb-0">After you add contacts, this list appears as a send group on Compose.</p>
+                </form>
+                @if($sendLists)
+                    <div class="an-search-select mb-3" data-search-select>
+                        @php
+                            $sendListLabel = 'Choose a send list';
+                            foreach ($sendLists as $list) {
+                                if ($sendListId === (int) $list['id']) {
+                                    $sendListLabel = $list['name'];
+                                }
+                            }
+                        @endphp
+                        <button type="button" class="an-search-select-btn" data-search-toggle>{{ $sendListLabel }}</button>
+                        <div class="an-search-select-menu" data-search-menu hidden>
+                            <input type="search" class="form-control" data-search-filter placeholder="Search a send list" autocomplete="off">
+                            <div class="an-search-select-options">
+                                @foreach($sendLists as $list)
+                                    <a class="an-search-select-option{{ $sendListId === (int) $list['id'] ? ' is-active' : '' }}" href="{{ route('announcements.contacts', ['view' => 'lists', 'list' => $list['id']]) }}" data-name="{{ $list['name'] }}">{{ $list['name'] }} · {{ $list['members'] }} contacts</a>
+                                @endforeach
+                            </div>
+                        </div>
+                    </div>
+                @endif
+                @if($sendListId)
+                    <form method="POST" action="{{ route('announcements.contacts.lists.delete') }}" class="mb-3" onsubmit="return confirm('Remove this send list?');">
+                        @csrf
+                        <input type="hidden" name="list" value="{{ $sendListId }}">
+                        <button class="an-btn-outline" type="submit">Delete this send list</button>
+                    </form>
+                    <h2 class="h5">Contacts in this send list</h2>
+                    @forelse($sendListMembers as $member)
+                        <form method="POST" action="{{ route('announcements.contacts.lists.remove') }}" class="d-flex justify-content-between align-items-center mb-2">
+                            @csrf
+                            <input type="hidden" name="list" value="{{ $sendListId }}">
+                            <input type="hidden" name="phones[]" value="{{ $member['phone'] }}">
+                            <span>{{ $member['name'] }} · +{{ $member['phone'] }}</span>
+                            <button class="an-btn-outline" type="submit">Remove</button>
+                        </form>
+                    @empty
+                        <p class="text-muted">No contacts in this send list yet.</p>
+                    @endforelse
+                @endif
+            </div>
+            <div class="an-page-card">
+                <form method="GET" class="form-inline mb-3">
+                    <input type="hidden" name="view" value="lists">
+                    @if($sendListId)
+                        <input type="hidden" name="list" value="{{ $sendListId }}">
+                    @endif
+                    <input type="search" name="q" value="{{ request('q') }}" class="form-control mr-2 mb-2" placeholder="Search name or number">
+                    <button class="an-btn-primary mb-2" type="submit">Show</button>
+                </form>
+                <form method="POST" action="{{ $sendListId ? route('announcements.contacts.lists.add') : route('announcements.contacts.lists') }}">
+                    @csrf
+                    @if($sendListId)
+                        <input type="hidden" name="list" value="{{ $sendListId }}">
+                    @else
+                        <input type="text" name="name" class="form-control mb-2" maxlength="191" placeholder="Name this send list" required>
+                    @endif
+                    <button class="an-btn-primary mb-3" type="submit">{{ $sendListId ? 'Add selected to send list' : 'Create send list with selected contacts' }}</button>
+                    @include('announcement_manager.partials.contact_pick_table', ['directory' => $directory, 'editable' => false])
+                </form>
+                @include('announcement_manager.partials.contact_pages', ['directory' => $directory])
+            </div>
+        @elseif($view === 'group' && $group === '')
+            <div class="an-page-card">
+                <p class="text-muted mb-0">Search and choose a WhatsApp group, then edit and save the contacts in that group.</p>
+            </div>
+        @else
+            <div class="an-page-card">
+                <p class="text-muted small">{{ number_format($directory['total']) }} WhatsApp contacts{{ $view === 'group' ? ' in this group' : ($view === 'unnamed' ? ' without names' : ' with names') }}.</p>
+                <form method="POST" action="{{ route('announcements.contacts.save_all') }}" id="an-contacts-form">
+                    @csrf
+                    <input type="hidden" name="group" value="{{ $group }}">
+                    <input type="hidden" name="view" value="{{ $view }}">
+                    <div class="d-flex flex-wrap mb-3" style="gap:8px;">
+                        <button class="an-btn-primary" type="submit">Save all</button>
+                        <button class="an-btn-outline" type="submit" formaction="{{ route('announcements.contacts.delete') }}" onclick="return confirm('Delete the selected contacts from this list?');">Delete selected</button>
+                    </div>
+                    @include('announcement_manager.partials.contact_pick_table', ['directory' => $directory, 'editable' => true])
+                </form>
+                <form method="POST" action="{{ route('announcements.contacts.delete') }}" id="an-contact-one-delete">
+                    @csrf
+                    <input type="hidden" name="group" value="{{ $group }}">
+                    <input type="hidden" name="phones[]" id="an-contact-one-phone" value="">
+                </form>
+                @include('announcement_manager.partials.contact_pages', ['directory' => $directory])
+            </div>
+        @endif
     </div>
 </section>
-<script>
-document.getElementById('an-contact-all') && document.getElementById('an-contact-all').addEventListener('change', function () {
-    document.querySelectorAll('.an-contact-pick').forEach(function (box) { box.checked = this.checked; }.bind(this));
-});
-document.querySelectorAll('.an-contact-delete').forEach(function (button) {
-    button.addEventListener('click', function () {
-        if (!confirm('Delete this contact from this list?')) {
-            return;
-        }
-        document.getElementById('an-contact-one-phone').value = button.getAttribute('data-phone');
-        document.getElementById('an-contact-one-delete').submit();
-    });
-});
-</script>
+@include('announcement_manager.partials.contact_rearrange_script')
 @endsection

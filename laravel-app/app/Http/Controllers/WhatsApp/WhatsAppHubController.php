@@ -570,18 +570,32 @@ class WhatsAppHubController extends Controller
             : null;
         $contactDirectory = null;
         $contactGroups = [];
+        $contactView = 'named';
+        $contactSendLists = [];
+        $contactSendListId = 0;
+        $contactSendListMembers = [];
         $campaignItem = null;
         $campaignProgress = null;
         $campaignReport = [];
         if ($personal && $pane === 'contacts') {
+            $contactView = (string) $request->get('view', 'named');
+            if (! in_array($contactView, ['named', 'group', 'unnamed', 'lists'], true)) {
+                $contactView = 'named';
+            }
+            $contactGroup = $contactView === 'group' ? (string) $request->get('contact_group', '') : '';
             $contactDirectory = app(\App\Services\ContactNameBook::class)->directory(
                 $request->get('q', ''),
                 (int) $personal->id,
                 (int) $request->get('page', 1),
                 80,
-                (string) $request->get('contact_group', '')
+                $contactGroup,
+                in_array($contactView, ['named', 'unnamed'], true) ? $contactView : ''
             );
             $contactGroups = app(\App\Services\ContactNameBook::class)->groups((int) $personal->id);
+            $lists = app(\App\Services\ContactSendList::class);
+            $contactSendLists = $lists->lists((int) $personal->id);
+            $contactSendListId = (int) $request->get('list', 0);
+            $contactSendListMembers = $contactSendListId ? $lists->members($contactSendListId, (int) $personal->id) : [];
         }
         if ($personal && $pane === 'campaign' && $request->filled('campaign')) {
             $campaignItem = \App\WaAnnouncement::where('id', $request->get('campaign'))
@@ -628,7 +642,7 @@ class WhatsAppHubController extends Controller
                 'pane', 'calls', 'callLog', 'liveStatuses', 'callChats', 'mediaItems', 'updates', 'openUpdate', 'phoneLink', 'listFilter', 'translatorOn', 'sessionPhone',
                 'translatorLanguages', 'destination', 'staffLanguage', 'defaultReply', 'enterSends', 'personalHub', 'announce', 'historyReady', 'historyProgress', 'syncStatus',
                 'briefs', 'maiAppLink', 'directory', 'hubRoute', 'hubDashboard', 'scheduledPosts',
-                'contactDirectory', 'contactGroups', 'campaignItem', 'campaignProgress', 'campaignReport'
+                'contactDirectory', 'contactGroups', 'contactView', 'contactSendLists', 'contactSendListId', 'contactSendListMembers', 'campaignItem', 'campaignProgress', 'campaignReport'
             ))
             ->header('Cache-Control', ($open || $group) ? 'private, no-store' : 'private, max-age=30');
     }

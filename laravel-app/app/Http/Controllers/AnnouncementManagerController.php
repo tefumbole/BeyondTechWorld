@@ -222,6 +222,7 @@ class AnnouncementManagerController extends Controller
             $waGroups = app(\App\Services\WhatsApp\GroupContactExportService::class)->announcementGroups();
             app(\App\Services\WhatsApp\GroupContactExportService::class)->scheduleResolve();
         }
+        $waGroups = array_merge(app(\App\Services\ContactSendList::class)->asGroups($sessionId ?: 0), is_array($waGroups) ? $waGroups : []);
         $clone = null;
         if ($request->filled('clone')) {
             $src = WaAnnouncement::find($request->get('clone'));
@@ -554,25 +555,122 @@ class AnnouncementManagerController extends Controller
                 'pane' => 'contacts',
                 'q' => $request->get('q'),
                 'page' => $request->get('page'),
+                'view' => $request->get('view'),
                 'contact_group' => $request->get('contact_group', $request->get('group')),
+                'list' => $request->get('list'),
             ]));
         }
         $book = app(\App\Services\ContactNameBook::class);
-        $group = (string) $request->get('group', '');
+        $view = $this->contactView($request);
+        $group = $view === 'group' ? (string) $request->get('group', '') : '';
         $directory = $book->directory(
             $request->get('q', ''),
             0,
             (int) $request->get('page', 1),
             80,
-            $group
+            $group,
+            in_array($view, ['named', 'unnamed'], true) ? $view : ''
         );
+        $lists = app(\App\Services\ContactSendList::class);
+        $listId = (int) $request->get('list', 0);
 
         return view('announcement_manager.contacts', [
             'directory' => $directory,
             'groups' => $book->groups(0),
             'group' => $group,
+            'view' => $view,
+            'sendLists' => $lists->lists(0),
+            'sendListId' => $listId,
+            'sendListMembers' => $listId ? $lists->members($listId, 0) : [],
             'clientBook' => false,
         ]);
+    }
+
+    protected function contactView(Request $request)
+    {
+        $view = (string) $request->get('view', 'named');
+        if (! in_array($view, ['named', 'group', 'unnamed', 'lists'], true)) {
+            return 'named';
+        }
+
+        return $view;
+    }
+
+    public function createSendList(Request $request)
+    {
+        if (! Auth::check()) {
+            abort(403);
+        }
+        $this->authorizeAnnouncements('announcements.create');
+        $sessionId = $this->personalSessionId();
+        try {
+            $id = app(\App\Services\ContactSendList::class)->create($request->input('name'), $sessionId ?: 0);
+            $phones = array_values(array_filter((array) $request->input('phones', [])));
+            $added = $phones ? app(\App\Services\ContactSendList::class)->addMembers($id, $phones, $sessionId ?: 0) : 0;
+        } catch (\InvalidArgumentException $e) {
+            return back()->with('not_permitted', $e->getMessage());
+        }
+
+        return redirect()->to($this->contactsReturn($request, ['view' => 'lists', 'list' => $id]))
+            ->with('message', 'Send list saved'.($added ? ' with '.$added.' contact'.($added === 1 ? '' : 's') : '').'. It will appear as a send group when you compose.');
+    }
+
+    public function addSendListMembers(Request $request)
+    {
+        if (! Auth::check()) {
+            abort(403);
+        }
+        $this->authorizeAnnouncements('announcements.create');
+        $phones = array_values(array_filter((array) $request->input('phones', [])));
+        if (! $phones) {
+            return back()->with('not_permitted', 'Select at least one contact to add to the send list.');
+        }
+        $sessionId = $this->personalSessionId();
+        try {
+            $added = app(\App\Services\ContactSendList::class)->addMembers((int) $request->input('list'), $phones, $sessionId ?: 0);
+        } catch (\InvalidArgumentException $e) {
+            return back()->with('not_permitted', $e->getMessage());
+        }
+
+        return back()->with('message', $added.' contact'.($added === 1 ? '' : 's').' added to the send list.');
+    }
+
+    public function removeSendListMembers(Request $request)
+    {
+        if (! Auth::check()) {
+            abort(403);
+        }
+        $this->authorizeAnnouncements('announcements.create');
+        $sessionId = $this->personalSessionId();
+        $removed = app(\App\Services\ContactSendList::class)->removeMembers(
+            (int) $request->input('list'),
+            (array) $request->input('phones', []),
+            $sessionId ?: 0
+        );
+
+        return back()->with('message', $removed.' contact'.($removed === 1 ? '' : 's').' removed from the send list.');
+    }
+
+    public function deleteSendList(Request $request)
+    {
+        if (! Auth::check()) {
+            abort(403);
+        }
+        $this->authorizeAnnouncements('announcements.create');
+        $sessionId = $this->personalSessionId();
+        app(\App\Services\ContactSendList::class)->delete((int) $request->input('list'), $sessionId ?: 0);
+
+        return redirect()->to($this->contactsReturn($request, ['view' => 'lists']))
+            ->with('message', 'That send list was removed.');
+    }
+
+    protected function contactsReturn(Request $request, array $query)
+    {
+        if ($this->customerInbox()) {
+            return route('whatsapp.mai.inbox', array_filter(array_merge(['pane' => 'contacts'], $query)));
+        }
+
+        return route('announcements.contacts', $query);
     }
 
     public function saveContacts(Request $request)

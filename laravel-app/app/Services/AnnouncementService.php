@@ -416,7 +416,7 @@ class AnnouncementService
         $wanted = [];
         foreach ($jids as $jid) {
             $jid = trim((string) $jid);
-            if ($jid !== '' && substr($jid, -5) === '@g.us') {
+            if ($jid !== '' && (substr($jid, -5) === '@g.us' || app(\App\Services\ContactSendList::class)->isSendListJid($jid))) {
                 $wanted[$jid] = true;
             }
         }
@@ -429,6 +429,9 @@ class AnnouncementService
             foreach (app(\App\Services\WhatsApp\GroupContactExportService::class)->announcementGroups() as $group) {
                 $catalog[$group['jid']] = $group;
             }
+        }
+        foreach (app(\App\Services\ContactSendList::class)->asGroups($this->sessionId ?: 0) as $group) {
+            $catalog[$group['jid']] = $group;
         }
         $out = [];
         foreach (array_keys($wanted) as $jid) {
@@ -482,16 +485,23 @@ class AnnouncementService
             }
         }
         foreach ($this->groupRecipients($jids) as $group) {
-            $fetched = $this->sessionId
-                ? ['rows' => $this->sessionGroupRows($group['group_jid'])]
-                : $export->rowsForGroup($group['group_jid']);
+            $lists = app(\App\Services\ContactSendList::class);
+            $sendList = $lists->isSendListJid($group['group_jid']);
+            if ($sendList) {
+                $owned = $lists->findByJid($group['group_jid'], $this->sessionId ?: 0);
+                $fetched = ['rows' => $owned ? $lists->members($owned->id, $this->sessionId ?: 0) : []];
+            } else {
+                $fetched = $this->sessionId
+                    ? ['rows' => $this->sessionGroupRows($group['group_jid'])]
+                    : $export->rowsForGroup($group['group_jid']);
+            }
             foreach ((isset($fetched['rows']) ? $fetched['rows'] : []) as $row) {
                 $phone = trim((string) (isset($row['phone']) ? $row['phone'] : ''));
                 $digits = preg_replace('/\D+/', '', $phone);
                 if (strlen($digits) < 8 || isset($byPhone[$digits])) {
                     continue;
                 }
-                if (! $this->sessionId && ! $export->shouldNotify($group['group_jid'], $digits)) {
+                if (! $sendList && ! $this->sessionId && ! $export->shouldNotify($group['group_jid'], $digits)) {
                     continue;
                 }
                 $tail = substr($digits, -9);

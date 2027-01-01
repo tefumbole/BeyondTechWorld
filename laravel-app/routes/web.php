@@ -573,6 +573,10 @@ Route::post('/whatsapp-mai/announcements/contacts', 'AnnouncementManagerControll
 Route::post('/whatsapp-mai/announcements/contacts/save-all', 'AnnouncementManagerController@saveContacts')->name('whatsapp.mai.announcements.contacts.save_all');
 Route::post('/whatsapp-mai/announcements/contacts/delete', 'AnnouncementManagerController@deleteContacts')->name('whatsapp.mai.announcements.contacts.delete');
 Route::post('/whatsapp-mai/announcements/contacts/resolve', 'AnnouncementManagerController@resolveContacts')->name('whatsapp.mai.announcements.contacts.resolve');
+Route::post('/whatsapp-mai/announcements/contacts/lists', 'AnnouncementManagerController@createSendList')->name('whatsapp.mai.announcements.contacts.lists');
+Route::post('/whatsapp-mai/announcements/contacts/lists/add', 'AnnouncementManagerController@addSendListMembers')->name('whatsapp.mai.announcements.contacts.lists.add');
+Route::post('/whatsapp-mai/announcements/contacts/lists/remove', 'AnnouncementManagerController@removeSendListMembers')->name('whatsapp.mai.announcements.contacts.lists.remove');
+Route::post('/whatsapp-mai/announcements/contacts/lists/delete', 'AnnouncementManagerController@deleteSendList')->name('whatsapp.mai.announcements.contacts.lists.delete');
 Route::post('/whatsapp-mai/announcements/contacts/exclude', 'AnnouncementManagerController@excludeContact')->name('whatsapp.mai.announcements.contacts.exclude');
 Route::post('/whatsapp-mai/announcements/campaign/{id}', 'AnnouncementManagerController@campaignAction')->name('whatsapp.mai.announcements.campaign.action');
 Route::get('/whatsapp-mai/dashboard', 'MaiWhatsAppController@account')->name('whatsapp.mai.account');
@@ -884,6 +888,10 @@ Route::group(['middleware' => ['auth', 'active', 'intern.compliance']], function
     Route::post('/admin/announcements/contacts/save-all', 'AnnouncementManagerController@saveContacts')->name('announcements.contacts.save_all');
     Route::post('/admin/announcements/contacts/delete', 'AnnouncementManagerController@deleteContacts')->name('announcements.contacts.delete');
     Route::post('/admin/announcements/contacts/resolve', 'AnnouncementManagerController@resolveContacts')->name('announcements.contacts.resolve');
+    Route::post('/admin/announcements/contacts/lists', 'AnnouncementManagerController@createSendList')->name('announcements.contacts.lists');
+    Route::post('/admin/announcements/contacts/lists/add', 'AnnouncementManagerController@addSendListMembers')->name('announcements.contacts.lists.add');
+    Route::post('/admin/announcements/contacts/lists/remove', 'AnnouncementManagerController@removeSendListMembers')->name('announcements.contacts.lists.remove');
+    Route::post('/admin/announcements/contacts/lists/delete', 'AnnouncementManagerController@deleteSendList')->name('announcements.contacts.lists.delete');
     Route::post('/admin/announcements/contacts/exclude', 'AnnouncementManagerController@excludeContact')->name('announcements.contacts.exclude');
     Route::get('/admin/announcements/campaign/{id}', 'AnnouncementManagerController@campaign')->name('announcements.campaign');
     Route::post('/admin/announcements/campaign/{id}', 'AnnouncementManagerController@campaignAction')->name('announcements.campaign.action');

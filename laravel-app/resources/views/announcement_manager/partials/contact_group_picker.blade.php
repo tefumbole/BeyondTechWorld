@@ -1,0 +1,24 @@
+@php
+    $pickerName = $pickerName ?? 'group';
+    $pickerGroups = $pickerGroups ?? [];
+    $pickerValue = $pickerValue ?? '';
+    $pickerLabel = 'Choose a WhatsApp group';
+    foreach ($pickerGroups as $one) {
+        if (($one['jid'] ?? '') === $pickerValue) {
+            $pickerLabel = !empty($one['name']) ? $one['name'] : 'WhatsApp group';
+            break;
+        }
+    }
+@endphp
+<div class="an-search-select" data-search-select>
+    <input type="hidden" name="{{ $pickerName }}" value="{{ $pickerValue }}" data-search-value>
+    <button type="button" class="an-search-select-btn" data-search-toggle>{{ $pickerLabel }}</button>
+    <div class="an-search-select-menu" data-search-menu hidden>
+        <input type="search" class="form-control" data-search-filter placeholder="Search a group" autocomplete="off">
+        <div class="an-search-select-options" data-search-options>
+            @foreach($pickerGroups as $one)
+                <button type="button" class="an-search-select-option{{ $pickerValue === ($one['jid'] ?? '') ? ' is-active' : '' }}" data-jid="{{ $one['jid'] ?? '' }}" data-name="{{ !empty($one['name']) ? $one['name'] : 'WhatsApp group' }}">{{ !empty($one['name']) ? $one['name'] : 'WhatsApp group' }}</button>
+            @endforeach
+        </div>
+    </div>
+</div>

@@ -131,4 +131,48 @@ class ContactRearrangeTest extends TestCase
         $this->assertSame(['237670000002'], $phones);
         $this->assertSame(1, $directory['pages']);
     }
+
+    public function test_named_and_unnamed_views_split_contacts()
+    {
+        DB::table('whatsapp_contacts')->insert([
+            ['normalized_phone' => '237670000002', 'wa_name' => 'Saved On WhatsApp', 'created_at' => now(), 'updated_at' => now()],
+            ['normalized_phone' => '237670000004', 'wa_name' => '', 'created_at' => now(), 'updated_at' => now()],
+        ]);
+
+        $book = app(ContactNameBook::class);
+        $named = array_column($book->directory('', 0, 1, 80, '', 'named')['rows'], 'phone');
+        $unnamed = array_column($book->directory('', 0, 1, 80, '', 'unnamed')['rows'], 'phone');
+
+        $this->assertContains('237670000002', $named);
+        $this->assertNotContains('237670000004', $named);
+        $this->assertContains('237670000004', $unnamed);
+        $this->assertNotContains('237670000002', $unnamed);
+    }
+
+    public function test_send_list_keeps_selected_contacts_for_this_account()
+    {
+        Schema::create('account_send_lists', function (Blueprint $table) {
+            $table->bigIncrements('id');
+            $table->unsignedInteger('cloud_tenant_id')->default(0);
+            $table->unsignedInteger('mai_session_id')->default(0);
+            $table->string('name', 191);
+            $table->timestamps();
+        });
+        Schema::create('account_send_list_members', function (Blueprint $table) {
+            $table->bigIncrements('id');
+            $table->unsignedBigInteger('send_list_id');
+            $table->string('phone', 32);
+            $table->timestamps();
+        });
+
+        $lists = app(\App\Services\ContactSendList::class);
+        $id = $lists->create('Friday list', 0);
+        $this->assertSame(2, $lists->addMembers($id, ['237670000002', '237670000004'], 0));
+        $groups = $lists->asGroups(0);
+
+        $this->assertSame('Send list: Friday list', $groups[0]['name']);
+        $this->assertSame('list:'.$id.'@send.list', $groups[0]['jid']);
+        $this->assertCount(2, $lists->members($id, 0));
+        $this->assertTrue($lists->isSendListJid($groups[0]['jid']));
+    }
 }

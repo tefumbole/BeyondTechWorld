@@ -115,9 +115,17 @@ class ContactNameBook
         return $out;
     }
 
-    public function directory($search = '', $sessionId = null, $page = 1, $perPage = 80, $groupJid = '')
+    public function directory($search = '', $sessionId = null, $page = 1, $perPage = 80, $groupJid = '', $nameFilter = '')
     {
         $people = $this->collect($sessionId, $groupJid);
+        $nameFilter = trim((string) $nameFilter);
+        if ($nameFilter === 'named' || $nameFilter === 'unnamed') {
+            $people = array_values(array_filter($people, function ($row) use ($nameFilter) {
+                $named = $this->hasPersonName($row);
+
+                return $nameFilter === 'named' ? $named : ! $named;
+            }));
+        }
         $term = strtolower(trim((string) $search));
         if ($term !== '') {
             $people = array_values(array_filter($people, function ($row) use ($term) {
@@ -472,6 +480,14 @@ class ContactNameBook
         }
 
         return '+'.$digits;
+    }
+
+    protected function hasPersonName(array $row)
+    {
+        $digits = isset($row['phone']) ? $row['phone'] : '';
+        $name = isset($row['name']) ? trim((string) $row['name']) : '';
+
+        return $this->usable($name, $digits) !== '';
     }
 
     protected function row($phone, $sessionId = null)
